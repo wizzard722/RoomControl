@@ -18,7 +18,7 @@ def check(label, got, want):
     global ok; ok &= got == want
     print(("PASS " if got == want else "FAIL ") + f"{label}: {got}" + ("" if got == want else f" (want {want})"))
 
-async def setup(sun="above_horizon", slot=False, daylight=50):
+async def setup(sun="above_horizon", slot=False, daylight=50, home=False):
     hass = HomeAssistant(tempfile.mkdtemp())
     await ar.async_load(hass); await dr.async_load(hass); await er.async_load(hass); await hass.async_start()
     lamp = "light.lamp"
@@ -35,13 +35,14 @@ async def setup(sun="above_horizon", slot=False, daylight=50):
     a = ar.async_get(hass).async_create("Kantoor")
     hass.states.async_set(lamp, "off"); hass.states.async_set("binary_sensor.m", "off")
     hass.states.async_set("sensor.lux", str(lux_now()))
-    g = {"id": "g1", "lights": [lamp], "lux_control": True}
+    g = {"id": "g1", "lights": [lamp], "lux_control": True, **({"lux_home": True} if home else {})}
     if slot:
         g.update({"own_times": True, "slots": [{"days": [0,1,2,3,4,5,6], "start": {"type": "time", "time": "00:00"},
                                                 "end": {"type": "time", "time": "23:59"}}]})
     room = {"area_id": a.id, "lights": [{"entity_id": lamp}], "lux_sensors": ["sensor.lux"], "target_lux": 300,
             "motion_sensors": ["binary_sensor.m"], "motion_off_delay": 60, "groups": [g]}
-    hass.data[DOMAIN] = {"rooms": [room], "settings": {}, "entities": {}}
+    hass.data[DOMAIN] = {"rooms": [room], "settings": {"persons": ["person.a"], "alarm_entity": "alarm_control_panel.h"}, "entities": {}}
+    hass.states.async_set("person.a", "home"); hass.states.async_set("alarm_control_panel.h", "disarmed")
     e = RoomControlLight(hass, a.id); e.hass = hass; e.entity_id = "light.rc_k"; e._members = [lamp]
     e.async_write_ha_state = lambda: None
     await e.async_added_to_hass()
@@ -102,6 +103,23 @@ async def main():
     # 7. Late brightness report of what RoomControl asked: not by hand.
     check("as commanded", e._as_commanded(lamp, hass.data[DOMAIN]["wanted"][lamp]["brightness"] + 2), True)
     check("other brightness: not as commanded", e._as_commanded(lamp, 10), False)
+    await hass.async_stop()
+    # 8. "Someone home" bundle: on without motion, off when nobody home, off once at night.
+    hass, e, lamp = await setup(daylight=0, home=True)
+    await run(hass, e, 6)
+    check("home: on without motion", st(hass, lamp) != "off", True)
+    check("home: no grace period for it", e._idle_lamps(), [])
+    hass.states.async_set("person.a", "not_home"); await hass.async_block_till_done(); await asyncio.sleep(0.05)
+    check("home: nobody home → off at once", st(hass, lamp), "off")
+    check("chip: away", (e.lux_status() or {}).get("paused"), "away")
+    hass.states.async_set("person.a", "home"); await hass.async_block_till_done(); await asyncio.sleep(0.05)
+    await run(hass, e, 3)
+    check("home: back home → on", st(hass, lamp) != "off", True)
+    hass.states.async_set("alarm_control_panel.h", "armed_night"); await hass.async_block_till_done()
+    e._lux_tick(); await asyncio.sleep(0.05)
+    check("home: armed night → off", st(hass, lamp), "off")
+    hass.states.async_set(lamp, "on", {"brightness": 80}); e._lux_tick(); await asyncio.sleep(0.05)
+    check("home: switched on by hand at night stays on", st(hass, lamp), 80)
     await hass.async_stop()
     print("ALL PASS" if ok else "SOME FAILED")
 asyncio.run(main())

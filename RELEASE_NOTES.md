@@ -9,6 +9,7 @@
 - **Day and night alike**: the sun no longer matters, only the measured lux.
 - Nobody in the room any more: the lux lamps go off after the grace period.
 - A brightness **set by hand** is kept for **30 minutes**, then RoomControl takes over again. A lamp that reports the brightness RoomControl asked for late (slow lamp, long transition) no longer counts as set by hand.
+- New light bundle option **Target lux while someone is home** (Extra, next to Lux control): lux control without motion. The bundle goes on and follows the target lux while one of the room's persons (or else someone in the house) is home, and goes off at once when nobody is home. When the alarm goes to Armed Home or Armed Night it goes off once (unless the room has its own pause states); switched on by hand at night it stays on. A running time slot still wins.
 - Overview shows a chip **"Lux 120 → target 300"** with why it is not regulating ("time slot running", "nobody in the room", "set by hand", …) and a **Resume** button when set by hand.
 
 ### Debug log for every option, like the rooms have

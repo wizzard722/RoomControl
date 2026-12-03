@@ -735,7 +735,8 @@ class RoomControlLight(LightEntity):
             self._dim_option_seen = dim_wanted
             self._reconcile_alarm_dim()
 
-        self._track("presence", room_persons(self.hass, room), self._on_presence_change)
+        # Without own persons: the house's (lux bundles "someone home").
+        self._track("presence", room_persons(self.hass, room) or household_persons(self.hass), self._on_presence_change)
         self._track("motion", self._motion_sensors(), self._on_motion_change)
         self._track("media", self._media_players() if room.get(CONF_MEDIA_HOLD) else [], self._on_media_change)
         self._setup_smart_tick()
@@ -1429,21 +1430,47 @@ class RoomControlLight(LightEntity):
         blocked = self._alarm_blocked()
         clocks = self.hass.data.get(DOMAIN, {}).get("clocks")
         waking = clocks.lamps_ringing(self._area_id) if clocks is not None else set()  # a clock sets these
+        night = self._lux_home_night()
         return [
             e for e in self._members
             if e in lamps and e not in sched and e not in blocked and e not in waking
+            and not (night and self._lux_home_lamp(e))
         ]
 
-    def _lux_presence(self) -> bool:
-        """Someone is in the room: motion now, or within the grace period after it."""
+    def _lux_home_lamp(self, lamp: str) -> bool:
+        """Bundle option "lux_home": lux control runs while someone is home
+        (no motion needed), instead of while someone is in the room."""
+        return bool(self._bopt(lamp, "lux_home", False))
+
+    def _lux_home_night(self) -> bool:
+        """"Someone home" bundles pause at night: the room's own "pause at
+        alarm" states, else Armed Home and Armed Night."""
+        if self._room.get(CONF_LUX_CONTROL_OFF_ALARM) is not None or not self._alarm_entity():
+            return False  # the room chose its own states (_lux_paused_by_alarm)
+        return self._alarm_state() in ("armed_home", "armed_night")
+
+    def _lux_cancel_ok(self) -> bool:
+        return self._cancel_lux_interval is not None  # lux control is set up for this room
+
+    def _lux_someone_home(self) -> bool:
+        """The room's persons (else the house's): at least one is home."""
+        if room_persons(self.hass, self._room):
+            return presence_allows(self.hass, self._room)
+        return anyone_home(self.hass)
+
+    def _lux_presence(self, lamp: str | None = None) -> bool:
+        """Someone is in the room: motion now, or within the grace period after
+        it. For a "someone home" bundle: someone is home."""
+        if lamp is not None and self._lux_home_lamp(lamp):
+            return self._lux_someone_home()
         if self._any_motion():
             return True
         return (dt_util.utcnow() - self._last_motion_at).total_seconds() < self._motion_off_delay()
 
     def _lux_lamps_now(self) -> list[str]:
-        """Lamps lux control drives now: no time slot running and someone in the room."""
-        lamps = self._lux_candidates()
-        return lamps if lamps and self._lux_presence() else []
+        """Lamps lux control drives now: no time slot running and someone in the
+        room (or, for "someone home" bundles, someone home)."""
+        return [e for e in self._lux_candidates() if self._lux_presence(e)]
 
     def lux_status(self) -> dict[str, Any] | None:
         """Panel chip: lux now → target, and what lux control does (or why not)."""
@@ -1457,16 +1484,20 @@ class RoomControlLight(LightEntity):
             why = "alarm"
         elif not cand:
             why = "slot" if lamps & set(self._own_active()) else "clock"
-        elif not self._lux_presence():
-            why = "nobody"
+        elif not any(self._lux_presence(e) for e in cand):
+            why = "away" if all(self._lux_home_lamp(e) for e in cand) else "nobody"
         elif cand <= self._hand_set:
             why = "hand"
         elif not presence_allows(self.hass, self._room):
             why = "away"
         else:
             why = None
+        if why is None and self._alarm_mode() != "home" and self._lux_home_night() and \
+                any(self._lux_home_lamp(e) for e in lamps) and not cand:
+            why = "alarm"
         return {"lux": self._lux_now(), "target": round(self._target_lux()), "paused": why,
-                "hand": sorted(cand & self._hand_set)}
+                "hand": sorted(cand & self._hand_set),
+                "home": any(self._lux_home_lamp(e) for e in cand)}
 
     def _motion_ok(self, lamp: str) -> bool:
         """May motion (or the door) switch `lamp` on now?"""
@@ -2053,6 +2084,9 @@ class RoomControlLight(LightEntity):
     def _on_presence_change(self, _event: Event) -> None:
         self._evaluate_covers()
         self._evaluate_conditions()
+        if self._lux_cancel_ok():
+            self._lux_off_absent()  # "someone home" bundles: nobody home → off at once
+            self._regulate_lux(force=True)  # someone came home: too dark → on
         if self._replay_on:
             self._replay_step()  # someone came home: seeming lived in ends now
         self._recompute()
@@ -2276,10 +2310,30 @@ class RoomControlLight(LightEntity):
     def _lux_tick(self, now: datetime | None = None) -> None:
         self._lux_timeout(now or dt_util.utcnow())
         self._regulate_lux(now)
-        if not self._manual and not self._lux_presence() and self._cancel_motion_off is None:
-            # Nobody in the room any more and no grace period running: lux lamps off.
-            if on := [e for e in self._lux_candidates() if self._is_on(e)]:
-                self._auto_off("lux_nobody", lamps=on)
+        self._lux_off_absent()
+
+    @callback
+    def _lux_off_absent(self) -> None:
+        """Lux lamps whose people are gone go off: nobody in the room any more
+        (and no grace period running), or, for "someone home" bundles, nobody
+        home any more (at once); and those bundles at night (armed home / night)."""
+        night = self._lux_home_night()
+        night_now, self._lux_night_was = night and not getattr(self, "_lux_night_was", False), night
+        if self._manual:
+            return
+        off = []
+        for e in self._lux_control_lamps():
+            if not self._is_on(e) or e in set(self._own_active()):
+                continue
+            if self._lux_home_lamp(e):
+                # Nobody home: off. Night starts (armed home / night): off once;
+                # a lamp switched on by hand at night stays on.
+                if not self._lux_someone_home() or night_now:
+                    off.append(e)
+            elif e in set(self._lux_candidates()) and not self._lux_presence() and self._cancel_motion_off is None:
+                off.append(e)
+        if off:
+            self._auto_off("lux_nobody_home" if all(self._lux_home_lamp(e) for e in off) else "lux_nobody", lamps=off)
 
     # ── lux sensor response model ──────────────────────────────────────────
 
@@ -2454,9 +2508,10 @@ class RoomControlLight(LightEntity):
         cap = round(min(caps) * 255 / 100) if caps else 255
         self._learn_lux_gain(lux, current, adjustable)
         if lux < target:
-            if off and not on and not self._any_motion():
-                return  # only within the grace period: no new lamps on without motion
-            if off and self._any_motion():
+            # New lamps on only with motion (within the grace period only the
+            # brightness), except "someone home" bundles.
+            off = [e for e in off if self._any_motion() or self._lux_home_lamp(e)]
+            if off:
                 # Too dark: switch the lamps on, starting low.
                 self._lux_last_adjust = now
                 self._lux_min_asked = None
@@ -3357,7 +3412,7 @@ class RoomControlLight(LightEntity):
             return on  # armed home: everything follows motion
         held = set(self._evening_lamps())  # a time slot holds these
         # Lux control (no slot running): off after the grace period without motion.
-        lamps: set[str] = set(self._lux_candidates())
+        lamps: set[str] = {e for e in self._lux_candidates() if not self._lux_home_lamp(e)}
         if self._on_by_motion:
             lamps |= set(self._motion_lamps()) | set(self._door_lamps())
         self._after_clock &= set(on)  # lamps of an ended alarm clock, still on
