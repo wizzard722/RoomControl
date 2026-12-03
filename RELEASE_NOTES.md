@@ -1,5 +1,16 @@
 # Release notes
 
+## 4.0.8 – Target lux follows the room
+
+### Target lux: regulated while someone is in the room, not during a time slot
+
+- Lux control now works **when no time slot of the light bundle is running** and **someone is in the room** (motion, or within the grace period after it). A running time slot decides on, off and brightness itself; then the target lux does nothing.
+- Too dark: the lamps go on (starting low, only on motion) and get brighter step by step towards the target, never above the bundle's maximum. Too light: dimmer step by step, and off when they no longer make a difference. It keeps checking every minute and on every new lux reading.
+- **Day and night alike**: the sun no longer matters, only the measured lux.
+- Nobody in the room any more: the lux lamps go off after the grace period.
+- A brightness **set by hand** is kept for **30 minutes**, then RoomControl takes over again. A lamp that reports the brightness RoomControl asked for late (slow lamp, long transition) no longer counts as set by hand.
+- Overview shows a chip **"Lux 120 → target 300"** with why it is not regulating ("time slot running", "nobody in the room", "set by hand", …) and a **Resume** button when set by hand.
+
 ## 4.0.7 – Schedule choice
 
 ### Heating & cooling: Schemakeuze made by RoomControl

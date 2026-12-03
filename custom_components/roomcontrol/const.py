@@ -7,7 +7,7 @@ DOMAIN = "roomcontrol"
 TITLE = "RoomControl"
 # Must match manifest.json "version" and the panel's EXPECTED_BACKEND_VERSION;
 # the panel warns when they differ (e.g. HA not restarted after an update).
-VERSION = "4.0.7"
+VERSION = "4.0.8"
 
 # Only used by version-1 config entries (one entry per area), for migration.
 CONF_AREA_ID = "area_id"
@@ -161,6 +161,7 @@ LUX_CONTROL_MIN_GAP = 30  # s between two adjustments (let the sensor settle)
 LUX_CONTROL_DEADBAND = 0.10  # within ±10% of the target: leave it
 LUX_CONTROL_MAX_STEP = 0.25  # change brightness by at most 25% per step
 LUX_CONTROL_START_PCT = 30  # lamps switched on by lux control start here
+HAND_SET_MINUTES = 30  # a brightness set by hand is kept this long, then RoomControl takes over again
 LUX_CONTROL_MIN_BRIGHTNESS = 3  # of 255 (= 1%, the lowest level): still too light there → off
 # Room option: ignore armed_away here — the room keeps following its time
 # slots (and goes off when a slot ends). Older rooms may have it per bundle.

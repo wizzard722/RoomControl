@@ -28,8 +28,9 @@ async def scenario(label, daylight, lamp_min=0, gain=None, start=200):
     hass.states.async_set(lamp, "on", {"brightness": start})
     hass.states.async_set("sensor.lux", str(lux_now()))
     room = {"area_id": a.id, "lights": [{"entity_id": lamp}], "lux_sensors": ["sensor.lux"], "target_lux": 300,
-            "groups": [{"id": "g1", "lights": [lamp], "lux_control": True, "own_times": True,
-                        "slots": [{"days": [0,1,2,3,4,5,6], "start": {"type": "time", "time": "00:00"}, "end": {"type": "time", "time": "23:59"}}]}]}
+            "motion_sensors": ["binary_sensor.m"],
+            "groups": [{"id": "g1", "lights": [lamp], "lux_control": True}]}
+    hass.states.async_set("binary_sensor.m", "on")  # someone in the room, no time slot: lux control drives
     hass.data[DOMAIN] = {"rooms": [room], "settings": {}, "entities": {}}
     e = RoomControlLight(hass, a.id); e.hass = hass; e.entity_id = "light.rc_k"; e._members = [lamp]
     await e.async_added_to_hass()

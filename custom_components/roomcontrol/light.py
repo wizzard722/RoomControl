@@ -123,6 +123,7 @@ from .const import (
     CONF_LUX_CONTROL,
     LUX_CONTROL_DEADBAND,
     LUX_CONTROL_INTERVAL,
+    HAND_SET_MINUTES,
     LUX_CONTROL_MAX_STEP,
     LUX_CONTROL_MIN_GAP,
     DOMAIN,
@@ -689,8 +690,9 @@ class RoomControlLight(LightEntity):
         self._anomaly_sent: dict[str, datetime] = {}
         self._long_on_sent = False
         # Lamps whose brightness a person changed: RoomControl leaves their
-        # brightness alone (lux control, schemer) until they go off.
+        # brightness alone (lux control, schemer) for HAND_SET_MINUTES, or until they go off.
         self._hand_set: set[str] = set()
+        self._hand_set_at: dict[str, datetime] = {}
 
     # ── config & subscriptions ─────────────────────────────────────────────
 
@@ -1105,6 +1107,7 @@ class RoomControlLight(LightEntity):
             "linked_rooms": [a for a in linked_group(self.hass, self._area_id) if a != self._area_id],
             "smart": self._smart_attrs(),
             "hand_set": sorted(self._hand_set),
+            "lux_ctrl": self.lux_status(),
             **self._clock_attrs(),
             "smoke": manager.status() if (manager := self.hass.data.get(DOMAIN, {}).get("smoke")) else None,
         }
@@ -1168,15 +1171,20 @@ class RoomControlLight(LightEntity):
             pass  # time slot running + sun down: this bundle stays on
         if new is not None and new.state != STATE_ON:
             self._hand_set.discard(new.entity_id)  # off: RoomControl may set it again next time
+            self._hand_set_at.pop(new.entity_id, None)
         if (
             new is not None and old is not None and new.state == STATE_ON and old.state == STATE_ON
             and isinstance(b := new.attributes.get(ATTR_BRIGHTNESS), (int, float))
             and b != old.attributes.get(ATTR_BRIGHTNESS)
         ):
-            if not self._recently_commanded(new.entity_id, 10) and not self._lamp_dimmed(new.entity_id):
+            if (
+                not self._recently_commanded(new.entity_id, 10) and not self._lamp_dimmed(new.entity_id)
+                and not self._as_commanded(new.entity_id, b)
+            ):
                 if new.entity_id not in self._hand_set:
                     self._dbg("info", "brightness_by_hand", [new.entity_id], pct=round(b / 255 * 100))
                 self._hand_set.add(new.entity_id)
+                self._hand_set_at[new.entity_id] = dt_util.utcnow()
             self._maybe_learn_brightness(new.entity_id)
         if not any(
             (s := self.hass.states.get(e)) is not None and s.state == STATE_ON
@@ -1187,6 +1195,28 @@ class RoomControlLight(LightEntity):
         self._recompute()
         self._check_idle()
         self.async_write_ha_state()
+
+    def _as_commanded(self, entity_id: str, brightness: float) -> bool:
+        """The lamp reached the brightness RoomControl last asked for (a slow lamp
+        or a long transition reports late): that is not a person."""
+        wanted = self.hass.data.get(DOMAIN, {}).get("wanted", {}).get(entity_id) or {}
+        want = wanted.get("brightness")
+        return bool(wanted.get("on")) and isinstance(want, (int, float)) and abs(brightness - want) <= 5
+
+    @callback
+    def _expire_hand_set(self, now: datetime | None = None) -> None:
+        """A brightness set by hand counts for HAND_SET_MINUTES; then RoomControl
+        takes the lamp over again (lux control, schemer, levels)."""
+        if not self._hand_set:
+            return
+        now = now or dt_util.utcnow()
+        limit = timedelta(minutes=HAND_SET_MINUTES)
+        old = [e for e in self._hand_set if now - self._hand_set_at.get(e, now) >= limit]
+        if old:
+            self._hand_set -= set(old)
+            for e in old:
+                self._hand_set_at.pop(e, None)
+            self._dbg("info", "hand_set_over", sorted(old))
 
     def _recently_commanded(self, entity_id: str, seconds: float = 5) -> bool:
         """RoomControl itself switched this lamp on a moment ago (it already sent
@@ -1300,6 +1330,7 @@ class RoomControlLight(LightEntity):
         step by step as the sun sinks (the sun entity updates its elevation)."""
         if self._manual or self._phase() != "dusk":
             return
+        self._expire_hand_set()
         lux = set(self._lux_lamps_now())
         lamps = [
             e for e in self._evening_lamps()
@@ -1381,31 +1412,61 @@ class RoomControlLight(LightEntity):
         lux = set(self._lux_lamps_now())
         return [e for e in self._own_active() if e not in blocked and e not in lux]
 
-    def _lux_lamps_now(self) -> list[str]:
-        """Time slot running, sun up, target lux on: lamps lux control drives now."""
+    def _lux_candidates(self) -> list[str]:
+        """Lamps lux control drives when someone is in the room: bundles with lux
+        control whose time slot is not running (a running slot decides itself),
+        target lux on, a lux sensor, not paused for the alarm. Day and night alike."""
         room = self._room
         if (
-            self._alarm_mode() == "home" or self._sun_down()
-            or self._target_lux() <= 0 or not room_lux_sensors(room) or self._lux_paused_by_alarm()
+            self._alarm_mode() == "home" or self._target_lux() <= 0
+            or not room_lux_sensors(room) or self._lux_paused_by_alarm()
         ):
             return []
-        blocked = self._alarm_blocked()
-        # Lamps of bundles whose time slot runs.
-        sched = set(self._own_active())
-        if not sched:
+        lamps = set(self._lux_control_lamps())
+        if not lamps:
             return []
+        sched = set(self._own_active())
+        blocked = self._alarm_blocked()
         clocks = self.hass.data.get(DOMAIN, {}).get("clocks")
         waking = clocks.lamps_ringing(self._area_id) if clocks is not None else set()  # a clock sets these
-        phase = self._phase()
-        # Lux-controlled bundles, plus during schemer the bundles on from schemer
-        # (with a lux sensor they work towards the target lux).
-        lamps = set(self._lux_control_lamps())
-        if phase == "dusk":
-            lamps |= {e for e in sched if self._dusk_bundle(e)}
         return [
             e for e in self._members
-            if e in lamps and e in sched and e not in blocked and e not in waking
+            if e in lamps and e not in sched and e not in blocked and e not in waking
         ]
+
+    def _lux_presence(self) -> bool:
+        """Someone is in the room: motion now, or within the grace period after it."""
+        if self._any_motion():
+            return True
+        return (dt_util.utcnow() - self._last_motion_at).total_seconds() < self._motion_off_delay()
+
+    def _lux_lamps_now(self) -> list[str]:
+        """Lamps lux control drives now: no time slot running and someone in the room."""
+        lamps = self._lux_candidates()
+        return lamps if lamps and self._lux_presence() else []
+
+    def lux_status(self) -> dict[str, Any] | None:
+        """Panel chip: lux now → target, and what lux control does (or why not)."""
+        lamps = set(self._lux_control_lamps())
+        if not lamps or self._target_lux() <= 0 or not room_lux_sensors(self._room):
+            return None
+        cand = set(self._lux_candidates())
+        if self._manual:
+            why = "manual"
+        elif self._alarm_mode() == "home" or self._lux_paused_by_alarm():
+            why = "alarm"
+        elif not cand:
+            why = "slot" if lamps & set(self._own_active()) else "clock"
+        elif not self._lux_presence():
+            why = "nobody"
+        elif cand <= self._hand_set:
+            why = "hand"
+        elif not presence_allows(self.hass, self._room):
+            why = "away"
+        else:
+            why = None
+        return {"lux": self._lux_now(), "target": round(self._target_lux()), "paused": why,
+                "hand": sorted(cand & self._hand_set)}
 
     def _motion_ok(self, lamp: str) -> bool:
         """May motion (or the door) switch `lamp` on now?"""
@@ -1809,6 +1870,7 @@ class RoomControlLight(LightEntity):
                 why = "nobody_home"
                 self._dbg("blocked", reason, wanted, why=why)
             return
+        self._expire_hand_set()
         if self._hand_set:
             # Set by hand and still on: keep the person's brightness.
             if levels:
@@ -2214,6 +2276,10 @@ class RoomControlLight(LightEntity):
     def _lux_tick(self, now: datetime | None = None) -> None:
         self._lux_timeout(now or dt_util.utcnow())
         self._regulate_lux(now)
+        if not self._manual and not self._lux_presence() and self._cancel_motion_off is None:
+            # Nobody in the room any more and no grace period running: lux lamps off.
+            if on := [e for e in self._lux_candidates() if self._is_on(e)]:
+                self._auto_off("lux_nobody", lamps=on)
 
     # ── lux sensor response model ──────────────────────────────────────────
 
@@ -2358,6 +2424,7 @@ class RoomControlLight(LightEntity):
         on and gradually brighter; too light → gradually dimmer, and off when
         the lamps no longer make a difference (lowest level, still too light)."""
         room = self._room
+        self._expire_hand_set(now)
         lamps = self._lux_lamps_now()
         if not lamps or self._manual or not presence_allows(self.hass, room):
             return
@@ -2387,7 +2454,9 @@ class RoomControlLight(LightEntity):
         cap = round(min(caps) * 255 / 100) if caps else 255
         self._learn_lux_gain(lux, current, adjustable)
         if lux < target:
-            if off:
+            if off and not on and not self._any_motion():
+                return  # only within the grace period: no new lamps on without motion
+            if off and self._any_motion():
                 # Too dark: switch the lamps on, starting low.
                 self._lux_last_adjust = now
                 self._lux_min_asked = None
@@ -2503,6 +2572,8 @@ class RoomControlLight(LightEntity):
             else:
                 self._dbg("ignored", "motion", why=reason, lux=self._lux_now())
                 _LOGGER.debug("%s: motion ignored (%s)", self.entity_id, reason)
+            if self._lux_lamps_now():
+                self._regulate_lux(force=True)  # too dark: lux control switches on now
             self._motion_note = reason
             self._recompute()
             self.async_write_ha_state()
@@ -2552,6 +2623,8 @@ class RoomControlLight(LightEntity):
         on go back to the level RoomControl wants now."""
         lamps = [e for e in (lamps or self._members) if e in self._members]
         self._hand_set -= set(lamps)
+        for e in lamps:
+            self._hand_set_at.pop(e, None)
         on = [e for e in lamps if self._is_on(e)]
         if on and not self._manual:
             lux = set(self._lux_lamps_now())
@@ -3279,8 +3352,9 @@ class RoomControlLight(LightEntity):
             return []  # armed home, not on motion: what is on (clock, by hand) stays on
         if self._alarm_mode() == "home":
             return on  # armed home: everything follows motion
-        held = set(self._evening_lamps()) | set(self._lux_lamps_now())  # a time slot holds these
-        lamps: set[str] = set()
+        held = set(self._evening_lamps())  # a time slot holds these
+        # Lux control (no slot running): off after the grace period without motion.
+        lamps: set[str] = set(self._lux_candidates())
         if self._on_by_motion:
             lamps |= set(self._motion_lamps()) | set(self._door_lamps())
         self._after_clock &= set(on)  # lamps of an ended alarm clock, still on
@@ -3727,6 +3801,7 @@ class RoomControlLight(LightEntity):
         self._on_by_motion = bool(data.get("on_by_motion"))
         self._restored_grace = when("grace_until")
         self._hand_set = {e for e in data.get("hand_set") or [] if isinstance(e, str)}
+        self._hand_set_at = {e: now for e in self._hand_set}  # the time is not stored: a fresh period
         self._replay_on = {e for e in data.get("replay_on") or [] if isinstance(e, str)}
         self._alarm_last_off = when("alarm_last_off")
         self._idle_off_at = when("idle_off_at")
