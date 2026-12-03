@@ -1,0 +1,47 @@
+# ADR-0004: Quality scale – Gold rules
+
+- **Status:** Accepted
+- **Date:** 2026-12-03
+- **Part of:** [ADR-0001](0001-follow-home-assistant-quality-scale.md)
+
+## Context
+
+The best user experience: devices, translations, diagnostics, repair issues, complete documentation. Source: [Integration quality scale rules](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules) (Home Assistant developer docs). The rules are summarised in our own words; the linked rule page is leading.
+
+## Decision
+
+Gold rules are adopted where they fit RoomControl (translations, icons, diagnostics, repair issues, documentation). New entities follow them from the start.
+
+## Rules
+
+State on 2026-12-03 (version 4.0.7): 3 done · 5 partial · 10 todo · 3 exempt.
+
+| Rule | What it asks | RoomControl | State |
+| --- | --- | --- | --- |
+| [`devices`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/devices) | The integration creates devices. | One device per room (identifier = area id) and a General device; sub-devices per light bundle / curtain group. | ✅ done |
+| [`diagnostics`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/diagnostics) | The integration implements diagnostics. | There is no `diagnostics.py`; the panel's Debug tab shows a log instead. **Next:** Add config entry diagnostics: settings, rooms (redacted names), controller state, debug log. | ❌ todo |
+| [`discovery-update-info`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/discovery-update-info) | Discovery info updates network data. | No discovery. | ➖ exempt |
+| [`discovery`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/discovery) | Devices can be discovered. | RoomControl is a helper over areas; nothing to discover. | ➖ exempt |
+| [`docs-data-update`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/docs-data-update) | The documentation describes how data is updated. | README does not say that RoomControl is event-driven (state changes, plus a check every 30–60 s). **Next:** Add a short How it works / data update section. | ❌ todo |
+| [`docs-examples`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/docs-examples) | The documentation gives automation examples. | README has none. **Next:** Add examples (e.g. announce, Schemakeuze in an automation). | ❌ todo |
+| [`docs-known-limitations`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/docs-known-limitations) | The documentation lists known limitations. | Not in README (e.g. RoomMind only reads input_number / input_boolean selectors; areas are required). **Next:** Add Known limitations. | ❌ todo |
+| [`docs-supported-devices`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/docs-supported-devices) | The documentation lists supported / unsupported devices. | README names the kinds of entities used (lights, covers, fans, locks, …) but no list of tested devices. **Next:** Add the tested devices (e.g. LG ThinQ air conditioners, RoomMind). | 🟡 partial |
+| [`docs-supported-functions`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/docs-supported-functions) | The documentation describes the functionality, entities and platforms. | README → Features and Entities RoomControl creates; the entities table misses select (Schemakeuze) and some sensors. **Next:** Bring the entities table up to date. | 🟡 partial |
+| [`docs-troubleshooting`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/docs-troubleshooting) | The documentation gives troubleshooting help. | README only links the issue tracker. **Next:** Add Troubleshooting (Debug tab, common causes). | ❌ todo |
+| [`docs-use-cases`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/docs-use-cases) | The documentation shows use cases. | Features describe what each part does, not complete use cases. **Next:** Add a few use cases. | 🟡 partial |
+| [`dynamic-devices`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/dynamic-devices) | Devices added later get entities automatically. | New areas and rooms get their devices and entities on `SIGNAL_CONFIG_UPDATED` without a reload. | ✅ done |
+| [`entity-category`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/entity-category) | Entities have the right `EntityCategory`. | Option switches use `EntityCategory.CONFIG`; others are not reviewed. **Next:** Review all entities. | 🟡 partial |
+| [`entity-device-class`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/entity-device-class) | Entities use device classes where possible. | Sensors and binary sensors set device classes; covers, switches and buttons are not reviewed. **Next:** Review cover / switch / button device classes. | 🟡 partial |
+| [`entity-disabled-by-default`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/entity-disabled-by-default) | Less used or noisy entities are disabled by default. | No entity is disabled by default; not reviewed which are noisy. **Next:** Review (e.g. per-bundle sub-entities). | ❌ todo |
+| [`entity-translations`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/entity-translations) | Entity names are translated (`translation_key`). | Only sensors use `translation_key`; other names are hard-coded (mostly Dutch, e.g. "Dim", "Schemakeuze"). **Next:** Use translation_key with en/nl strings for all entity names. | ❌ todo |
+| [`exception-translations`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/exception-translations) | Exception messages are translatable. | The one exception message is a hard-coded Dutch text. **Next:** Use translation_domain / translation_key. | ❌ todo |
+| [`icon-translations`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/icon-translations) | Icons come from `icons.json`. | Icons are set with `_attr_icon`; there is no `icons.json`. **Next:** Move icons to icons.json (with state icons). | ❌ todo |
+| [`reconfiguration-flow`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/reconfiguration-flow) | A reconfigure flow lets the user change setup values. | The config entry holds no values; everything is changed in the panel. | ➖ exempt |
+| [`repair-issues`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/repair-issues) | Repair issues ask for user action when needed. | Problems are shown in the panel and as Home Assistant notifications, not as repair issues. **Next:** Use repair issues for e.g. a missing entity in a room or a missing RoomMind selector. | ❌ todo |
+| [`stale-devices`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/stale-devices) | Devices that no longer exist are removed. | Devices of areas that are gone, and empty sub-devices, are removed from the entry (`light.py`, `_sync_rooms`). | ✅ done |
+
+## Consequences
+
+- Reviews of new code check these rules.
+- When a rule's state changes, update this table **and** `custom_components/roomcontrol/quality_scale.yaml` in the same commit.
+- An exempt rule keeps its reason here and as a comment in `quality_scale.yaml`.

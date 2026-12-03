@@ -66,6 +66,16 @@ The user approved this layout; new screens and settings follow it.
 When the user asks for mockups, make them on a Design canvas first (same
 look as above), then build the chosen one in the panel.
 
+## Architecture decisions (ADRs)
+
+`docs/adr/` holds the ADRs. ADR-0001: RoomControl follows Home Assistant's
+Integration Quality Scale, target **Silver** (Gold rules where they fit:
+translations, icons, diagnostics, repair issues, docs). ADR-0002–0005 list
+every rule per tier with RoomControl's state; `custom_components/roomcontrol/
+quality_scale.yaml` holds the same state (done / todo / exempt). New code
+follows these rules; when a rule's state changes, update the tier ADR and
+`quality_scale.yaml` in the same commit.
+
 ## Working notes
 
 - Test without a real HA: a headless-browser page that mounts

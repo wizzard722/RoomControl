@@ -1,0 +1,36 @@
+# ADR-0003: Quality scale – Silver rules
+
+- **Status:** Accepted
+- **Date:** 2026-12-03
+- **Part of:** [ADR-0001](0001-follow-home-assistant-quality-scale.md)
+
+## Context
+
+Reliability: errors are handled, entities go unavailable when their source does, the entry can be unloaded, and the code is well tested. Source: [Integration quality scale rules](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules) (Home Assistant developer docs). The rules are summarised in our own words; the linked rule page is leading.
+
+## Decision
+
+Silver is RoomControl's target tier (see ADR-0001). New code follows these rules; open items are planned.
+
+## Rules
+
+State on 2026-12-03 (version 4.0.7): 3 done · 4 partial · 1 todo · 2 exempt.
+
+| Rule | What it asks | RoomControl | State |
+| --- | --- | --- | --- |
+| [`action-exceptions`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/action-exceptions) | Service actions raise `HomeAssistantError` / `ServiceValidationError` on failure. | The services do not raise on bad input (an unknown area is silently ignored); one switch raises a plain `HomeAssistantError`. **Next:** Raise ServiceValidationError for bad input in announce / nspanel_message. | 🟡 partial |
+| [`config-entry-unloading`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/config-entry-unloading) | The config entry can be unloaded. | `async_unload_entry` unloads all platforms and stops the controllers. | ✅ done |
+| [`docs-configuration-parameters`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/docs-configuration-parameters) | The documentation describes all configuration options. | There is no options flow; everything is configured in the panel, which README → The panel and Features describe. **Next:** README lists the topics, not every option. | 🟡 partial |
+| [`docs-installation-parameters`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/docs-installation-parameters) | The documentation describes all installation parameters. | Installation asks for nothing; README says so implicitly. | ✅ done |
+| [`entity-unavailable`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/entity-unavailable) | Entities are unavailable when their data cannot be fetched. | Several entities follow their source (e.g. Schemakeuze when the helper is gone, room light/cover/fan when no members); not all do. **Next:** Review: every entity that mirrors another entity should go unavailable with it. | 🟡 partial |
+| [`integration-owner`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/integration-owner) | The integration has a code owner. | `codeowners: ["@wizzard722"]`. | ✅ done |
+| [`log-when-unavailable`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/log-when-unavailable) | Log once when a device/service goes unavailable and once when it is back. | RoomControl has no connection of its own; it reacts to other entities, which their integrations log. | ➖ exempt |
+| [`parallel-updates`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/parallel-updates) | Platforms set `PARALLEL_UPDATES`. | No platform sets `PARALLEL_UPDATES`. **Next:** Set PARALLEL_UPDATES = 0 in every platform (no polling; actions go through other integrations). | ❌ todo |
+| [`reauthentication-flow`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/reauthentication-flow) | Re-authentication is possible from the UI. | RoomControl has no credentials. | ➖ exempt |
+| [`test-coverage`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/test-coverage) | Above 95 % test coverage for all modules. | `tests/run_all.py` runs 117 behaviour scripts on a bare `HomeAssistant`, but coverage is not measured and the scripts are not pytest tests. **Next:** Measure coverage (coverage.py over run_all.py) before setting a target. | 🟡 partial |
+
+## Consequences
+
+- Reviews of new code check these rules.
+- When a rule's state changes, update this table **and** `custom_components/roomcontrol/quality_scale.yaml` in the same commit.
+- An exempt rule keeps its reason here and as a comment in `quality_scale.yaml`.

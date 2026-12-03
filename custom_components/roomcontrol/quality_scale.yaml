@@ -1,0 +1,140 @@
+# Home Assistant Integration Quality Scale for RoomControl.
+# See docs/adr/0001-follow-home-assistant-quality-scale.md and 0002-0005 per tier.
+# Keep in sync with those ADRs. "partial" rules are todo, with a comment.
+rules:
+  # Bronze
+  action-setup: done
+  appropriate-polling: done
+  brands: done
+  common-modules:
+    status: todo
+    comment: "Partly done. No shared base entity class yet."
+  config-flow-test-coverage:
+    status: todo
+    comment: "Add a test for the user step and the abort when already set up."
+  config-flow:
+    status: done
+    comment: "No fields; settings are edited in the panel."
+  dependency-transparency: done
+  docs-actions:
+    status: todo
+    comment: "Add a Service actions section to the README."
+  docs-triggers:
+    status: exempt
+    comment: "No triggers provided."
+  docs-conditions:
+    status: exempt
+    comment: "No conditions provided."
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions:
+    status: todo
+    comment: "Add Removal: delete the integration entry, remove it in HACS, restart."
+  entity-event-setup: done
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data:
+    status: todo
+    comment: "Move to a typed `entry.runtime_data`; large change, do it module by module."
+  test-before-configure:
+    status: exempt
+    comment: "No connection to test."
+  test-before-setup:
+    status: exempt
+    comment: "No external device or service."
+  unique-config-entry: done
+  # Silver
+  action-exceptions:
+    status: todo
+    comment: "Partly done. Raise ServiceValidationError for bad input in announce / nspanel_message."
+  config-entry-unloading: done
+  docs-configuration-parameters:
+    status: todo
+    comment: "Partly done. README lists the topics, not every option."
+  docs-installation-parameters:
+    status: done
+    comment: "No installation parameters."
+  entity-unavailable:
+    status: todo
+    comment: "Partly done. Review: every entity that mirrors another entity should go unavailable with it."
+  integration-owner: done
+  log-when-unavailable:
+    status: exempt
+    comment: "No connection of its own."
+  parallel-updates:
+    status: todo
+    comment: "Set PARALLEL_UPDATES = 0 in every platform (no polling; actions go through other integrations)."
+  reauthentication-flow:
+    status: exempt
+    comment: "No authentication."
+  test-coverage:
+    status: todo
+    comment: "Partly done. Measure coverage (coverage.py over run_all.py) before setting a target."
+  # Gold
+  devices: done
+  diagnostics:
+    status: todo
+    comment: "Add config entry diagnostics: settings, rooms (redacted names), controller state, debug log."
+  discovery-update-info:
+    status: exempt
+    comment: "Not a network device."
+  discovery:
+    status: exempt
+    comment: "Not a network device."
+  docs-data-update:
+    status: todo
+    comment: "Add a short How it works / data update section."
+  docs-examples:
+    status: todo
+    comment: "Add examples (e.g. announce, Schemakeuze in an automation)."
+  docs-known-limitations:
+    status: todo
+    comment: "Add Known limitations."
+  docs-supported-devices:
+    status: todo
+    comment: "Partly done. Add the tested devices (e.g. LG ThinQ air conditioners, RoomMind)."
+  docs-supported-functions:
+    status: todo
+    comment: "Partly done. Bring the entities table up to date."
+  docs-troubleshooting:
+    status: todo
+    comment: "Add Troubleshooting (Debug tab, common causes)."
+  docs-use-cases:
+    status: todo
+    comment: "Partly done. Add a few use cases."
+  dynamic-devices: done
+  entity-category:
+    status: todo
+    comment: "Partly done. Review all entities."
+  entity-device-class:
+    status: todo
+    comment: "Partly done. Review cover / switch / button device classes."
+  entity-disabled-by-default:
+    status: todo
+    comment: "Review (e.g. per-bundle sub-entities)."
+  entity-translations:
+    status: todo
+    comment: "Use translation_key with en/nl strings for all entity names."
+  exception-translations:
+    status: todo
+    comment: "Use translation_domain / translation_key."
+  icon-translations:
+    status: todo
+    comment: "Move icons to icons.json (with state icons)."
+  reconfiguration-flow:
+    status: exempt
+    comment: "Nothing to reconfigure in the entry."
+  repair-issues:
+    status: todo
+    comment: "Use repair issues for e.g. a missing entity in a room or a missing RoomMind selector."
+  stale-devices: done
+  # Platinum
+  async-dependency:
+    status: exempt
+    comment: "No dependency."
+  inject-websession:
+    status: exempt
+    comment: "No dependency."
+  strict-typing:
+    status: todo
+    comment: "Add mypy (strict) for new and changed modules first."
