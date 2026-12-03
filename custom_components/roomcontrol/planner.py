@@ -604,7 +604,13 @@ class Planner:
                                                     "turn_on" if on else "turn_off", {"entity_id": entity}, blocking=True)
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Planning: could not switch %s: %s", entity, err)
+            from .house_debug import hlog  # noqa: PLC0415
+
+            hlog(self.hass, "plan", "blocked", "plan_switch_failed", names=[dev.get("name") or entity], text=str(err))
             return
+        from .house_debug import hlog  # noqa: PLC0415
+
+        hlog(self.hass, "plan", "on" if on else "off", f"plan_{why}", names=[dev.get("name") or entity])
         light = self.hass.data.get(DOMAIN, {}).get("entities", {}).get(dev.get("area") or "")
         if light is not None and hasattr(light, "_debug"):
             light._debug.append({"at": dt_util.utcnow().isoformat(), "kind": "on" if on else "off", "reason": f"plan_{why}",

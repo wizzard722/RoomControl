@@ -125,8 +125,13 @@ async def async_announce(
     """Speak `message` on the speakers that take part now (volume of `kind`). Returns them."""
     tts = announce_tts(hass)
     players = announce_players(hass, areas, occupied_only)
+    from .house_debug import hlog  # noqa: PLC0415
+
     if not tts or not players or not message:
         _LOGGER.debug("Announce skipped (tts=%s, players=%s)", tts, players)
+        if message:
+            hlog(hass, "texts", "blocked", "spoken_skipped", text=message,
+                 why="no_tts" if not tts else "no_speakers")
         return []
     volume = announce_volume(hass, kind)
     if volume is not None:
@@ -151,5 +156,8 @@ async def async_announce(
         )
     except Exception:  # noqa: BLE001 - a failing speaker must not break the caller
         _LOGGER.exception("Announce on %s failed", players)
+        hlog(hass, "texts", "blocked", "spoken_failed", text=message, names=[str(p) for p in players])
         return []
+    hlog(hass, "texts", "on", "spoken", text=message, kind_of=kind,
+         names=[(st.attributes.get("friendly_name") if (st := hass.states.get(p)) else None) or p for p in players])
     return players

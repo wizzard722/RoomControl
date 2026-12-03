@@ -422,6 +422,9 @@ class AlarmAutomation:
                 self.hass.async_create_task(self._away())
 
         delay = _num(cfg.get("away_delay"), 1) * 60
+        from .house_debug import hlog  # noqa: PLC0415
+
+        hlog(self.hass, "alarm", "info", "alarm_all_away", minutes=round(delay / 60))
         self._away_at = dt_util.now() + timedelta(seconds=delay)
         self._away_timer = async_call_later(self.hass, delay, _go)
 
@@ -752,11 +755,29 @@ class AlarmAutomation:
         if ha:
             persistent_notification.async_create(
                 self.hass, message, title=title, notification_id=f"{DOMAIN}_alarm")
+        if not test:
+            from .house_debug import sent  # noqa: PLC0415
+
+            sent(self.hass, "alarm", message, ["ha" if ha else "", *services])
         return result
 
     @callback
     def _log(self, what: str, detail: str = "") -> None:
         self.log.appendleft({"at": dt_util.utcnow().isoformat(), "what": what, "detail": detail})
+        # The house's debug log (Alarm → Debug).
+        from .house_debug import hlog  # noqa: PLC0415
+
+        head, _, state = what.partition(":")
+        if head == "set":
+            why, _, name = detail.partition(":")
+            hlog(self.hass, "alarm", "on", "alarm_set", text=name, state=state, why=f"alarm_{why}" if why else None)
+        elif head == "state":
+            hlog(self.hass, "alarm", "info", "alarm_state", state=state,
+                 text="" if detail in ("", "restored") else detail, restored=detail == "restored" or None)
+        elif what in ("set_failed", "arm_failed"):
+            hlog(self.hass, "alarm", "blocked", f"alarm_{what}", state=detail)
+        else:
+            hlog(self.hass, "alarm", "info", f"alarm_{what}", text=detail)
 
     def timer(self) -> dict[str, Any] | None:
         """The running "someone comes home" wait time, for the panel's countdown."""

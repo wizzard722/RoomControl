@@ -117,8 +117,14 @@ class Tags:
         person = scan_person(self.hass, event.context.user_id, event.data.get("device_id"))
         self.last = {"tag_id": tag_id, "device_id": event.data.get("device_id"), "person": person,
                      "at": dt_util.utcnow().isoformat(), "known": bool(rules)}
+        from .house_debug import hlog  # noqa: PLC0415
+
+        who = (st.attributes.get("friendly_name") if person and (st := self.hass.states.get(person)) else None) or person
+        if not rules:
+            hlog(self.hass, "tags", "ignored", "tag_unknown", text=tag_id, names=[who] if who else None)
         for rule in rules:
             if not allowed(rule, person):
+                hlog(self.hass, "tags", "blocked", "tag_refused", text=rule.get("name") or tag_id, names=[who or "?"])
                 _LOGGER.info("Tag %s: scanned by %s, who may not use it", tag_id, person or "someone unknown")
                 self.last["refused"] = True
                 continue
@@ -127,5 +133,9 @@ class Tags:
     async def _run(self, rule: dict[str, Any]) -> None:
         result = await async_run_rule(self.hass, rule)
         _LOGGER.debug("Tag %s: %s %s", rule.get("tag_id"), result["turn"], result["targets"])
+        from .house_debug import hlog  # noqa: PLC0415
+
+        hlog(self.hass, "tags", "on" if result["turn"] == "on" else "off" if result["turn"] == "off" else "info",
+             "tag_run", text=rule.get("name") or rule.get("tag_id") or "", names=[str(t) for t in result["targets"]][:6])
         if self.last is not None and self.last.get("tag_id") == rule.get("tag_id"):
             self.last["turn"] = result["turn"]

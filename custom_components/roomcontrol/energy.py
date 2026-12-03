@@ -446,6 +446,10 @@ class Energy:
         added = None
         if self.soc_from is not None and self.soc_last is not None and self.soc_last >= self.soc_from:
             added = round((self.soc_last - self.soc_from) / 100 * battery, 2)
+        from .house_debug import hlog  # noqa: PLC0415
+
+        hlog(self.hass, "ev", "off", "ev_stopped", kwh=round(self.charged_kwh, 2),
+             eur=round(self.cost, 2) if self.priced else None)
         if self.charged_kwh >= 0.05 or added:
             self.sessions.append({
                 "start": self.charging_since.isoformat(), "end": now.isoformat(),
@@ -467,10 +471,20 @@ class Energy:
 
         ids = tuple(i for i in _cfg(self.hass).get("solar_forecast") or [] if isinstance(i, str))
         self._sun_for, self._sun_at = ids, dt_util.utcnow()
+        had = bool(self.sun)
         self.sun = periods(await async_read(self.hass, list(ids))) if ids else []
+        from .house_debug import hlog  # noqa: PLC0415
+
         if ids and not self.sun:
+            if self.sun_empty_since is None:
+                hlog(self.hass, "sun", "blocked", "sun_empty")
             self.sun_empty_since = self.sun_empty_since or dt_util.utcnow()
         else:
+            if self.sun and (not had or self.sun_empty_since is not None):
+                today = dt_util.as_local(dt_util.utcnow()).date()
+                kwh = sum(p["kw"] * (p["end"] - p["start"]).total_seconds() / 3600 for p in self.sun
+                          if isinstance(p.get("start"), datetime) and dt_util.as_local(p["start"]).date() == today)
+                hlog(self.hass, "sun", "info", "sun_forecast", kwh=round(kwh, 1))
             self.sun_empty_since = None
 
     def sun_missing(self) -> bool:
@@ -504,6 +518,10 @@ class Energy:
         soc = car.get("soc")
         if car.get("charging"):
             if self.charging_since is None:
+                from .house_debug import hlog  # noqa: PLC0415
+
+                hlog(self.hass, "ev", "on", "ev_charging", why=f"ev_{car.get('why') or status.get('why') or 'power'}",
+                     names=[car.get("name")] if car.get("name") else None, kw=car.get("kw"), soc=soc)
                 self.charging_since, self.charged_kwh, self.cost, self.priced = now, 0.0, 0.0, False
                 self.grid_kwh = self.solar_kwh = self.saved = 0.0
                 self.soc_from = soc

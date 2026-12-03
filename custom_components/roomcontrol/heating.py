@@ -688,6 +688,13 @@ class Heating:
     def _set(self, sel: str, value: int, rule: str | None, area: str | None) -> None:
         _LOGGER.debug("Heating: %s → %s (%s)", sel, value, rule)
         self.hass.async_create_task(async_set_selector(self.hass, sel, value))
+        from .house_debug import hlog  # noqa: PLC0415
+
+        from .house_debug import area_name  # noqa: PLC0415
+
+        where = area_name(self.hass, area)
+        hlog(self.hass, "heating", "info", f"heating_{rule or 'back'}",
+             names=[schedule_name(self.hass, area, value)], text=where or "")
         areas = [area] if area else [r.get("area_id") for r in self.hass.data.get(DOMAIN, {}).get("rooms", [])
                                      if heating_cfg(r).get("climate") and heating_cfg(r).get("scope") == "house"]
         name = schedule_name(self.hass, area, value)

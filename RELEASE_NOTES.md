@@ -1,6 +1,6 @@
 # Release notes
 
-## 4.0.8 – Target lux follows the room
+## 4.0.8 – Target lux and house debug
 
 ### Target lux: regulated while someone is in the room, not during a time slot
 
@@ -10,6 +10,15 @@
 - Nobody in the room any more: the lux lamps go off after the grace period.
 - A brightness **set by hand** is kept for **30 minutes**, then RoomControl takes over again. A lamp that reports the brightness RoomControl asked for late (slow lamp, long transition) no longer counts as set by hand.
 - Overview shows a chip **"Lux 120 → target 300"** with why it is not regulating ("time slot running", "nobody in the room", "set by hand", …) and a **Resume** button when set by hand.
+
+### Debug log for every option, like the rooms have
+
+- New **Debug** tab on **Settings**, **Alarm** and **Energy**, built like a room's Debug tab: "Now", the past week with the number of entries per day, a chip per option to filter on, and per entry what happened and why. Kept for 7 days (`.storage/roomcontrol.debug___house__`).
+- Settings › Debug: Presence (persons coming and going, nobody home), Vacation and Leave, All dim, Smoke, Texts & speech, Messages (every notification in Home Assistant or to a device, and where it went), NSPanel, Tags, Doorbell, Heating (schedule switched by the alarm or a holiday), Vacuum (started, done, waiting or not allowed and why) and Devices.
+- Alarm › Debug: arming and disarming with the reason (time slot, everybody left, distance, someone came home), state changes, failed arming and alarm messages.
+- Energy › Debug: Contract & prices (prices fetched or not), Planning (devices switched), Charging station (charging started and stopped, kWh and cost) and Sun (solar forecast).
+- "Now" per option: the alarm state and what comes next, who is home, Vacation / Leave / All dim, smoke, the heating rule and schedule, the vacuum's next run, charging, the price now and planned devices.
+- On a phone the tab bars of Alarm and Energy wrap instead of scrolling sideways.
 
 ## 4.0.7 – Schedule choice
 

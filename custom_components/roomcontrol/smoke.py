@@ -212,10 +212,16 @@ class SmokeManager:
             mem.changed()
         _LOGGER.warning("Smoke detected by %s (%s)", entity_id, area)
         where = self._area_name(area)
+        from .house_debug import hlog, sent  # noqa: PLC0415
+
+        st = self.hass.states.get(entity_id)
+        hlog(self.hass, "smoke", "on", "smoke_detected", text=where,
+             names=[(st.attributes.get("friendly_name") if st else None) or entity_id])
         message = text(self.hass, "smoke_notify", room=where)
         persistent_notification.async_create(
             self.hass, message, title="RoomControl", notification_id="roomcontrol_smoke"
         )
+        sent(self.hass, "smoke", message, ["ha"])
         self.hass.bus.async_fire("roomcontrol_smoke", {"entity_id": entity_id, "area_id": area, "message": message})
         async_dispatcher_send(self.hass, SIGNAL_SMOKE)
         self.hass.async_create_task(self._async_actions(where))
@@ -231,6 +237,9 @@ class SmokeManager:
         if (mem := self.hass.data.get(DOMAIN, {}).get("memory")) is not None:
             mem.changed()
         persistent_notification.async_dismiss(self.hass, "roomcontrol_smoke")
+        from .house_debug import hlog  # noqa: PLC0415
+
+        hlog(self.hass, "smoke", "off", "smoke_clear")
         if self._switches_were_on:
             # The devices that were on before the smoke go on again.
             switches, self._switches_were_on = self._switches_were_on, []
@@ -266,6 +275,10 @@ class SmokeManager:
             _LOGGER.exception("Smoke: %s.%s failed for %s", domain, service, data.get(ATTR_ENTITY_ID))
 
     async def _async_actions(self, where: str) -> None:
+        from .house_debug import hlog  # noqa: PLC0415
+
+        hlog(self.hass, "smoke", "info", "smoke_actions",
+             text=", ".join(k for k in ("lights", "fans", "switches", "covers", "locks") if self.action(k)))
         rooms = [
             r for r in self.hass.data.get(DOMAIN, {}).get("rooms", [])
             if r.get("area_id") in managed_areas(self.hass)
@@ -351,6 +364,10 @@ class SmokeManager:
             persistent_notification.async_create(
                 self.hass, problem, title="RoomControl", notification_id=f"roomcontrol_smoke_maint_{detector}"
             )
+            from .house_debug import hlog, sent  # noqa: PLC0415
+
+            sent(self.hass, "smoke_maint", problem, ["ha"])
+            hlog(self.hass, "smoke", "info", "smoke_maintenance", text=problem)
             self.hass.bus.async_fire("roomcontrol_smoke_maintenance", {"entity_id": detector, "message": problem})
 
 

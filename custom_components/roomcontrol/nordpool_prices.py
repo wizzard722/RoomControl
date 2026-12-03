@@ -144,6 +144,10 @@ class NordPoolPrices:
                     )
                 except Exception as err:  # noqa: BLE001 - tomorrow not published yet, or offline
                     _LOGGER.debug("Nord Pool prices for %s not fetched: %s", day, err)
+                    if day == today:
+                        from .house_debug import hlog  # noqa: PLC0415
+
+                        hlog(self.hass, "contract", "blocked", "prices_failed", text=str(err))
                     continue
                 for row in (response or {}).get(area) or []:
                     start = dt_util.parse_datetime(str(row.get("start")))
@@ -154,6 +158,13 @@ class NordPoolPrices:
                     rows.append({"start": dt_util.as_utc(start), "end": dt_util.as_utc(end),
                                  "price": float(price) / 1000})  # per MWh → per kWh
             if rows:
+                from .house_debug import hlog  # noqa: PLC0415
+
+                cache = self.hass.data.get(DOMAIN, {}).get("nordpool_cache", {}).get(sensor) or {}
+                days = len({dt_util.as_local(r["start"]).date() for r in rows})
+                old_days = len({dt_util.as_local(r["start"]).date() for r in cache.get("rows") or []})
+                if days != old_days or not cache:
+                    hlog(self.hass, "contract", "info", "prices_fetched", days=days, n=len(rows))
                 rows.sort(key=lambda r: r["start"])
                 self.hass.data.setdefault(DOMAIN, {}).setdefault("nordpool_cache", {})[sensor] = {
                     "rows": rows, "at": dt_util.utcnow()}

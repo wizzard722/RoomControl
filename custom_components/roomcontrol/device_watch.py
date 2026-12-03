@@ -141,6 +141,11 @@ class DeviceWatch:
         target = cfg.get("nspanel") or "none"
         if target != "none":
             nspanel_message(self.hass, "devices", message, title=title, target=target)
+        from .house_debug import hlog, sent  # noqa: PLC0415
+
+        sent(self.hass, "devices", message, ["ha" if cfg.get("ha", True) else "", *(sorted(services) if cfg.get("phone") else []),
+                                             target if target != "none" else ""])
+        hlog(self.hass, "devices", "info", f"device_{kind}", names=[self.learning.names.get(key, key)], text=message)
         found = self._room(key)
         light = self.hass.data.get(DOMAIN, {}).get("entities", {}).get(found[0]) if found else None
         if light is not None and hasattr(light, "_debug"):

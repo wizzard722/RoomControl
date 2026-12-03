@@ -183,6 +183,10 @@ class DoorbellManager:
         quiet = in_quiet(bell.get("quiet"), local.hour * 60 + local.minute)
         home = anyone_home(self.hass)
         _LOGGER.debug("Doorbell %s rang (%s, quiet=%s, home=%s)", bell["entity"], where, quiet, home)
+        from .house_debug import hlog, sent  # noqa: PLC0415
+
+        hlog(self.hass, "doorbell", "info", "doorbell_rang", names=[where],
+             why="doorbell_quiet" if quiet else ("nobody_home" if not home else ("smoke" if smoke_active(self.hass) else None)))
         if not quiet and home and not smoke_active(self.hass):
             occupied = self._occupied_rooms()
             players = sorted({p for r in occupied for p in r.get(CONF_MEDIA_PLAYERS, []) or [] if p})
@@ -202,6 +206,7 @@ class DoorbellManager:
             persistent_notification.async_create(
                 self.hass, message, title="RoomControl", notification_id=f"roomcontrol_doorbell_{room['area_id']}"
             )
+            sent(self.hass, "doorbell", note, ["ha"])
             self.hass.bus.async_fire("roomcontrol_doorbell", {
                 "area_id": room["area_id"], "entity_id": bell["entity"], "camera": camera,
                 "quiet": quiet, "nobody_home": not home, "message": note,

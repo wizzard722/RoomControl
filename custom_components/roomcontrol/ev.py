@@ -418,6 +418,10 @@ async def async_send(hass: HomeAssistant, cfg: dict[str, Any], message: str, tes
     if n.get("ha", True):
         persistent_notification.async_create(hass, message, title=title, notification_id=f"{DOMAIN}_ev")
         result["ha"] = True
+    if not test:
+        from .house_debug import sent  # noqa: PLC0415
+
+        sent(hass, "ev", message, ["ha" if result["ha"] else "", *result["services"]])
     if n.get("speak"):
         rooms = [r for r in n.get("speak_rooms") or [] if r]
         result["players"] = await async_announce(hass, message, rooms or None, kind="ev")

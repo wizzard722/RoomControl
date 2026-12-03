@@ -299,6 +299,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await memory.async_load()
     memory.start()
     _data(hass)["memory"] = memory  # first: everything below reads its state back from it
+    from .house_debug import HouseWatch, house_log  # noqa: PLC0415
+
+    await house_log(hass).async_load(hass)  # the house's debug log (house_debug.py)
     clocks = ClockManager(hass)
     _data(hass)["clocks"] = clocks
     vacuums = VacuumManager(hass)
@@ -404,6 +407,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     tags = Tags(hass)
     _data(hass)["tags"] = tags
     tags.start()
+    house_watch = HouseWatch(hass)
+    _data(hass)["house_watch"] = house_watch
+    house_watch.start()
     _setup_entity_id_prefix(hass, entry)
     return True
 
@@ -451,6 +457,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
         _data(hass)["loaded"] = False
+        if (house_watch := _data(hass).pop("house_watch", None)) is not None:
+            house_watch.stop()
         if (full_control := _data(hass).pop("full_control", None)) is not None:
             full_control.stop()
         if (cover_memory := _data(hass).pop("cover_memory", None)) is not None:
@@ -954,6 +962,7 @@ def ws_forget_learned(
         vol.Optional("day"): vol.All(int, vol.Range(min=0, max=6)),
         vol.Optional("item"): vol.Any(str, None),
         vol.Optional("limit"): vol.All(int, vol.Range(min=1, max=6000)),
+        vol.Optional("page"): vol.In(["settings", "alarm", "energy"]),
     }
 )
 @callback
@@ -964,7 +973,14 @@ def ws_get_debug(
 ) -> None:
     """A room's debug log, newest first. With "day" (0 = today): that day's
     log (of one "item") with the rules per decision, the items and the counts
-    per day (debug tab); without: the newest "limit" entries."""
+    per day (debug tab); without: the newest "limit" entries.
+    area_id "__house__": the house's log, for the options of "page"."""
+    from .house_debug import HOUSE, house_debug  # noqa: PLC0415
+
+    if msg["area_id"] == HOUSE:
+        connection.send_result(msg["id"], house_debug(hass, msg.get("page"), msg.get("day"),
+                                                      msg.get("item") or None, msg.get("limit", 300)))
+        return
     entity = _data(hass).get("entities", {}).get(msg["area_id"])
     if entity is None:
         connection.send_result(msg["id"], {"entries": [], "now": None, "upcoming": [], "items": [], "counts": []})

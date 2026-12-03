@@ -71,6 +71,9 @@ async def async_read(hass: HomeAssistant, entry_ids: list[str]) -> dict[datetime
             data = await platforms[entry.domain](hass, entry_id)
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("Solar forecast %s failed: %s", entry.title, err)
+            from .house_debug import hlog  # noqa: PLC0415
+
+            hlog(hass, "sun", "blocked", "sun_failed", names=[entry.title], text=str(err))
             continue
         for start, wh in ((data or {}).get("wh_hours") or {}).items():
             when = dt_util.parse_datetime(start) if isinstance(start, str) else start

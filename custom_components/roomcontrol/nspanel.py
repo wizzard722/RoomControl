@@ -111,6 +111,9 @@ async def async_show(hass: HomeAssistant, label: str, message: str,
                 "esphome", panel + _SHOW, {"label": label[:60], "message": message}, blocking=True)
         except Exception as err:  # noqa: BLE001 - one panel offline must not stop the rest
             _LOGGER.warning("NSPanel %s: showing a message failed: %s", panel, err)
+            from .house_debug import hlog  # noqa: PLC0415
+
+            hlog(hass, "nspanel", "blocked", "nspanel_failed", names=[panel], text=str(err))
             continue
         shown.append(panel)
         if (old := timers.pop(panel, None)) is not None:
@@ -122,6 +125,12 @@ async def async_show(hass: HomeAssistant, label: str, message: str,
                 hass.async_create_task(async_clear(hass, [panel]))
 
             timers[panel] = async_call_later(hass, seconds, _clear)
+    from .house_debug import hlog  # noqa: PLC0415
+
+    if shown:
+        hlog(hass, "nspanel", "on", "nspanel_shown", names=shown, text=f"{label}: {message}")
+    elif not targets:
+        hlog(hass, "nspanel", "blocked", "nspanel_none", text=f"{label}: {message}")
     return shown
 
 

@@ -199,6 +199,12 @@ class VacuumManager:
 
     # ── going ──────────────────────────────────────────────────────────────
 
+    def _vlog(self, area_id: str | None, kind: str, reason: str, **details: Any) -> None:
+        """The house's debug log (Settings → Debug → Stofzuiger)."""
+        from .house_debug import area_name, hlog  # noqa: PLC0415
+
+        hlog(self.hass, "vacuum", kind, reason, names=[area_name(self.hass, area_id)] if area_id else None, **details)
+
     async def _moment(self, key: str) -> None:
         """A moment's time has come (or its schedule turned on)."""
         found, state = self.find(key), self.states.get(key)
@@ -210,6 +216,7 @@ class VacuumManager:
             return
         if (mode := mode_now(self.hass)) not in chosen_modes(plan):
             state.last_note = f"skip_{mode}"  # not set for verlof / vakantie / normal
+            self._vlog(room.get("area_id"), "blocked", "vacuum_moment", why=f"vacuum_skip_{mode}")
             _LOGGER.debug("Vacuum %s: not set for mode %s, not starting", key, mode)
             async_dispatcher_send(self.hass, SIGNAL_VACUUM_UPDATED)
             return
@@ -218,9 +225,12 @@ class VacuumManager:
             if until is not None:
                 state.waiting_until = until
                 state.last_note = "waiting"
+                self._vlog(room.get("area_id"), "blocked", "vacuum_moment", why="vacuum_waiting",
+                           time=dt_util.as_local(until).strftime("%H:%M"))
                 _LOGGER.debug("Vacuum %s: %s, waiting until %s", key, why, until)
             else:
                 state.last_note = why
+                self._vlog(room.get("area_id"), "blocked", "vacuum_moment", why=f"vacuum_{why}")
                 _LOGGER.debug("Vacuum %s: %s, not starting", key, why)
             async_dispatcher_send(self.hass, SIGNAL_VACUUM_UPDATED)
             return
@@ -264,6 +274,7 @@ class VacuumManager:
     async def start_clean(self, key: str | None = None, area_id: str | None = None) -> bool:
         """Start the room's vacuum (a moment, or "clean now" from the panel)."""
         if smoke_active(self.hass):
+            self._vlog(area_id, "blocked", "vacuum_start", why="smoke")
             return False  # smoke: the vacuum stays docked
         if key is not None:
             found = self.find(key)
@@ -285,11 +296,14 @@ class VacuumManager:
             await self.hass.services.async_call("vacuum", "start", {ATTR_ENTITY_ID: vac}, blocking=True)
         except Exception:  # noqa: BLE001
             _LOGGER.warning("Vacuum %s could not start", vac)
+            self._vlog(area_id, "blocked", "vacuum_start_failed")
             if state:
                 state.last_note = "start_failed"
             async_dispatcher_send(self.hass, SIGNAL_VACUUM_UPDATED)
             return False
         self.runs[vac] = {"area_id": area_id, "key": key, "alarm_changed": nobody, "started": dt_util.utcnow()}
+        self._vlog(area_id, "on", "vacuum_started" if key else "vacuum_started_hand",
+                   text="alarm" if nobody else "")
         if state:
             state.waiting_until = None
             state.last_run = dt_util.utcnow()
@@ -370,6 +384,7 @@ class VacuumManager:
             await self._store.async_save({"last_clean": self.last_clean})
             async_dispatcher_send(self.hass, SIGNAL_VACUUM_UPDATED)
         hold = self.hass.data.get(DOMAIN, {}).pop("vacuum_alarm_hold", None) if not self.runs else None
+        self._vlog(run.get("area_id"), "off", "vacuum_done", text="alarm" if run.get("alarm_changed") and not self.anyone_home() else "")
         if self.anyone_home():
             _LOGGER.debug("Vacuum %s done; somebody home, alarm left alone", vac)
         elif run.get("alarm_changed"):

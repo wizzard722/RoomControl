@@ -2897,6 +2897,9 @@ class RoomControlLight(LightEntity):
         persistent_notification.async_create(
             self.hass, message, title="RoomControl", notification_id=f"roomcontrol_{self._area_id}_{kind}"
         )
+        from .house_debug import sent  # noqa: PLC0415
+
+        sent(self.hass, "anomaly", message, ["ha"])
         self.hass.bus.async_fire(
             "roomcontrol_anomaly", {"area_id": self._area_id, "kind": kind, "message": message}
         )
