@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Energy: Costs tab (the bill is back)
+
+- New tab **Costs** on the Energy page (Overview · Costs · Planning · Rooms · Overview 2 · Debug), from mockup B of the energy dashboard plan:
+  - **Bill** of the month (electricity, plus gas when the Energy dashboard has a gas meter): the total so far, "€ x above/below the advance payment", the expected whole month, and a bar with so far, expected and the advance payment as a marker;
+  - electricity bought (kWh and average price), gas (m³ and price), fixed costs and what returning brought;
+  - **Costs per day**: electricity, gas and fixed costs per day, the days to come as expected days;
+  - **Where the money went**: rooms, the car and "Other / not assigned", in kWh and euros;
+  - **Smarter with the tariff**: the cheapest and the most expensive 3 hours of the next 24 hours, and electricity so far against the previous month up to the same day;
+  - **Bill settings** (advance payment, fixed costs per month, gas price) are back, at the bottom of this tab.
+- Arrows at the top go to earlier months.
+- Backend: the bill (`roomcontrol/energy_bill`) also gives bought and returned, the split over rooms, car and not assigned, and the previous month up to the same day.
+
 ### Energy: new Overview (energy flow and today)
 
 - The Energy page's **Overview** tab is rebuilt, from mockup A on the energy dashboard canvas. Top to bottom:
