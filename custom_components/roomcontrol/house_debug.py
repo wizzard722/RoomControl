@@ -4,7 +4,7 @@ Like a room's log (debug_log.DebugBuffer, kept a week), saved to
 .storage/roomcontrol.debug___house__. Every entry belongs to one option,
 as item "opt:<option>" (alarm, presence, vacation, dim, smoke, texts,
 notify, nspanel, tags, doorbell, heating, vacuum, devices, contract, plan,
-ev, sun). Writers call `hlog`; entries look like the room's:
+rules, ev, sun). Writers call `hlog`; entries look like the room's:
 
  {"at", "kind": "on" | "off" | "info" | "blocked" | ..., "reason": "...",
   "items": ["opt:<option>"], "bundles": [names], "text": "free detail", ...}
@@ -33,7 +33,7 @@ PAGES: dict[str, list[str]] = {
     "settings": ["presence", "vacation", "dim", "smoke", "texts", "notify", "nspanel", "tags", "doorbell",
                  "heating", "vacuum", "devices"],
     "alarm": ["alarm"],
-    "energy": ["contract", "plan", "ev", "sun"],
+    "energy": ["contract", "plan", "rules", "ev", "sun"],
     "ev": ["ev"],  # the Charging station page's own Debug tab
 }
 OPTIONS = list(dict.fromkeys(o for opts in PAGES.values() for o in opts))
@@ -42,7 +42,7 @@ ICONS = {
     "dim": "mdi:brightness-4", "smoke": "mdi:smoke-detector-variant", "texts": "mdi:message-text-outline",
     "notify": "mdi:bell-outline", "nspanel": "mdi:tablet-dashboard", "tags": "mdi:nfc-variant",
     "doorbell": "mdi:doorbell", "heating": "mdi:radiator", "vacuum": "mdi:robot-vacuum",
-    "devices": "mdi:power-plug-outline", "contract": "mdi:currency-eur", "plan": "mdi:calendar-clock",
+    "devices": "mdi:power-plug-outline", "contract": "mdi:currency-eur", "plan": "mdi:calendar-clock", "rules": "mdi:script-text-outline",
     "ev": "mdi:ev-station", "sun": "mdi:solar-power",
 }
 
@@ -256,6 +256,12 @@ def _now_for(hass: HomeAssistant, opt: str) -> list[dict[str, Any]]:  # noqa: C9
             st = {}
         on = [d for d in (st.get("devices") or []) if isinstance(d, dict) and d.get("on")]
         out.append(_chip("hdbg.n_plan_on" if on else "hdbg.n_plan_idle", "on" if on else "", n=len(on)))
+    elif opt == "rules" and (rules := data.get("energy_rules")) is not None:
+        last = rules.last or {}
+        active = [r for r in last.get("rules") or [] if r.get("want") is True]
+        advice = last.get("advice") or []
+        out.append(_chip("hdbg.n_rules_on" if active else "hdbg.n_rules_idle", "on" if active else "",
+                         n=len(active), a=len(advice)))
     return out
 
 
