@@ -74,7 +74,7 @@ rules:
   devices: done
   diagnostics:
     status: todo
-    comment: "Add config entry diagnostics: settings, rooms (redacted names), controller state, debug log."
+    comment: "Partly done (version, energy settings, outdoor units, estimated meters). Add rooms (redacted names), controller state, debug log."
   discovery-update-info:
     status: exempt
     comment: "Not a network device."

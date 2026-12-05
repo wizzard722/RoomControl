@@ -147,6 +147,7 @@ from .vacuums import SIGNAL_VACUUM_UPDATED
 from .slots import chosen_modes, hm_minutes, mode_now, mode_slots, slot_part
 from .debug_log import DebugBuffer, winner
 from .devices import split_identifier
+from .est_meters import is_meter_identifier
 from .rooms import (
     daylight_kelvin,
     supports_kelvin,
@@ -313,8 +314,8 @@ async def async_setup_entry(
         dev_reg = dr.async_get(hass)
         for device in dr.async_entries_for_config_entry(dev_reg, entry.entry_id):
             ids = [i[1] for i in device.identifiers if i[0] == DOMAIN]
-            if not ids or GENERAL_DEVICE in ids:
-                continue
+            if not ids or GENERAL_DEVICE in ids or any(is_meter_identifier(i) for i in ids):
+                continue  # the estimated meters clean up themselves (sensor.py)
             parts = [split_identifier(i) for i in ids]
             area_ids = {a for a, _ in parts}
             is_sub = any(kind for _, kind in parts)

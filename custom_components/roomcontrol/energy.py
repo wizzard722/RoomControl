@@ -288,8 +288,13 @@ def room_meters(hass: HomeAssistant, room: dict[str, Any], parts: list[dict[str,
         key: conf for key, conf in (room.get("power") or {}).items()
         if key.startswith("meter:") and isinstance(conf, dict) and conf.get("added") and conf.get("sensor")
     }
-    for key, conf in added.items():
+    for key, conf in list(added.items()):
         entry = ent_reg.async_get(conf["sensor"])
+        if entry is not None and entry.platform == DOMAIN:
+            # RoomControl's own sensors (a room's energy, an estimated meter of
+            # an air conditioner or the car) already count: never a meter as well.
+            del added[key]
+            continue
         device = dev_reg.async_get(entry.device_id) if entry is not None and entry.device_id else None
         if device is not None:
             taken_devices.add(device.id)  # its other sensors are not a meter of their own

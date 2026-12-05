@@ -195,6 +195,12 @@
       },
       "room_energy": {
         "name": "Energy"
+      },
+      "estimated_power": {
+        "name": "Power"
+      },
+      "estimated_energy": {
+        "name": "Energy"
       }
     },
     "switch": {}

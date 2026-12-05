@@ -1,5 +1,7 @@
 """Sensor platform: per room with curtains, the curtain state RoomControl knows;
-and on the General device "Auto laden", the car's charging power (energy.py).
+on the General device "Auto laden", the car's charging power (energy.py); and
+per air conditioner and car charger without a meter a device of its own with
+"Vermogen" (W) and "Energie" (kWh), RoomControl's estimate (est_meters.py).
 
 It hangs on the room's device (Sensors) and shows open, closed or partly
 open from what RoomControl remembers (see covers_known), not from the
@@ -9,11 +11,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
+from homeassistant.components.sensor import RestoreSensor, SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.const import UnitOfEnergy, UnitOfPower
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -23,6 +25,7 @@ from .const import CONF_COVERS, DOMAIN, GENERAL_DEVICE, SIGNAL_CONFIG_UPDATED
 from .energy import SIGNAL_ENERGY
 from .covers_known import CLOSED, OPEN, PARTLY, SIGNAL_COVERS_KNOWN, known_covers
 from .entity_ids import with_roomcontrol_ids
+from .est_meters import METER_PREFIX, estimated_meters, is_meter_identifier, meter_watts
 from .rooms import managed_areas, stored_room
 
 
@@ -87,6 +90,42 @@ async def async_setup_entry(
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_CONFIG_UPDATED, _sync_energy))
     # "Auto laden" on the General device: is the car charging, and how fast.
     async_add_entities([EvChargingSensor()])
+
+    # An estimated meter (W + kWh) per air conditioner and car charger without a meter.
+    meters: dict[str, list[SensorEntity]] = {}
+
+    @callback
+    def _sync_meters(*_: Any) -> None:
+        wanted = {m["key"]: m for m in estimated_meters(hass)}
+        new: list[SensorEntity] = []
+        for key in wanted.keys() - meters.keys():
+            meters[key] = [EstimatedPowerSensor(wanted[key]), EstimatedEnergySensor(wanted[key])]
+            new += meters[key]
+        for key, ents in meters.items():
+            if key in wanted:
+                for ent in ents:
+                    ent.update_meter(wanted[key])
+        if new:
+            async_add_entities(new)
+        ent_reg, dev_reg = er.async_get(hass), dr.async_get(hass)
+        for key in list(meters.keys() - wanted.keys()):
+            for ent in meters.pop(key):
+                if entity_id := ent_reg.async_get_entity_id("sensor", DOMAIN, ent.unique_id):
+                    ent_reg.async_remove(entity_id)
+        # Devices of meters no longer wanted (also from before a restart) leave.
+        for device in dr.async_entries_for_config_entry(dev_reg, entry.entry_id):
+            ids = [i[1] for i in device.identifiers if i[0] == DOMAIN]
+            keys = [i[len(METER_PREFIX):] for i in ids if is_meter_identifier(i)]
+            if keys and not any(k in wanted for k in keys):
+                for e in er.async_entries_for_device(ent_reg, device.id, include_disabled_entities=True):
+                    ent_reg.async_remove(e.entity_id)
+                if dev_reg.async_get(device.id) is not None:  # not gone with its last entity
+                    dev_reg.async_update_device(device.id, remove_config_entry_id=entry.entry_id)
+
+    _sync_meters()
+    entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_CONFIG_UPDATED, _sync_meters))
+    # A climate that gets a power sensor of its own, or is renamed: checked again.
+    entry.async_on_unload(hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, _sync_meters))
 
 
 class CoversStateSensor(SensorEntity):
@@ -286,3 +325,140 @@ class EvChargingSensor(SensorEntity):
             }
         if self.hass is not None and self.entity_id:
             self.async_write_ha_state()
+
+
+class _EstimatedMeter(SensorEntity):
+    """An air conditioner or the car charger without a meter: RoomControl's
+    estimate, on a device of its own (est_meters.py)."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    _kind = ""
+
+    def __init__(self, meter: dict[str, Any]) -> None:
+        self.key = meter["key"]
+        self._meter = meter
+        self._attr_unique_id = f"{DOMAIN}_meter_{self.key.replace(':', '_')}_{self._kind}"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, f"{METER_PREFIX}{self.key}")},
+            name=meter["name"],
+            manufacturer="RoomControl",
+            model="Geschatte meter",
+        )
+
+    @callback
+    def update_meter(self, meter: dict[str, Any]) -> None:
+        """Name or area changed in the settings: follow (unless the user renamed
+        the device or moved it to another area in Home Assistant)."""
+        self._meter = meter
+        if self.hass is not None and self.entity_id:
+            self._device_follow()
+            self._refresh()
+
+    @callback
+    def _device_follow(self) -> None:
+        dev_reg = dr.async_get(self.hass)
+        device = dev_reg.async_get_device(identifiers={(DOMAIN, f"{METER_PREFIX}{self.key}")})
+        if device is None:
+            return
+        changes: dict[str, Any] = {}
+        if device.name != self._meter["name"]:
+            changes["name"] = self._meter["name"]
+        if device.area_id is None and self._meter.get("area"):
+            from homeassistant.helpers import area_registry as ar  # noqa: PLC0415
+
+            if ar.async_get(self.hass).async_get_area(self._meter["area"]) is not None:
+                changes["area_id"] = self._meter["area"]
+        if changes:
+            dev_reg.async_update_device(device.id, **changes)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        attrs: dict[str, Any] = {"estimated": True, "roomcontrol_kind": self._meter["kind"]}
+        if self._meter.get("entity"):
+            attrs["roomcontrol_entity"] = self._meter["entity"]
+        return attrs
+
+    async def async_added_to_hass(self) -> None:
+        from .energy_meter import SIGNAL_METER  # noqa: PLC0415
+
+        await super().async_added_to_hass()  # RestoreSensor: keeps the last value
+        self._device_follow()
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_ENERGY, self._refresh))
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_METER, self._refresh))
+        self._refresh()
+
+    @callback
+    def _refresh(self, *_: Any) -> None:
+        raise NotImplementedError
+
+
+class EstimatedPowerSensor(_EstimatedMeter):
+    """Power now (W): the air conditioner's share of its outdoor unit, or the car charging."""
+
+    _kind = "power"
+    _attr_translation_key = "estimated_power"
+    _rc_id_name = "Vermogen"  # for the entity ID (entity_ids.py)
+    _attr_device_class = SensorDeviceClass.POWER
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = UnitOfPower.WATT
+    _attr_suggested_display_precision = 0
+
+    @callback
+    def _refresh(self, *_: Any) -> None:
+        energy = self.hass.data.get(DOMAIN, {}).get("energy")
+        status = getattr(energy, "last_status", None) if energy is not None else None
+        if not status:
+            new: float | None = None  # no energy tick yet
+        else:
+            watts = meter_watts(self.hass, status)
+            new = watts.get(self.key, 0.0)
+        new = None if new is None else round(max(0.0, new), 1)
+        changed = new != self._attr_native_value or self._attr_available != (new is not None)
+        self._attr_native_value = new
+        self._attr_available = new is not None
+        if changed and self.entity_id:
+            self.async_write_ha_state()
+
+
+class EstimatedEnergySensor(_EstimatedMeter, RestoreSensor):
+    """Energy (kWh, only goes up): the estimated power added up (energy_meter.py)."""
+
+    _kind = "energy"
+    _attr_translation_key = "estimated_energy"
+    _rc_id_name = "Energie"  # for the entity ID (entity_ids.py)
+    _attr_device_class = SensorDeviceClass.ENERGY
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+    _attr_suggested_display_precision = 2
+
+    def __init__(self, meter: dict[str, Any]) -> None:
+        super().__init__(meter)
+        self._restored: float | None = None
+        self._handed = False  # the restored value was given to the energy meter
+
+    async def async_added_to_hass(self) -> None:
+        last = await self.async_get_last_sensor_data()
+        try:
+            value = float(last.native_value) if last is not None and last.native_value is not None else None
+        except (TypeError, ValueError):
+            value = None
+        self._restored = value if value is not None and value >= 0 else None
+        self._attr_native_value = self._restored
+        await super().async_added_to_hass()
+
+    @callback
+    def _refresh(self, *_: Any) -> None:
+        meter = self.hass.data.get(DOMAIN, {}).get("meter")
+        if meter is None or not hasattr(meter, "device_totals"):
+            return  # not started yet: keep the restored value
+        if not self._handed:
+            self._handed = True
+            if self._restored is not None:
+                meter.restore_device_total(self.key, self._restored)
+        total = meter.device_totals.get(self.key, 0.0)
+        new = round(max(total, self._attr_native_value or 0.0), 3)
+        if new != self._attr_native_value or self._attr_native_value is None:
+            self._attr_native_value = new
+            if self.entity_id:
+                self.async_write_ha_state()

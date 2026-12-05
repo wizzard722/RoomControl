@@ -14,6 +14,7 @@ async def main():
                          "meter": types.SimpleNamespace(totals={a.id: 3.14159})}
     added = []
     class Entry:
+        entry_id = "test"
         def async_on_unload(self, f): pass
     with __import__("unittest.mock").mock.patch.object(S, "with_roomcontrol_ids", lambda h, d, f: f), __import__("unittest.mock").mock.patch.object(S, "managed_areas", lambda h: {a.id}):
         await S.async_setup_entry(hass, Entry(), lambda ents: added.extend(ents))

@@ -195,6 +195,12 @@
       },
       "room_energy": {
         "name": "Energie"
+      },
+      "estimated_power": {
+        "name": "Vermogen"
+      },
+      "estimated_energy": {
+        "name": "Energie"
       }
     },
     "switch": {}

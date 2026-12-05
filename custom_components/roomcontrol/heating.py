@@ -353,6 +353,7 @@ def outdoor_split(hass: HomeAssistant, status: dict[str, Any]) -> list[dict[str,
         out.append({"index": i, "name": u.get("name") or f"#{i + 1}", "mode": mode, "phase": ph if mode == "phase" else u.get("phase"),
                     "unknown": round(ctl.unknown_for(ph)) if ctl is not None and mode == "phase" else None,
                     "watts": None if watts is None else round(watts, 1), "split": split,
+                    "units": [c for c in u.get("units") or [] if isinstance(c, str)],
                     "heating": {c: heating.get(c, False) for c in split},
                     "weights": {c: round(w, 2) for c, w in weights.items()}})
     return out
