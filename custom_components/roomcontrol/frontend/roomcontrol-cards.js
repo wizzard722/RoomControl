@@ -106,6 +106,274 @@
       "e.chips": "Chips",
       "e.wrap": "Wrap onto more rows (off: one row you swipe)",
       "e.loading": "Loading RoomControl…",
+      "pick.presence": "RoomControl who is home",
+      "pick.presence_d": "Who is home, how far away, and the Later home switch.",
+      "pick.alarm": "RoomControl alarm",
+      "pick.alarm_d": "Alarm state, what comes next, and buttons to switch it.",
+      "pick.floorplan": "RoomControl floor plan",
+      "pick.floorplan_d": "Your Layout: lit rooms, motion and open doors; tap a room to switch it.",
+      "pick.log": "RoomControl log",
+      "pick.log_d": "What the lights did and why.",
+      "pick.attention": "RoomControl attention points",
+      "pick.attention_d": "Smoke, alarm, open window with the air conditioner on, unreachable lamps, low batteries, phase load. Hidden when there is nothing.",
+      "pr.title": "Who is home",
+      "pr.count": "{n} of {total} home",
+      "pr.km": "{km} km",
+      "pr.home_since": "home since {time}",
+      "pr.away_since": "away since {time}",
+      "pr.late": "Later home",
+      "pr.home": "Home",
+      "pr.away": "Away",
+      "pr.none": "No persons found.",
+      "al.none": "No alarm panel chosen (RoomControl → General settings → Alarm).",
+      "al.next": "next {state} at {time}",
+      "al.since": "since {time}",
+      "al.choose": "Switch the alarm",
+      "al.b_disarmed": "Off",
+      "al.b_armed_home": "Home",
+      "al.b_armed_night": "Night",
+      "al.b_armed_away": "Away",
+      "al.b_armed_vacation": "Vacation",
+      "al.sure": "Tap again to set {state}",
+      "al.all_away": "Nobody home",
+      "al.home_n": "{n} home",
+      "al.slot": "time slot {name}",
+      "fp.none": "No Layout yet. Draw your rooms in RoomControl → Layout.",
+      "fp.title": "Floor plan",
+      "fp.lit": "{n} rooms lit",
+      "fp.lit_one": "1 room lit",
+      "fp.open": "door open",
+      "fp.legend": "Amber = light on · blue dot = motion · red dashes = door open · hold = open the room",
+      "lg.title": "Log",
+      "lg.lights": "lights",
+      "lg.none": "Nothing happened yet.",
+      "lg.more": "Show more",
+      "at.title": "Attention",
+      "at.none": "Nothing needs attention.",
+      "at.k_alarm": "Alarm",
+      "at.k_warn": "Warning",
+      "at.k_fault": "Fault",
+      "at.smoke": "Smoke detected",
+      "at.window": "{room}: window open, air conditioner on",
+      "at.unavailable": "{room}: {bundle} unreachable",
+      "at.unav_n": "{n} of {total} lamps",
+      "at.battery": "{name} battery {pct}%",
+      "at.b_show": "Show",
+      "at.b_ac_off": "Air conditioner off",
+      "at.b_open": "Open",
+      "at.b_dismiss": "Until tomorrow",
+      "e.persons": "Persons (empty: all)",
+      "e.show_distance": "Show distance",
+      "e.show_late": "Show Later home",
+      "e.states": "Buttons",
+      "e.tile": "Small tile (state only)",
+      "e.floor": "Floor (empty: all)",
+      "e.color": "Colour lit rooms",
+      "e.tap": "Tap a room",
+      "e.tap_toggle": "Switch the light",
+      "e.tap_open": "Open the room",
+      "e.count": "Number of lines",
+      "e.kinds": "What to show",
+      "e.hide_empty": "Hide when there is nothing",
+      "e.battery_below": "Battery low below (%)",
+      "e.max_items": "At most",
+      "e.k_smoke": "Smoke",
+      "e.k_alarm": "Alarm went off",
+      "e.k_window": "Window open, air conditioner on",
+      "e.k_unavailable": "Lamps unreachable",
+      "e.k_battery": "Low battery",
+      "e.k_phase": "Phase almost full",
+      "r.walk_ahead": "lit ahead: someone is walking here",
+      "r.walk_ahead_miss": "lit ahead, but nobody came",
+      "r.departure_sent": "Departure check sent",
+      "r.departure_test": "Departure check (test)",
+      "r.departure_clear": "Everybody left: everything closed and off",
+      "r.departure_remind": "Reminder: still open",
+      "r.departure_ignored": "Departure check ignored",
+      "r.departure_off": "All off (departure check)",
+      "r.sent_departure": "Departure message",
+      "r.lux_nobody_home": "nobody home any more (target lux)",
+      "r.rule_switch_on": "Switched on by a rule",
+      "r.rule_switch_off": "Switched off by a rule",
+      "r.rule_switch_failed": "Switching failed",
+      "r.rule_release": "Handed back by the rule",
+      "r.rule_release_hand": "Switched by hand: the rule lets go",
+      "r.rule_release_safety": "Safety: the rule lets go",
+      "r.rule_release_gone": "Rule removed: device handed back",
+      "r.rule_guard_min_on": "Waits: minimum time on",
+      "r.rule_guard_min_off": "Waits: minimum time off",
+      "r.rule_guard_max_switches": "Waits: maximum switches an hour",
+      "r.rule_surplus": "Surplus: on",
+      "r.rule_surplus_wait": "Surplus: waiting",
+      "r.rule_surplus_low": "Surplus too low",
+      "r.rule_max_reached": "Maximum per day reached",
+      "r.rule_no_surplus_sensor": "Surplus unknown",
+      "r.rule_price_below": "Price below the limit",
+      "r.rule_price_above": "Price above the limit",
+      "r.rule_no_price": "No price",
+      "r.rule_in_block": "Cheapest stretch started",
+      "r.rule_wait_block": "Waiting for the cheapest stretch",
+      "r.rule_done": "Stretch done",
+      "r.rule_no_prices": "No prices ahead",
+      "r.rule_off": "Rule off",
+      "r.rule_paused": "Rules paused",
+      "r.rule_unknown": "Unknown",
+      "r.rule_advice_on": "Advice: would switch on",
+      "r.rule_advice_off": "Advice: would switch off",
+      "r.alarm_set": "Alarm set",
+      "r.alarm_state": "Alarm state changed",
+      "r.alarm_set_failed": "Setting the alarm failed",
+      "r.alarm_arm_failed": "Alarm did not arm",
+      "r.alarm_home_join": "Someone came home",
+      "r.alarm_arrive_lights": "Arrival lights on",
+      "r.alarm_arrive_lights_off": "Arrival lights off",
+      "r.alarm_notify": "Alarm message sent",
+      "r.alarm_all_away": "Everybody left: arming after the wait",
+      "r.person_home": "Came home",
+      "r.person_away": "Left home",
+      "r.someone_home": "Someone is home",
+      "r.nobody_home_now": "Nobody home any more",
+      "r.late_home_on": "Later home on",
+      "r.late_home_off": "Later home off",
+      "r.vacation_on": "Vacation on",
+      "r.vacation_off": "Vacation off",
+      "r.leave_on": "Leave on",
+      "r.leave_off": "Leave off",
+      "r.all_dim_on": "All dim on",
+      "r.all_dim_off": "All dim off",
+      "r.smoke_detected": "Smoke detected",
+      "r.smoke_clear": "All safe: RoomControl takes over again",
+      "r.smoke_actions": "Smoke actions",
+      "r.smoke_maintenance": "Smoke detector needs attention",
+      "r.sent_devices": "Device message",
+      "r.sent_doorbell": "Doorbell message",
+      "r.sent_ev": "Charging message",
+      "r.sent_anomaly": "Unusual activity message",
+      "r.sent_smoke": "Smoke message",
+      "r.sent_smoke_maint": "Smoke detector maintenance message",
+      "r.sent_alarm": "Alarm message",
+      "r.doorbell_rang": "Doorbell rang",
+      "r.spoken": "Spoken",
+      "r.spoken_skipped": "Not spoken",
+      "r.spoken_failed": "Speaking failed",
+      "r.nspanel_shown": "Shown on NSPanel",
+      "r.nspanel_failed": "NSPanel message failed",
+      "r.nspanel_none": "No NSPanel to show it on",
+      "r.tag_unknown": "Unknown tag scanned",
+      "r.tag_refused": "Tag scanned by someone who may not use it",
+      "r.tag_run": "Tag action",
+      "r.vacuum_moment": "Cleaning moment",
+      "r.vacuum_start": "Vacuum start",
+      "r.vacuum_start_failed": "Vacuum could not start",
+      "r.vacuum_started": "Vacuum started",
+      "r.vacuum_started_hand": "Vacuum started (Clean now)",
+      "r.vacuum_done": "Vacuum done",
+      "r.ev_charging": "Car started charging",
+      "r.ev_stopped": "Charging stopped",
+      "r.plan_switch_failed": "Planned switching failed",
+      "r.prices_fetched": "Prices fetched",
+      "r.prices_failed": "Prices could not be fetched",
+      "r.sun_failed": "Solar forecast failed",
+      "r.sun_empty": "Solar forecast is empty",
+      "r.sun_forecast": "Solar forecast for today",
+      "r.heating_armed_vacation": "Heating: schedule switched (alarm armed vacation)",
+      "r.heating_armed_night": "Heating: schedule switched (alarm armed night)",
+      "r.heating_leave": "Heating: schedule switched (leave)",
+      "r.heating_disarmed": "Heating: schedule switched (alarm disarmed)",
+      "r.heating_slot": "Heating: time slot of the air conditioner starts",
+      "r.heating_slot_end": "Heating: time slot of the air conditioner ends (set back)",
+      "r.heating_night": "Heating: night settings for the air conditioner (armed home)",
+      "r.heating_armed_home": "Heating: schedule switched (alarm armed home)",
+      "r.heating_holiday": "Heating: schedule switched (holiday)",
+      "r.heating_armed_away": "Heating: schedule switched (alarm armed away)",
+      "r.heating_vacation": "Heating: schedule switched (vacation)",
+      "r.heating_nobody": "Heating: schedule switched (nobody home)",
+      "r.heating_back": "Heating: schedule set back",
+      "r.switches_auto_timer": "Off after its time",
+      "r.switches_auto_temp": "Off: warm enough",
+      "r.switches_auto_window": "Off: window or door open",
+      "r.plan_block": "planned stretch",
+      "r.plan_wait": "waits for its planned stretch",
+      "r.plan_sun": "own sun to spare",
+      "r.usage_schedule": "time slots updated to its use",
+      "r.switches_slot": "time slot",
+      "r.switches_slot_over": "time slot over",
+      "r.switches_night": "Night (Armed Home)",
+      "r.switches_night_over": "Night over",
+      "r.device_done": "device done",
+      "r.device_cool_off": "fridge/freezer: no power",
+      "r.device_cool_more": "fridge/freezer: more than normal",
+      "r.device_forgot": "device forgotten?",
+      "r.clock_over": "alarm clock over: the lamps follow the normal rules again",
+      "r.media_nobody_home": "Nobody home: media off",
+      "r.switches_vacation_home": "Leave",
+      "r.switches_vacation_away": "Vacation",
+      "r.switches_vacation_over": "Vacation over",
+      "r.switches_room_away": "Persons of this room away",
+      "r.switches_room_back": "Person of this room home again",
+      "r.switches_all_off": "All off",
+      "r.switches_armed_away": "Nobody home (Armed Away)",
+      "r.switches_nobody_home": "Nobody home",
+      "r.switches_back": "Someone home again",
+      "r.switches_standby": "Back on in standby: woke by itself, off again",
+      "r.motion": "motion",
+      "r.time_slot": "time slot",
+      "r.time_slot_sun_down": "time slot, sun down",
+      "r.time_slot_sun_down_back_on": "time slot, sun down: back on",
+      "r.own_times": "time slot started",
+      "r.own_times_ended": "time slot ended",
+      "r.alarm_off_time_slot_sun_down": "alarm off, time slot, sun down",
+      "r.door": "door opened",
+      "r.schedule_sun_down": "schedule on, sun down",
+      "r.alarm_off_schedule_sun_down": "alarm off, schedule on, sun down",
+      "r.schedule_ended": "schedule ended",
+      "r.nobody_home": "nobody home",
+      "r.no_motion": "no motion (grace period over)",
+      "r.alarm_armed_home": "alarm Armed Home",
+      "r.alarm_armed_away": "alarm Armed Away",
+      "r.lux_dark": "too dark for the target lux",
+      "r.lux_nobody": "nobody in the room any more (target lux)",
+      "r.hand_set_over": "set by hand: 30 minutes over, RoomControl takes over again",
+      "r.lux_bright": "too light, the lamps make no difference",
+      "r.lux_brighter": "brighter towards the target lux",
+      "r.lux_dimmer": "dimmer towards the target lux",
+      "r.alarm_clock": "alarm clock",
+      "r.manual_start": "manual control started",
+      "r.restart": "Home Assistant restarted: state restored",
+      "r.manual_end": "manual control ended",
+      "r.manual_control_ended_lights_not_allowed_now": "manual ended: light not allowed now",
+      "r.manual_control_ended_motion": "manual ended: motion",
+      "r.external_on": "switched on outside RoomControl (switch, app, automation)",
+      "r.conditions": "conditions changed",
+      "r.schedule": "schedule on",
+      "r.arrive": "coming home in the dark (alarm)",
+      "r.arrive_wait_over": "coming home: wait time over",
+      "r.late_home_arrived": "home later: arrived",
+      "r.grace_learned": "grace period adjusted",
+      "r.fan_corrected": "fan put back (full control)",
+      "r.brightness_learned": "brightness learned",
+      "r.replay": "look lived-in",
+      "r.replay_end": "look lived-in stopped",
+      "r.anomaly_motion": "unusual motion reported",
+      "r.anomaly_lights_on": "lamps on long reported",
+      "r.brightness_by_hand": "brightness changed by hand",
+      "r.restore": "back to automatic",
+      "r.door_open": "door opened",
+      "r.door_closed": "door closed",
+      "r.lock_state_locked": "locked",
+      "r.lock_state_unlocked": "unlocked",
+      "r.lock_state_open": "open",
+      "r.lock_state_jammed": "jammed",
+      "r.lock_state_unavailable": "unavailable",
+      "r.lock_state_unknown": "unknown",
+      "r.lock_time": "locked: lock time",
+      "r.lock_away": "locked: nobody home",
+      "r.lock_missed": "locked: missed lock time (restart)",
+      "r.lock_missed_found": "lock time missed during restart, catching up",
+      "r.lock_missed_gave_up": "missed lock time not caught up: lock stayed unavailable",
+      "r.lock_unavailable": "lock time, but the lock is unavailable",
+      "r.lock_already_locked": "lock time: already locked",
+      "r.lock_failed": "locking failed",
       "rw.surplus": "Wants on: surplus {kw} kW",
       "rw.surplus_wait": "Surplus {kw} kW: on from {from} if it lasts",
       "rw.surplus_low": "No wish: surplus {kw} kW is too low",
@@ -354,6 +622,274 @@
       "e.chips": "Chips",
       "e.wrap": "Doorlopen op meer regels (uit: één regel om te vegen)",
       "e.loading": "RoomControl laden…",
+      "pick.presence": "RoomControl wie is thuis",
+      "pick.presence_d": "Wie er thuis is, hoe ver weg, en de schakelaar Later thuis.",
+      "pick.alarm": "RoomControl alarm",
+      "pick.alarm_d": "Alarmstand, wat er straks gebeurt, en knoppen om te schakelen.",
+      "pick.floorplan": "RoomControl plattegrond",
+      "pick.floorplan_d": "Je Indeling: ruimten met licht aan, beweging en open deuren; tik een ruimte om te schakelen.",
+      "pick.log": "RoomControl logboek",
+      "pick.log_d": "Wat het licht deed en waarom.",
+      "pick.attention": "RoomControl aandachtspunten",
+      "pick.attention_d": "Rook, alarm, raam open met airco aan, onbereikbare lampen, lege batterijen, fasebelasting. Verborgen als er niets is.",
+      "pr.title": "Wie is thuis",
+      "pr.count": "{n} van {total} thuis",
+      "pr.km": "{km} km",
+      "pr.home_since": "thuis sinds {time}",
+      "pr.away_since": "weg sinds {time}",
+      "pr.late": "Later thuis",
+      "pr.home": "Thuis",
+      "pr.away": "Weg",
+      "pr.none": "Geen personen gevonden.",
+      "al.none": "Geen alarmpaneel gekozen (RoomControl → Algemene instellingen → Alarm).",
+      "al.next": "straks {state} om {time}",
+      "al.since": "sinds {time}",
+      "al.choose": "Alarm schakelen",
+      "al.b_disarmed": "Uit",
+      "al.b_armed_home": "Thuis",
+      "al.b_armed_night": "Nacht",
+      "al.b_armed_away": "Weg",
+      "al.b_armed_vacation": "Vakantie",
+      "al.sure": "Tik nog eens voor {state}",
+      "al.all_away": "Niemand thuis",
+      "al.home_n": "{n} thuis",
+      "al.slot": "tijdvak {name}",
+      "fp.none": "Nog geen Indeling. Teken je ruimten in RoomControl → Indeling.",
+      "fp.title": "Plattegrond",
+      "fp.lit": "{n} ruimten licht aan",
+      "fp.lit_one": "1 ruimte licht aan",
+      "fp.open": "deur open",
+      "fp.legend": "Amber = licht aan · blauwe stip = beweging · rode streepjes = deur open · vasthouden = ruimte openen",
+      "lg.title": "Logboek",
+      "lg.lights": "licht",
+      "lg.none": "Nog niets gebeurd.",
+      "lg.more": "Meer tonen",
+      "at.title": "Aandachtspunten",
+      "at.none": "Niets vraagt aandacht.",
+      "at.k_alarm": "Alarm",
+      "at.k_warn": "Let op",
+      "at.k_fault": "Storing",
+      "at.smoke": "Rook gedetecteerd",
+      "at.window": "{room}: raam open, airco aan",
+      "at.unavailable": "{room}: {bundle} onbereikbaar",
+      "at.unav_n": "{n} van {total} lampen",
+      "at.battery": "{name} batterij {pct}%",
+      "at.b_show": "Tonen",
+      "at.b_ac_off": "Airco uit",
+      "at.b_open": "Openen",
+      "at.b_dismiss": "Tot morgen",
+      "e.persons": "Personen (leeg: alle)",
+      "e.show_distance": "Afstand tonen",
+      "e.show_late": "Later thuis tonen",
+      "e.states": "Knoppen",
+      "e.tile": "Kleine tegel (alleen stand)",
+      "e.floor": "Verdieping (leeg: alle)",
+      "e.color": "Ruimten met licht kleuren",
+      "e.tap": "Tik op een ruimte",
+      "e.tap_toggle": "Licht schakelen",
+      "e.tap_open": "Ruimte openen",
+      "e.count": "Aantal regels",
+      "e.kinds": "Wat tonen",
+      "e.hide_empty": "Verbergen als er niets is",
+      "e.battery_below": "Batterij laag onder (%)",
+      "e.max_items": "Hoogstens",
+      "e.k_smoke": "Rook",
+      "e.k_alarm": "Alarm afgegaan",
+      "e.k_window": "Raam open, airco aan",
+      "e.k_unavailable": "Lampen onbereikbaar",
+      "e.k_battery": "Batterij bijna leeg",
+      "e.k_phase": "Fase bijna vol",
+      "r.walk_ahead": "vooruit aan: er loopt iemand hierheen",
+      "r.walk_ahead_miss": "vooruit aan, maar niemand kwam",
+      "r.departure_sent": "Vertrekcheck verstuurd",
+      "r.departure_test": "Vertrekcheck (test)",
+      "r.departure_clear": "Iedereen weg: alles dicht en uit",
+      "r.departure_remind": "Herinnering: staat nog open",
+      "r.departure_ignored": "Vertrekcheck genegeerd",
+      "r.departure_off": "Alles uit (vertrekcheck)",
+      "r.sent_departure": "Vertrekbericht",
+      "r.lux_nobody_home": "niemand meer thuis (doel-lux)",
+      "r.rule_switch_on": "Aangezet door een regel",
+      "r.rule_switch_off": "Uitgezet door een regel",
+      "r.rule_switch_failed": "Schakelen mislukt",
+      "r.rule_release": "Teruggegeven door de regel",
+      "r.rule_release_hand": "Met de hand geschakeld: de regel laat los",
+      "r.rule_release_safety": "Veiligheid: de regel laat los",
+      "r.rule_release_gone": "Regel weg: apparaat teruggegeven",
+      "r.rule_guard_min_on": "Wacht: minimale tijd aan",
+      "r.rule_guard_min_off": "Wacht: minimale tijd uit",
+      "r.rule_guard_max_switches": "Wacht: maximum schakelingen per uur",
+      "r.rule_surplus": "Overschot: aan",
+      "r.rule_surplus_wait": "Overschot: wacht",
+      "r.rule_surplus_low": "Overschot te laag",
+      "r.rule_max_reached": "Maximum per dag bereikt",
+      "r.rule_no_surplus_sensor": "Overschot onbekend",
+      "r.rule_price_below": "Prijs onder de grens",
+      "r.rule_price_above": "Prijs boven de grens",
+      "r.rule_no_price": "Geen prijs",
+      "r.rule_in_block": "Goedkoopste blok begonnen",
+      "r.rule_wait_block": "Wacht op het goedkoopste blok",
+      "r.rule_done": "Blok klaar",
+      "r.rule_no_prices": "Geen prijzen vooruit",
+      "r.rule_off": "Regel uit",
+      "r.rule_paused": "Regels gepauzeerd",
+      "r.rule_unknown": "Onbekend",
+      "r.rule_advice_on": "Advies: zou aanzetten",
+      "r.rule_advice_off": "Advies: zou uitzetten",
+      "r.alarm_set": "Alarm gezet",
+      "r.alarm_state": "Alarmstand veranderd",
+      "r.alarm_set_failed": "Alarm zetten mislukt",
+      "r.alarm_arm_failed": "Alarm is niet ingeschakeld",
+      "r.alarm_home_join": "Iemand kwam thuis",
+      "r.alarm_arrive_lights": "Thuiskomstlicht aan",
+      "r.alarm_arrive_lights_off": "Thuiskomstlicht uit",
+      "r.alarm_notify": "Alarmbericht verstuurd",
+      "r.alarm_all_away": "Iedereen weg: inschakelen na de wachttijd",
+      "r.person_home": "Thuisgekomen",
+      "r.person_away": "Van huis weg",
+      "r.someone_home": "Er is iemand thuis",
+      "r.nobody_home_now": "Niemand meer thuis",
+      "r.late_home_on": "Later thuis aan",
+      "r.late_home_off": "Later thuis uit",
+      "r.vacation_on": "Vakantie aan",
+      "r.vacation_off": "Vakantie uit",
+      "r.leave_on": "Verlof aan",
+      "r.leave_off": "Verlof uit",
+      "r.all_dim_on": "Alles dim aan",
+      "r.all_dim_off": "Alles dim uit",
+      "r.smoke_detected": "Rook gedetecteerd",
+      "r.smoke_clear": "Alles veilig: RoomControl neemt het weer over",
+      "r.smoke_actions": "Acties bij rook",
+      "r.smoke_maintenance": "Rookmelder heeft aandacht nodig",
+      "r.sent_devices": "Apparaatbericht",
+      "r.sent_doorbell": "Deurbelbericht",
+      "r.sent_ev": "Laadbericht",
+      "r.sent_anomaly": "Bericht ongewone activiteit",
+      "r.sent_smoke": "Rookbericht",
+      "r.sent_smoke_maint": "Bericht onderhoud rookmelder",
+      "r.sent_alarm": "Alarmbericht",
+      "r.doorbell_rang": "Deurbel ging",
+      "r.spoken": "Omgeroepen",
+      "r.spoken_skipped": "Niet omgeroepen",
+      "r.spoken_failed": "Omroepen mislukt",
+      "r.nspanel_shown": "Getoond op NSPanel",
+      "r.nspanel_failed": "NSPanel-bericht mislukt",
+      "r.nspanel_none": "Geen NSPanel om het op te tonen",
+      "r.tag_unknown": "Onbekende tag gescand",
+      "r.tag_refused": "Tag gescand door iemand die hem niet mag gebruiken",
+      "r.tag_run": "Tag-actie",
+      "r.vacuum_moment": "Schoonmaakmoment",
+      "r.vacuum_start": "Stofzuiger starten",
+      "r.vacuum_start_failed": "Stofzuiger kon niet starten",
+      "r.vacuum_started": "Stofzuiger gestart",
+      "r.vacuum_started_hand": "Stofzuiger gestart (Nu schoonmaken)",
+      "r.vacuum_done": "Stofzuiger klaar",
+      "r.ev_charging": "Auto begon met laden",
+      "r.ev_stopped": "Laden gestopt",
+      "r.plan_switch_failed": "Gepland schakelen mislukt",
+      "r.prices_fetched": "Prijzen opgehaald",
+      "r.prices_failed": "Prijzen konden niet worden opgehaald",
+      "r.sun_failed": "Zonneverwachting mislukt",
+      "r.sun_empty": "Zonneverwachting is leeg",
+      "r.sun_forecast": "Zonneverwachting voor vandaag",
+      "r.heating_armed_vacation": "Verwarming: schema gewisseld (alarm Armed Vacation)",
+      "r.heating_armed_night": "Verwarming: schema gewisseld (alarm Armed Night)",
+      "r.heating_leave": "Verwarming: schema gewisseld (verlof)",
+      "r.heating_disarmed": "Verwarming: schema gewisseld (alarm uit)",
+      "r.heating_slot": "Verwarming: tijdvak van de airco begint",
+      "r.heating_slot_end": "Verwarming: tijdvak van de airco eindigt (teruggezet)",
+      "r.heating_night": "Verwarming: nachtstand voor de airco (Armed Home)",
+      "r.heating_armed_home": "Verwarming: schema gewisseld (alarm Armed Home)",
+      "r.heating_holiday": "Verwarming: schema gewisseld (feestdag)",
+      "r.heating_armed_away": "Verwarming: schema gewisseld (alarm afwezig)",
+      "r.heating_vacation": "Verwarming: schema gewisseld (vakantie)",
+      "r.heating_nobody": "Verwarming: schema gewisseld (niemand thuis)",
+      "r.heating_back": "Verwarming: schema teruggezet",
+      "r.switches_auto_timer": "Uit na zijn tijd",
+      "r.switches_auto_temp": "Uit: warm genoeg",
+      "r.switches_auto_window": "Uit: raam of deur open",
+      "r.plan_block": "gepland blok",
+      "r.plan_wait": "wacht op zijn geplande blok",
+      "r.plan_sun": "eigen zon over",
+      "r.usage_schedule": "tijdvakken bijgewerkt naar het gebruik",
+      "r.switches_slot": "tijdvak",
+      "r.switches_slot_over": "tijdvak voorbij",
+      "r.switches_night": "Nacht (Armed Home)",
+      "r.switches_night_over": "Nacht voorbij",
+      "r.device_done": "apparaat klaar",
+      "r.device_cool_off": "koelkast/vriezer: geen stroom",
+      "r.device_cool_more": "koelkast/vriezer: meer dan normaal",
+      "r.device_forgot": "apparaat vergeten?",
+      "r.clock_over": "wekker voorbij: de lampen volgen weer de gewone regels",
+      "r.media_nobody_home": "Niemand thuis: media uit",
+      "r.switches_vacation_home": "Verlof",
+      "r.switches_vacation_away": "Vakantie",
+      "r.switches_vacation_over": "Vakantie voorbij",
+      "r.switches_room_away": "Personen van deze ruimte weg",
+      "r.switches_room_back": "Persoon van deze ruimte weer thuis",
+      "r.switches_all_off": "Alles uit",
+      "r.switches_armed_away": "Niemand thuis (Armed Away)",
+      "r.switches_nobody_home": "Niemand thuis",
+      "r.switches_back": "Weer iemand thuis",
+      "r.switches_standby": "Weer aan in stand-by: vanzelf aangegaan, weer uit",
+      "r.motion": "beweging",
+      "r.time_slot": "tijdvak",
+      "r.time_slot_sun_down": "tijdvak, zon onder",
+      "r.time_slot_sun_down_back_on": "tijdvak, zon onder: weer aan",
+      "r.own_times": "tijdvak begint",
+      "r.own_times_ended": "tijdvak afgelopen",
+      "r.alarm_off_time_slot_sun_down": "alarm uit, tijdvak, zon onder",
+      "r.door": "deur open",
+      "r.schedule_sun_down": "schema aan, zon onder",
+      "r.alarm_off_schedule_sun_down": "alarm uit, schema aan, zon onder",
+      "r.schedule_ended": "schema afgelopen",
+      "r.nobody_home": "niemand thuis",
+      "r.no_motion": "geen beweging (grace period voorbij)",
+      "r.alarm_armed_home": "alarm Armed Home",
+      "r.alarm_armed_away": "alarm Armed Away",
+      "r.lux_dark": "te donker voor de doel-lux",
+      "r.lux_nobody": "niemand meer in de ruimte (doel-lux)",
+      "r.hand_set_over": "met de hand ingesteld: 30 minuten voorbij, RoomControl neemt het weer over",
+      "r.lux_bright": "te licht, lampen hebben geen effect",
+      "r.lux_brighter": "feller naar de doel-lux",
+      "r.lux_dimmer": "zachter naar de doel-lux",
+      "r.alarm_clock": "wekker",
+      "r.manual_start": "handmatige controle gestart",
+      "r.restart": "Home Assistant herstart: stand teruggezet",
+      "r.manual_end": "handmatige controle afgelopen",
+      "r.manual_control_ended_lights_not_allowed_now": "handmatig afgelopen: licht mag nu niet",
+      "r.manual_control_ended_motion": "handmatig afgelopen: beweging",
+      "r.external_on": "aangezet buiten RoomControl om (schakelaar, app, automatisering)",
+      "r.conditions": "omstandigheden veranderd",
+      "r.schedule": "schema aan",
+      "r.arrive": "thuiskomst in het donker (alarm)",
+      "r.arrive_wait_over": "thuiskomst: wachttijd voorbij",
+      "r.late_home_arrived": "later thuis: aangekomen",
+      "r.grace_learned": "grace period aangepast",
+      "r.fan_corrected": "ventilator teruggezet (volledige controle)",
+      "r.brightness_learned": "helderheid geleerd",
+      "r.replay": "bewoond lijken",
+      "r.replay_end": "bewoond lijken gestopt",
+      "r.anomaly_motion": "ongewone beweging gemeld",
+      "r.anomaly_lights_on": "lampen lang aan gemeld",
+      "r.brightness_by_hand": "helderheid met de hand aangepast",
+      "r.restore": "terug naar automatisch",
+      "r.door_open": "deur open",
+      "r.door_closed": "deur dicht",
+      "r.lock_state_locked": "op slot",
+      "r.lock_state_unlocked": "van het slot",
+      "r.lock_state_open": "open",
+      "r.lock_state_jammed": "klemt",
+      "r.lock_state_unavailable": "niet bereikbaar",
+      "r.lock_state_unknown": "onbekend",
+      "r.lock_time": "op slot gedaan: sluittijd",
+      "r.lock_away": "op slot gedaan: niemand thuis",
+      "r.lock_missed": "op slot gedaan: gemiste sluittijd (herstart)",
+      "r.lock_missed_found": "sluittijd gemist tijdens herstart, wordt ingehaald",
+      "r.lock_missed_gave_up": "gemiste sluittijd niet ingehaald: slot bleef onbereikbaar",
+      "r.lock_unavailable": "sluittijd, maar het slot is niet bereikbaar",
+      "r.lock_already_locked": "sluittijd: al op slot",
+      "r.lock_failed": "op slot doen mislukt",
       "rw.surplus": "Wil aan: overschot {kw} kW",
       "rw.surplus_wait": "Overschot {kw} kW: aan vanaf {from} als het blijft",
       "rw.surplus_low": "Geen wens: overschot {kw} kW is te laag",
@@ -1120,6 +1656,7 @@
     bill: [`${DOMAIN}/energy_bill`, 300000],
     rules: [`${DOMAIN}/energy_rules`, 30000],
     heat: [`${DOMAIN}/heating`, 30000],
+    alarm: [`${DOMAIN}/alarm_status`, 30000],
   };
   const nf = (hass, v, d = 1) => Number(v ?? 0).toLocaleString(lang(hass), { minimumFractionDigits: d, maximumFractionDigits: d });
   const watts = (hass, w) => w == null ? "—" : Math.abs(w) >= 1000 ? `${nf(hass, w / 1000, 1)} kW` : `${Math.round(w)} W`;
@@ -1752,6 +2289,348 @@
     }
   }
 
+  // ---------------------------------------------------------------- 15 presence
+  class PresenceCard extends EnergyCard {
+    static get cardType() { return "presence"; }
+    static get css() { return ENERGY_CSS + `.pp { display: flex; gap: 12px; align-items: center; }
+      .av { width: 40px; height: 40px; border-radius: 50%; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; font-weight: 700;
+        background: var(--secondary-background-color, #eee); color: var(--secondary-text-color); background-size: cover; background-position: center; }
+      .av.home { background-color: color-mix(in srgb, var(--rc-good) 20%, transparent); color: var(--rc-good); }`; }
+    static get sources() { return ["alarm"]; }
+    static defaults() { return { persons: [], show_distance: true, show_late: true }; }
+    static getStubConfig() { return {}; }
+    // Works without the alarm too: then persons from hass.states.
+    waitHTML() { return ""; }
+    _people() {
+      const h = this._hass, c = this._config, al = this._d?.alarm;
+      const fromAlarm = new Map((al?.persons ?? []).map((p) => [p.id, p]));
+      let ids = Array.isArray(c.persons) && c.persons.length ? c.persons : (al?.persons ?? []).map((p) => p.id);
+      if (!ids.length) ids = Object.keys(h.states).filter((id) => id.startsWith("person.")).sort();
+      return ids.map((id) => ({ id, st: h.states[id], a: fromAlarm.get(id) })).filter((x) => x.st);
+    }
+    renderHTML() {
+      const h = this._hass, c = this._config;
+      const people = this._people();
+      const late = new Map(lateHomeSwitches(h).map((s) => [s.attributes.person, s]));
+      const home = people.filter((p) => p.st.state === "home").length;
+      return `<ha-card>
+        <div class="head"><span class="title grow">${esc(t(h, "pr.title"))}</span><span class="muted">${esc(t(h, "pr.count", { n: home, total: people.length }))}</span></div>
+        ${people.length ? people.map((p) => {
+          const isHome = p.st.state === "home";
+          const name = p.st.attributes.friendly_name || p.id;
+          const zone = !isHome && p.st.state !== "not_home" ? p.st.state : "";
+          const km = c.show_distance && !isHome && p.a?.km != null ? t(h, "pr.km", { km: nf(h, p.a.km, p.a.km < 10 ? 1 : 0) }) : "";
+          const since = p.st.last_changed ? t(h, isHome ? "pr.home_since" : "pr.away_since", { time: hm(h, p.st.last_changed) }) : "";
+          const pic = p.st.attributes.entity_picture;
+          const ls = late.get(p.id);
+          return `<div class="pp">
+            <span class="av ${isHome ? "home" : ""}" style="${pic ? `background-image:url('${esc(pic)}')` : ""}" aria-hidden="true">${pic ? "" : esc(name.slice(0, 1).toUpperCase())}</span>
+            <button class="head-btn grow" data-more="${esc(p.id)}" style="min-height:40px;display:block"><span style="display:block;font-weight:500;font-size:14px">${esc(name)}</span><span class="muted" style="font-size:12px">${esc([zone, km, since].filter(Boolean).join(" · "))}</span></button>
+            ${c.show_late && ls && !isHome ? `<button class="chip ${ls.state === "on" ? "on" : ""}" data-late="${esc(ls.entity_id)}" aria-pressed="${ls.state === "on"}">${esc(t(h, "pr.late"))}</button>` : ""}
+            <span class="chip ${isHome ? "good" : ""}">${esc(t(h, isHome ? "pr.home" : "pr.away"))}</span>
+          </div>`;
+        }).join("") : `<div class="msg">${esc(t(h, "pr.none"))}</div>`}
+      </ha-card>`;
+    }
+    bind() {
+      this.shadowRoot.querySelectorAll("[data-more]").forEach((b) => b.addEventListener("click", () => moreInfo(this, b.dataset.more)));
+      this.shadowRoot.querySelectorAll("[data-late]").forEach((b) => b.addEventListener("click", () => callService(this._hass, "switch", "toggle", { entity_id: b.dataset.late })));
+    }
+  }
+
+  // ---------------------------------------------------------------- 16 alarm
+  const ALARM_SVC = { disarmed: "alarm_disarm", armed_home: "alarm_arm_home", armed_night: "alarm_arm_night", armed_away: "alarm_arm_away", armed_vacation: "alarm_arm_vacation" };
+  const ALARM_FEAT = { armed_home: 1, armed_away: 2, armed_night: 4, armed_vacation: 32 };
+  class AlarmCard extends EnergyCard {
+    static get cardType() { return "alarm"; }
+    static get css() { return ENERGY_CSS + `.abtn { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 6px; }
+      :host([tile]) ha-card { gap: 6px; }`; }
+    static get sources() { return ["alarm"]; }
+    static defaults() { return { states: ["disarmed", "armed_home", "armed_night", "armed_away"], tile: false }; }
+    static getStubConfig() { return {}; }
+    waitHTML() {
+      const h = this._hass, d = this._d ?? {};
+      if (d.alarm_err) return `<ha-card><div class="msg">${esc(t(h, "no_rc"))}</div></ha-card>`;
+      if (!d.alarm) return `<ha-card><div class="msg">${esc(t(h, "e.loading"))}</div></ha-card>`;
+      if (!d.alarm.entity) return `<ha-card><div class="msg">${esc(t(h, "al.none"))}</div></ha-card>`;
+      return "";
+    }
+    _label(state) { return T.en[`alarm.${state}`] ? t(this._hass, `alarm.${state}`) : state; }
+    renderHTML() {
+      const wait = this.waitHTML();
+      if (wait) return wait;
+      const h = this._hass, al = this._d.alarm, c = this._config;
+      const st = h.states[al.entity];
+      const state = st?.state ?? al.state ?? "unknown";
+      const armed = state.startsWith("armed") || state === "triggered";
+      const next = (al.upcoming ?? [])[0];
+      const nextTxt = next ? t(h, "al.next", { time: hm(h, next.at), state: this._label(next.state ?? "") }) : "";
+      const tone = state === "triggered" ? "background:var(--rc-bad);color:#fff" : armed ? "background:color-mix(in srgb,var(--rc-bad) 16%,transparent);color:var(--rc-bad)" : "";
+      if (c.tile) {
+        return `<ha-card style="${tone}"><button class="head-btn" data-more style="display:block;min-height:56px"><span class="title" style="display:block;color:inherit">${esc(t(h, "c.alarm"))}</span>
+          <span class="sub" style="color:inherit">${esc([this._label(state), nextTxt].filter(Boolean).join(" · "))}</span></button></ha-card>`;
+      }
+      const feats = Number(st?.attributes?.supported_features ?? 63);
+      const states = (c.states ?? []).filter((s) => s === "disarmed" || !ALARM_FEAT[s] || feats & ALARM_FEAT[s]);
+      return `<ha-card>
+        <div class="head">
+          <span class="ico" style="${tone}"><ha-icon icon="${armed ? "mdi:shield-lock" : "mdi:shield-off-outline"}"></ha-icon></span>
+          <button class="head-btn grow" data-more style="display:block"><span class="title" style="display:block">${esc(this._label(state))}</span>
+            <span class="sub">${esc([al.since ? t(h, "al.since", { time: hm(h, al.since) }) : "", nextTxt].filter(Boolean).join(" · "))}</span></button>
+        </div>
+        <div class="abtn" role="group" aria-label="${esc(t(h, "al.choose"))}">${states.map((s) =>
+          `<button class="btn ${s === "armed_away" ? "danger" : ""}" data-set="${s}" aria-pressed="${s === state}" style="min-width:0">${esc(t(h, `al.b_${s}`))}</button>`).join("")}</div>
+        ${this._sure ? `<div class="row bad"><span>${esc(t(h, "al.sure", { state: this._label(this._sure) }))}</span></div>` : ""}
+        <div class="note">${esc(al.all_away ? t(h, "al.all_away") : t(h, "al.home_n", { n: (al.persons ?? []).filter((p) => p.home).length }))}${al.slot?.name ? ` · ${esc(t(h, "al.slot", { name: al.slot.name }))}` : ""}</div>
+      </ha-card>`;
+    }
+    bind() {
+      const h = this._hass, al = this._d?.alarm;
+      if (this._config.tile) this.setAttribute("tile", ""); else this.removeAttribute("tile");
+      this.shadowRoot.querySelectorAll("[data-more]").forEach((b) => b.addEventListener("click", () => al?.entity && moreInfo(this, al.entity)));
+      this.shadowRoot.querySelectorAll("[data-set]").forEach((b) => b.addEventListener("click", () => {
+        const s = b.dataset.set, st = h.states[al.entity];
+        // A panel that wants a code: Home Assistant's own dialog asks for it.
+        if (st?.attributes?.code_format && (s === "disarmed" || st.attributes.code_arm_required !== false)) { moreInfo(this, al.entity); return; }
+        if (s === "armed_away" && this._sure !== s) { this._sure = s; clearTimeout(this._sureT); this._sureT = setTimeout(() => { this._sure = null; this._dirty(); }, 4000); this._dirty(); return; }
+        this._sure = null;
+        callService(h, "alarm_control_panel", ALARM_SVC[s], { entity_id: al.entity });
+        this._dirty();
+      }));
+    }
+    getGridOptions() { return this._config?.tile ? { columns: 6, rows: 2, min_columns: 3 } : { columns: 6, min_columns: 6 }; }
+  }
+
+  // ---------------------------------------------------------------- 17 floor plan
+  class FloorplanCard extends RcCard {
+    static get cardType() { return "floorplan"; }
+    static defaults() { return { floor: "", color: "light", tap: "toggle" }; }
+    static getStubConfig() { return {}; }
+    static get css() { return `svg { width: 100%; height: auto; display: block; touch-action: pan-y; }
+      .rm { cursor: pointer; } .rm:focus-visible rect, .rm:focus-visible polygon { stroke: var(--primary-color); stroke-width: 3; }
+      .rm text { font: 500 12px Roboto, sans-serif; fill: var(--primary-text-color); pointer-events: none; }`; }
+    _rooms() {
+      const h = this._hass, lay = this._rc?.settings?.layout?.rooms ?? {}, floor = this._config.floor;
+      return Object.entries(lay).filter(([area, r]) => r && typeof r.x === "number" && (!h.areas || h.areas[area]))
+        .filter(([area]) => !floor || (h.areas?.[area]?.floor_id ?? "") === floor).map(([area, r]) => ({ area, ...r }));
+    }
+    renderHTML() {
+      const wait = this.rcState();
+      if (wait) return wait;
+      const h = this._hass, c = this._config;
+      const rooms = this._rooms();
+      if (!rooms.length) return `<ha-card><div class="msg">${esc(t(h, "fp.none"))}</div></ha-card>`;
+      const pts = rooms.flatMap((r) => Array.isArray(r.points) && r.points.length >= 3 ? r.points.map((p) => [p.x ?? p[0], p.y ?? p[1]]) : [[r.x, r.y], [r.x + r.w, r.y + r.h]]);
+      const x0 = Math.min(...pts.map((p) => p[0])), y0 = Math.min(...pts.map((p) => p[1]));
+      const x1 = Math.max(...pts.map((p) => p[0])), y1 = Math.max(...pts.map((p) => p[1]));
+      const pad = 8;
+      const fs = Math.max(10, Math.min(x1 - x0, 1.6 * (y1 - y0)) / 22);
+      let lit = 0;
+      const shapes = rooms.map((r) => {
+        const light = roomLight(h, r.area);
+        const room = findRoom(this._rc, r.area);
+        const on = light?.state === "on" || (room?.groups ?? []).some((g) => bundleLevel(h, g).on);
+        if (on) lit++;
+        const motion = motionSensor(h, r.area)?.state === "on";
+        const open = (room?.door_sensors ?? []).some((id) => h.states[id]?.state === "on");
+        const fill = on && c.color !== "none" ? "color-mix(in srgb, var(--rc-on) 30%, var(--card-background-color, #fff))" : "var(--card-background-color, #fff)";
+        const stroke = open ? "var(--error-color, #db4437)" : on ? "var(--rc-on)" : "var(--divider-color, #ccc)";
+        const dash = open ? 'stroke-dasharray="6 4"' : "";
+        const poly = Array.isArray(r.points) && r.points.length >= 3;
+        const shape = poly
+          ? `<polygon points="${r.points.map((p) => `${p.x ?? p[0]},${p.y ?? p[1]}`).join(" ")}" fill="${fill}" stroke="${stroke}" stroke-width="2" ${dash}/>`
+          : `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="2" ${dash}/>`;
+        const name = areaName(h, r.area);
+        const state = [on ? t(h, "on") : t(h, "off"), motion ? t(h, "motion") : "", open ? t(h, "fp.open") : ""].filter(Boolean).join(", ");
+        return `<g class="rm" tabindex="0" role="button" data-area="${esc(r.area)}" aria-label="${esc(`${name}: ${state}`)}">${shape}
+          <text x="${r.x + 8}" y="${r.y + fs + 6}" style="font-size:${fs}px">${esc(name)}</text>
+          ${motion ? `<circle cx="${r.x + r.w - fs}" cy="${r.y + fs}" r="${fs / 2.4}" fill="var(--info-color, #039be5)"/>` : ""}</g>`;
+      }).join("");
+      const floorName = c.floor ? h.floors?.[c.floor]?.name ?? c.floor : t(h, "fp.title");
+      return `<ha-card>
+        <div class="head"><span class="title grow">${esc(floorName)}</span><span class="muted">${esc(tn(h, "fp.lit", lit))}</span></div>
+        <svg viewBox="${x0 - pad} ${y0 - pad} ${x1 - x0 + 2 * pad} ${y1 - y0 + 2 * pad}" role="group" aria-label="${esc(t(h, "fp.title"))}">${shapes}</svg>
+        <div class="chips" style="font-size:12px"><span class="muted">${esc(t(h, "fp.legend"))}</span></div>
+      </ha-card>`;
+    }
+    bind() {
+      this.shadowRoot.querySelectorAll(".rm").forEach((g) => {
+        let timer = 0, long = false;
+        const act = () => {
+          const area = g.dataset.area;
+          if (this._config.tap === "open") { openRoom(area); return; }
+          const light = roomLight(this._hass, area);
+          if (light) callService(this._hass, "light", light.state === "on" ? "turn_off" : "turn_on", { entity_id: light.entity_id });
+        };
+        g.addEventListener("pointerdown", () => { long = false; timer = setTimeout(() => { long = true; openRoom(g.dataset.area); }, 600); });
+        const stop = () => clearTimeout(timer);
+        g.addEventListener("pointerup", stop); g.addEventListener("pointerleave", stop); g.addEventListener("pointercancel", stop);
+        g.addEventListener("click", () => { if (!long) act(); });
+        g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(); } });
+      });
+    }
+    getGridOptions() { return { columns: 12, min_columns: 6 }; }
+  }
+
+  // ---------------------------------------------------------------- 18 log
+  class LogCard extends RcCard {
+    static get cardType() { return "log"; }
+    static defaults() { return { area: "", count: 6 }; }
+    static getStubConfig() { return {}; }
+    set hass(hass) {
+      super.hass = hass;
+      if (this._rc && (!this._logAt || Date.now() - this._logAt > 60000)) this._loadLog();
+    }
+    get hass() { return this._hass; }
+    async _loadLog() {
+      this._logAt = Date.now();
+      const h = this._hass, c = this._config;
+      const areas = c.area ? [c.area] : rcRooms(h, this._rc).map((r) => r.area_id);
+      const res = await Promise.all(areas.map((a) => fetchShared(h, `${DOMAIN}/get_debug`, 60000, { area_id: a, limit: 40 })
+        .then((r) => (r?.entries ?? []).map((e) => ({ ...e, area: a }))).catch(() => [])));
+      // Light switching only, newest first, the same step repeated counted once (×n).
+      const all = res.flat().filter((e) => e.kind === "on" || e.kind === "off").sort((a, b) => (a.at < b.at ? 1 : -1));
+      const out = [];
+      for (const e of all) {
+        const last = out[out.length - 1];
+        if (last && last.area === e.area && last.kind === e.kind && last.reason === e.reason && (last.bundles ?? []).join() === (e.bundles ?? []).join()) last.n++;
+        else out.push({ ...e, n: 1 });
+      }
+      this._log = out;
+      this._dirty();
+    }
+    _reason(r) {
+      const k = `r.${String(r).replace(/[^a-z0-9_]+/gi, "_").toLowerCase()}`;
+      return T.en[k] ? t(this._hass, k) : String(r ?? "");
+    }
+    renderHTML() {
+      const wait = this.rcState();
+      if (wait) return wait;
+      const h = this._hass, c = this._config;
+      if (!this._log) { if (!this._logAt) this._loadLog(); return `<ha-card><div class="msg">${esc(t(h, "e.loading"))}</div></ha-card>`; }
+      const n = Math.max(1, Number(c.count) || 6) + (this._more ?? 0);
+      const rows = this._log.slice(0, n);
+      return `<ha-card>
+        <div class="head"><span class="title grow">${esc(c.area ? `${t(h, "lg.title")} · ${areaName(h, c.area)}` : t(h, "lg.title"))}</span></div>
+        ${rows.length ? rows.map((e) => `<div style="display:grid;grid-template-columns:44px 10px minmax(0,1fr);gap:8px;align-items:start;font-size:14px">
+          <span class="muted" style="font-size:13px">${esc(hm(h, e.at))}</span>
+          <span style="width:8px;height:8px;border-radius:50%;margin-top:6px;background:${e.kind === "on" ? "var(--rc-on)" : "var(--secondary-text-color)"}"></span>
+          <div><div>${esc(`${c.area ? "" : `${areaName(h, e.area)} · `}${(e.bundles ?? []).join(", ") || t(h, "lg.lights")} ${t(h, e.kind === "on" ? "on" : "off").toLowerCase()}${e.n > 1 ? ` ×${e.n}` : ""}`)}</div>
+          <div class="muted" style="font-size:12px">${esc(this._reason(e.reason))}</div></div></div>`).join("") : `<div class="msg">${esc(t(h, "lg.none"))}</div>`}
+        ${this._log.length > n ? `<button class="btn" data-more style="flex:0 0 auto;align-self:flex-start;border:0;background:none;color:var(--primary-color);padding:0">${esc(t(h, "lg.more"))}</button>` : ""}
+      </ha-card>`;
+    }
+    bind() {
+      this.shadowRoot.querySelector("[data-more]")?.addEventListener("click", () => { this._more = (this._more ?? 0) + 10; this._dirty(); });
+    }
+    getCardSize() { return 6; }
+    getGridOptions() { return { columns: 6, min_columns: 6 }; }
+  }
+
+  // ---------------------------------------------------------------- 19 attention
+  const ATT_KINDS = ["smoke", "alarm", "window", "unavailable", "battery", "phase"];
+  class AttentionCard extends RcCard {
+    static get cardType() { return "attention"; }
+    static defaults() { return { kinds: [...ATT_KINDS], hide_empty: true, battery_below: 20, max_items: 5 }; }
+    static getStubConfig() { return {}; }
+    set hass(hass) {
+      super.hass = hass;
+      if ((this._config?.kinds ?? ATT_KINDS).includes("phase")) {
+        fetchShared(hass, `${DOMAIN}/energy_overview2`, 60000).then((v) => { if (this._o2 !== v) { this._o2 = v; this._dirty(); } }).catch(() => {});
+      }
+    }
+    get hass() { return this._hass; }
+    _dismissed() {
+      try { return JSON.parse(localStorage.getItem("roomcontrol-cards-dismissed") || "{}"); } catch (e) { return {}; }
+    }
+    _items() {
+      const h = this._hass, c = this._config, kinds = new Set(c.kinds ?? ATT_KINDS), out = [];
+      const rooms = rcRooms(h, this._rc);
+      const dev = (id) => h.entities?.[id]?.device_id;
+      if (kinds.has("smoke")) {
+        const sm = roomLights(h).map((s) => s.attributes.smoke).find((x) => x?.active);
+        if (sm) out.push({ id: "smoke", sev: "alarm", k: "at.k_alarm", n: t(h, "at.smoke"), d: (sm.areas ?? []).map((a) => areaName(h, a)).join(", "), act: "more", ent: sm.smoke_now?.[0] });
+      }
+      if (kinds.has("alarm")) {
+        const a = this._rc?.settings?.alarm_entity;
+        if (a && h.states[a]?.state === "triggered") out.push({ id: "alarm", sev: "alarm", k: "at.k_alarm", n: t(h, "alarm.triggered"), d: "", act: "more", ent: a });
+      }
+      for (const room of rooms) {
+        const name = areaName(h, room.area_id);
+        if (kinds.has("window")) {
+          const open = (room.door_sensors ?? []).filter((id) => h.states[id]?.state === "on");
+          const ac = Object.values(h.states).filter((s) => s.entity_id.startsWith("climate.") && !["off", "unavailable"].includes(s.state)
+            && (h.entities?.[s.entity_id]?.area_id || h.devices?.[dev(s.entity_id)]?.area_id) === room.area_id);
+          if (open.length && ac.length) out.push({ id: `window:${room.area_id}`, sev: "warn", k: "at.k_warn", n: t(h, "at.window", { room: name }), d: friendly(h, open[0]), act: "ac_off", ent: ac.map((s) => s.entity_id) });
+        }
+        if (kinds.has("unavailable")) {
+          for (const g of room.groups ?? []) {
+            const bad = (g.lights ?? []).filter((id) => ["unavailable", "unknown"].includes(h.states[id]?.state));
+            if (bad.length) out.push({ id: `unav:${room.area_id}:${g.id}`, sev: "fault", k: "at.k_fault", n: t(h, "at.unavailable", { room: name, bundle: groupName(room, g) }), d: t(h, "at.unav_n", { n: bad.length, total: (g.lights ?? []).length }), act: "room", area: room.area_id });
+          }
+        }
+        if (kinds.has("battery")) {
+          const sensors = [...(room.motion_sensors ?? (room.motion_sensor ? [room.motion_sensor] : [])), ...(room.lux_sensors ?? (room.lux_sensor ? [room.lux_sensor] : [])), ...(room.door_sensors ?? [])].filter(Boolean);
+          const devs = new Set(sensors.map(dev).filter(Boolean));
+          for (const s of Object.values(h.states)) {
+            if (s.attributes.device_class !== "battery" || !s.entity_id.startsWith("sensor.") || !devs.has(dev(s.entity_id))) continue;
+            const v = Number(s.state);
+            if (!isNaN(v) && v < (Number(c.battery_below) || 20)) out.push({ id: `bat:${s.entity_id}`, sev: "warn", k: "at.k_warn", n: t(h, "at.battery", { name: friendly(h, s.entity_id), pct: Math.round(v) }), d: name, act: "more", ent: s.entity_id });
+          }
+        }
+      }
+      if (kinds.has("phase") && this._o2?.warning) {
+        const w = this._o2.warning;
+        out.push({ id: `phase:${w.phase}`, sev: "warn", k: "at.k_warn", n: t(h, "en.fuse_warn", { phase: w.phase, a: w.total_a }), d: "", act: "energy" });
+      }
+      const dis = this._dismissed(), now = Date.now();
+      return out.filter((x) => !(dis[x.id] > now)).slice(0, Math.max(1, Number(c.max_items) || 5));
+    }
+    renderHTML() {
+      const wait = this.rcState();
+      if (wait) return wait;
+      const h = this._hass, items = this._items();
+      this.style.display = !items.length && this._config.hide_empty !== false && !this._preview() ? "none" : "";
+      const tone = { alarm: "var(--error-color, #db4437)", fault: "var(--error-color, #db4437)", warn: "var(--warning-color, #ffa600)" };
+      const btn = { more: "at.b_show", ac_off: "at.b_ac_off", room: "at.b_open", energy: "at.b_open" };
+      return `<ha-card>
+        <div class="head"><span class="title grow">${esc(t(h, "at.title"))}</span><span class="muted">${items.length || ""}</span></div>
+        ${items.length ? items.map((x, i) => `<div style="display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:10px;background:color-mix(in srgb, ${tone[x.sev]} 14%, transparent)">
+          <span class="chip" style="background:var(--card-background-color,#fff);color:${tone[x.sev]};font-weight:700;font-size:12px">${esc(t(h, x.k))}</span>
+          <div class="grow" style="font-size:14px"><div style="font-weight:500">${esc(x.n)}</div>${x.d ? `<div class="muted" style="font-size:12px">${esc(x.d)}</div>` : ""}</div>
+          <span style="display:flex;flex-direction:column;gap:4px;flex:0 0 auto">
+            <button class="btn" data-i="${i}" style="min-height:36px;flex:0 0 auto;min-width:0;font-size:13px">${esc(t(h, btn[x.act]))}</button>
+            ${x.sev !== "alarm" ? `<button class="btn" data-dis="${i}" style="min-height:32px;flex:0 0 auto;min-width:0;font-size:12px;border:0;background:none;color:var(--secondary-text-color)">${esc(t(h, "at.b_dismiss"))}</button>` : ""}
+          </span></div>`).join("") : `<div class="msg">${esc(t(h, "at.none"))}</div>`}
+      </ha-card>`;
+    }
+    // In the card picker and while editing, show the card even when empty.
+    _preview() { return !!this.closest?.("hui-card-preview") || this.parentElement?.tagName === "HUI-CARD-PREVIEW" || this.preview === true; }
+    bind() {
+      const items = this._items(), h = this._hass;
+      this.shadowRoot.querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => {
+        const x = items[Number(b.dataset.i)];
+        if (!x) return;
+        if (x.act === "more" && x.ent) moreInfo(this, x.ent);
+        else if (x.act === "ac_off") callService(h, "climate", "turn_off", { entity_id: x.ent });
+        else if (x.act === "room") openRoom(x.area);
+        else if (x.act === "energy") navigate(`/${DOMAIN}?view=energy`);
+      }));
+      this.shadowRoot.querySelectorAll("[data-dis]").forEach((b) => b.addEventListener("click", () => {
+        const x = items[Number(b.dataset.dis)];
+        if (!x) return;
+        // Until tomorrow 06:00.
+        const until = new Date(); until.setDate(until.getDate() + (until.getHours() >= 6 ? 1 : 0)); until.setHours(6, 0, 0, 0);
+        const dis = this._dismissed();
+        for (const [k, v] of Object.entries(dis)) if (v < Date.now()) delete dis[k];
+        dis[x.id] = until.getTime();
+        try { localStorage.setItem("roomcontrol-cards-dismissed", JSON.stringify(dis)); } catch (e) { /* private mode */ }
+        this._html = "";
+        this._dirty();
+      }));
+    }
+  }
+
   // ---------------------------------------------------------------- editor
   // One editor for every card: Home Assistant's own ha-form with selectors.
   class RcEditor extends HTMLElement {
@@ -1838,6 +2717,35 @@
             { name: "show_watts", selector: { boolean: {} } },
             { name: "show_outdoor", selector: { boolean: {} } },
           ];
+        case "presence":
+          return [
+            { name: "persons", selector: { entity: { domain: "person", multiple: true } } },
+            { name: "show_distance", selector: { boolean: {} } },
+            { name: "show_late", selector: { boolean: {} } },
+          ];
+        case "alarm":
+          return [
+            { name: "states", selector: sel(Object.keys(ALARM_SVC).map((k) => ({ value: k, label: t(h, `alarm.${k}`) })), true) },
+            { name: "tile", selector: { boolean: {} } },
+          ];
+        case "floorplan":
+          return [
+            { name: "floor", selector: sel([{ value: "", label: "—" }, ...Object.values(h.floors ?? {}).map((f) => ({ value: f.floor_id, label: f.name }))]) },
+            { name: "color", selector: sel([{ value: "light", label: t(h, "on") }, { value: "none", label: t(h, "off") }]) },
+            { name: "tap", selector: sel([{ value: "toggle", label: t(h, "e.tap_toggle") }, { value: "open", label: t(h, "e.tap_open") }]) },
+          ];
+        case "log":
+          return [
+            { name: "area", selector: sel([{ value: "", label: "—" }, ...roomOpts(false)]) },
+            { name: "count", selector: { number: { min: 1, max: 30, mode: "box" } } },
+          ];
+        case "attention":
+          return [
+            { name: "kinds", selector: sel(ATT_KINDS.map((k) => ({ value: k, label: t(h, `e.k_${k}`) })), true) },
+            { name: "hide_empty", selector: { boolean: {} } },
+            { name: "battery_below", selector: { number: { min: 5, max: 50, mode: "box", unit_of_measurement: "%" } } },
+            { name: "max_items", selector: { number: { min: 1, max: 20, mode: "box" } } },
+          ];
         case "chips":
           return [
             { name: "chips", selector: sel(CHIPS.map((k) => ({ value: k, label: t(h, `c.${k}`) })), true) },
@@ -1890,6 +2798,11 @@
     ["heatmap", HeatmapCard],
     ["rules", RulesCard],
     ["climate", ClimateCard],
+    ["presence", PresenceCard],
+    ["alarm", AlarmCard],
+    ["floorplan", FloorplanCard],
+    ["log", LogCard],
+    ["attention", AttentionCard],
   ];
   window.customCards = window.customCards || [];
   const pickLang = { language: navigator.language };

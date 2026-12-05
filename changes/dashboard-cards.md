@@ -36,6 +36,18 @@
   why, and current advice.
 - **Air conditioning** (`custom:roomcontrol-climate-card`): mode, temperature,
   power share and on/off per air conditioner.
+- **Who is home** (`custom:roomcontrol-presence-card`): every person, home
+  or away, distance and since when, with the Later home switch.
+- **Alarm** (`custom:roomcontrol-alarm-card`): state, since when, what comes
+  next, and buttons to switch it (Away asks for a second tap); also as a
+  small tile.
+- **Floor plan** (`custom:roomcontrol-floorplan-card`): the Layout with lit
+  rooms, motion and open doors; tap to switch a room's light, hold to open it.
+- **Log** (`custom:roomcontrol-log-card`): what the lights did and why, per
+  room or for the whole house.
+- **Attention points** (`custom:roomcontrol-attention-card`): smoke, alarm,
+  window open with the air conditioner on, unreachable lamps, low batteries,
+  phase nearly full; dismiss until tomorrow; hidden when empty.
 - The energy cards share one request per kind, so several on a dashboard
   don't ask RoomControl several times.
 - The panel opens a room from a link: `/roomcontrol?room=<area id>`, and the
