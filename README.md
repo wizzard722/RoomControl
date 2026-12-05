@@ -251,6 +251,11 @@ Home Assistant's language (English, Dutch).
 | When do you use power? | `custom:roomcontrol-heatmap-card` | Average use per weekday and hour over the last 4 weeks, busiest hour and day. Tap a square for its value. |
 | Energy rules | `custom:roomcontrol-rules-card` | Each energy rule with its state (Automatic, Advice, active now, Off) and why, plus current advice. |
 | Air conditioning | `custom:roomcontrol-climate-card` | Every air conditioner: mode, temperature now and target, its share of the outdoor unit, and an on/off button. |
+| Who is home | `custom:roomcontrol-presence-card` | Every person: home or away, distance, since when, and the Later home switch. |
+| Alarm | `custom:roomcontrol-alarm-card` | Alarm state, since when, what comes next, and buttons Off · Home · Night · Away (Away asks for a second tap; a panel with a code opens Home Assistant's own dialog). `tile: true` gives a small tile. |
+| Floor plan | `custom:roomcontrol-floorplan-card` | Your Layout: rooms with light on in amber, motion as a blue dot, an open door as a red dashed line. Tap switches the room's light, hold opens the room. |
+| Log | `custom:roomcontrol-log-card` | What the lights did and why, for one room or the whole house. |
+| Attention points | `custom:roomcontrol-attention-card` | Smoke, alarm gone off, window open with the air conditioner on, unreachable lamps, low sensor batteries, phase nearly full. Each with an action and "Until tomorrow"; hidden when there is nothing. |
 
 Example in YAML:
 

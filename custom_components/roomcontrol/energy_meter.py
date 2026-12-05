@@ -1105,7 +1105,7 @@ class EnergyMeter:
             dev = plan.get("device") or {}
             out.append({"at": block["start"], "end": block["end"], "kind": "plan", "device": dev.get("kind"),
                         "name": dev.get("name"), "mode": plan.get("mode_used"), "price": block.get("avg"),
-                        "ready": plan.get("ready")})
+                        "ready": plan.get("ready"), "area": dev.get("area"), "room": self._room_name(dev.get("area"))})
         battery = self.hass.data.get(DOMAIN, {}).get("battery")
         if battery is not None and getattr(battery, "plan", None):
             for b in battery.blocks():
@@ -1113,6 +1113,13 @@ class EnergyMeter:
                     out.append({"at": b["start"], "end": b["end"], "kind": "battery", "action": b["action"], "price": b.get("price")})
         out.sort(key=lambda x: x["at"])
         return out[:6]
+
+    def _room_name(self, area_id: str | None) -> str | None:
+        """The room's name as shown (None when the area is unknown: then nothing is shown)."""
+        from .house_debug import area_name  # noqa: PLC0415
+
+        name = area_name(self.hass, area_id)
+        return name if name and name != area_id else None
 
     def _recent(self) -> list[dict[str, Any]]:
         entities = self.hass.data.get(DOMAIN, {}).get("entities", {})
@@ -1122,6 +1129,7 @@ class EnergyMeter:
             for e in (list(getattr(buf, "entries", []) or [])[-40:]):
                 if e.get("kind") in ("on", "off") and (e.get("reason", "").startswith(("plan_", "switches_")) or e.get("reason") in (
                         "nobody_home", "alarm armed away", "replay", "usage_schedule")):
-                    rows.append({**{k: e.get(k) for k in ("at", "kind", "reason", "bundles")}, "area": area})
+                    rows.append({**{k: e.get(k) for k in ("at", "kind", "reason", "bundles")}, "area": area,
+                                 "room": self._room_name(area)})
         rows.sort(key=lambda r: r["at"], reverse=True)
         return rows[:6]

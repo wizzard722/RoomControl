@@ -606,11 +606,12 @@ class Planner:
             _LOGGER.warning("Planning: could not switch %s: %s", entity, err)
             from .house_debug import hlog  # noqa: PLC0415
 
-            hlog(self.hass, "plan", "blocked", "plan_switch_failed", names=[dev.get("name") or entity], text=str(err))
+            hlog(self.hass, "plan", "blocked", "plan_switch_failed", names=[dev.get("name") or entity], text=str(err),
+                 area=dev.get("area"))
             return
         from .house_debug import hlog  # noqa: PLC0415
 
-        hlog(self.hass, "plan", "on" if on else "off", f"plan_{why}", names=[dev.get("name") or entity])
+        hlog(self.hass, "plan", "on" if on else "off", f"plan_{why}", names=[dev.get("name") or entity], area=dev.get("area"))
         light = self.hass.data.get(DOMAIN, {}).get("entities", {}).get(dev.get("area") or "")
         if light is not None and hasattr(light, "_debug"):
             light._debug.append({"at": dt_util.utcnow().isoformat(), "kind": "on" if on else "off", "reason": f"plan_{why}",
