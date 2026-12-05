@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Charging station: Debug tab like the other pages
+
+- The Charging station page has a **Debug** tab (Overview · Settings · Debug) instead of the old bug button in the page head. It uses the same house debug log as Settings, Alarm and Energy: "Now" (charging or not, kW), the past week with entries per day, and per entry what happened and why (charging started, stopped, kWh and cost).
+- The details of the charging check ("What RoomControl knows": phase, estimate, limit, sensors) are still there, below the log on the Debug tab.
+
 ### Light bundle: "While someone is home" is now part of Lux control
 
 - In a light bundle's **Extra** block the options are listed one under another. **While someone is home** (was "Target lux while someone is home") hangs indented under **Lux control** and only shows while Lux control is on, since it does nothing without it.
