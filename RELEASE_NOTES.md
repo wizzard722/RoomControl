@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Energy: new Overview (energy flow and today)
+
+- The Energy page's **Overview** tab is rebuilt, from mockup A on the energy dashboard canvas. Top to bottom:
+  - chips: grid (or returning), sun, the price now with its level (cheap · normal · expensive) and when the car will charge;
+  - **Energy flow**: sun, grid, house and car as circles with lines whose thickness shows how much flows; a **Now / Today** switch shows watts now or kWh today;
+  - **Today**: used kWh, costs (with the average price per kWh) and the share from the sun, a bar with sun used directly, grid and returned (with what returning earned), and "x kWh more/less than yesterday at this time";
+  - **On now**: what RoomControl measures that uses power now, with "Not assigned" and the standby use (base load) with its cost per month;
+  - **Next 24 hours**: the price per hour as bars (cheap / normal / expensive) and what is planned;
+  - **Notable**: at most two tips with Apply and Don't show again;
+  - **What happened**, folded.
+- Without solar panels the sun parts are hidden; without a car, the car. Works at phone width (360 px): rows wrap, nothing sticks out.
+- Overview 2 and Planning are unchanged for now.
+
 ### Charging station: Debug tab like the other pages
 
 - The Charging station page has a **Debug** tab (Overview · Settings · Debug) instead of the old bug button in the page head. It uses the same house debug log as Settings, Alarm and Energy: "Now" (charging or not, kW), the past week with entries per day, and per entry what happened and why (charging started, stopped, kWh and cost).
