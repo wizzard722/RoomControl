@@ -22,11 +22,13 @@ async def main():
     hass.data[DOMAIN] = {"rooms": [{"area_id": "keuken"}], "entities": {"keuken": L}, "settings": {"persons": ["person.paul"]}}
     patch.object(RM, "managed_areas", lambda h: {"keuken"}).start()
     p = PR.Predictor(hass)
-    start = dt_util.start_of_local_day() - timedelta(days=10)
+    # Two full weeks before today (the real date): every weekday twice and four
+    # weekend days, so today's predictions hold whichever day it is.
+    start = dt_util.start_of_local_day() - timedelta(days=14)
     clock = {"t": dt_util.as_utc(start)}
     patch.object(PR.dt_util, "utcnow", lambda: clock["t"]).start()
     random.seed(1)
-    for minute in range(10 * 1440):
+    for minute in range(14 * 1440):
         t = dt_util.as_utc(start + timedelta(minutes=minute)); clock["t"] = t
         loc = dt_util.as_local(t); h = loc.hour + loc.minute / 60; wd = loc.weekday() < 5
         home = not (wd and 8.5 <= h < 17.5)
@@ -45,9 +47,9 @@ async def main():
         L.motion = motion; L._last_motion_at = t if motion else t - timedelta(hours=5)
         hass.states.async_set("light.k", "on" if lamps else "off")
         return p.status("keuken")
-    # find next weekday
+    # Today, the real date (a weekday or a weekend day): the timeline and Straks
+    # are always for today, so the checks below hold for both.
     d = 0
-    while (dt_util.start_of_local_day() + timedelta(days=d)).weekday() >= 5: d += 1
     s1 = at(d, 18, 30, True, True, True); s2 = at(d, 3, 0, True, False, False); s3 = at(d, 17, 55, True, False, False)
     print("18:30 in use:", s1["p_now"], "03:00:", s2["p_now"], "17:55 before:", s3["p_now"], "certainty:", s1["certainty"])
     check("18:30 in use high", s1["p_now"] >= 80, True)
@@ -57,6 +59,7 @@ async def main():
     check("timeline 96 and evening high", (len(s1["timeline"]), s1["timeline"][18*4+2] > 50, s1["timeline"][3*4] < 15), (96, True, True))
     print("why:", s1["why"][:4]); print("tl", s1["timeline"][::4]); print({k:v for k,v in p.rooms["keuken"].day.w.items() if "slot:wd:3" in k or k in ("dark","person:person.paul","nobody")}, p.rooms["keuken"].day.b)
     check("why has items", len(s1["why"]) > 0, True)
+    r.first = (dt_util.as_local(dt_util.utcnow()).date() - timedelta(days=10)).isoformat()
     check("not ready (10 days)", p.ready("keuken"), False)
     r.first = (dt_util.as_local(dt_util.utcnow()).date() - timedelta(days=15)).isoformat()
     check("ready after 14 days", p.ready("keuken"), True)
