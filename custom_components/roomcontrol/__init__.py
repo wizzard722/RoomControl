@@ -36,8 +36,9 @@ from .energy import Energy
 from .tags import Tags, async_run_rule, tag_rules
 from .alarm_auto import AlarmAutomation
 from .entity_ids import async_prefix_entity_ids
-from .rooms import all_dim_rooms
+from .rooms import all_dim_rooms, stored_room
 from .const import (
+    CONF_GROUPS,
     CONF_AREA_ID,
     DEFAULT_SETTINGS,
     VERSION,
@@ -207,6 +208,7 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     websocket_api.async_register_command(hass, ws_forget_learned)
     websocket_api.async_register_command(hass, ws_smoke_clear)
     websocket_api.async_register_command(hass, ws_restore_auto)
+    websocket_api.async_register_command(hass, ws_bundle_level)
     websocket_api.async_register_command(hass, ws_announce)
     websocket_api.async_register_command(hass, ws_test_text)
 
@@ -714,6 +716,31 @@ def ws_restore_auto(
     entity = _data(hass).get("entities", {}).get(msg["area_id"])
     if entity is not None:
         entity.restore_auto(msg.get("lamps"))
+    connection.send_result(msg["id"], {"success": True})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/bundle_level",
+        vol.Required("area_id"): str,
+        vol.Required("group_id"): str,
+        vol.Required("pct"): vol.All(vol.Coerce(int), vol.Range(min=0, max=100)),
+    }
+)
+@websocket_api.async_response
+async def ws_bundle_level(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Light bundle tile dragged on the panel: its lamps to a level by hand."""
+    entity = _data(hass).get("entities", {}).get(msg["area_id"])
+    room = stored_room(hass, msg["area_id"]) or {}
+    group = next((g for g in room.get(CONF_GROUPS, []) or [] if g.get("id") == msg["group_id"]), None)
+    if entity is None or group is None:
+        connection.send_error(msg["id"], "not_found", "Light bundle not found")
+        return
+    await entity.async_set_hand_level(list(group.get("lights", []) or []), msg["pct"])
     connection.send_result(msg["id"], {"success": True})
 
 
