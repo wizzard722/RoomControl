@@ -165,6 +165,7 @@ from .rooms import (
     motion_slots,
     room_fans,
     linked_group,
+    motion_group,
     managed_areas,
     room_persons,
     stored_room,
@@ -737,7 +738,9 @@ class RoomControlLight(LightEntity):
 
         # Without own persons: the house's (lux bundles "someone home").
         self._track("presence", room_persons(self.hass, room) or household_persons(self.hass), self._on_presence_change)
-        self._track("motion", self._motion_sensors(), self._on_motion_change)
+        # Every linked room's sensors are tracked; which of them count is
+        # decided per event (motion_group: floors can change in Home Assistant).
+        self._track("motion", self._linked_motion_sensors(), self._on_motion_change)
         self._track("media", self._media_players() if room.get(CONF_MEDIA_HOLD) else [], self._on_media_change)
         self._setup_smart_tick()
         self._track("door", [s for s in room.get(CONF_DOOR_SENSORS, []) or [] if s], self._on_door_change)
@@ -1106,6 +1109,7 @@ class RoomControlLight(LightEntity):
             "motion_off_delay": self._motion_off_delay(),
             "grace_until": self._grace_until.isoformat() if self._grace_until else None,
             "linked_rooms": [a for a in linked_group(self.hass, self._area_id) if a != self._area_id],
+            "motion_rooms": [a for a in motion_group(self.hass, self._area_id) if a != self._area_id],
             "smart": self._smart_attrs(),
             "hand_set": sorted(self._hand_set),
             "lux_ctrl": self.lux_status(),
@@ -2582,8 +2586,18 @@ class RoomControlLight(LightEntity):
         return round(lux) if lux is not None else None
 
     def _motion_sensors(self) -> list[str]:
-        """Own sensors plus those of linked rooms: motion anywhere in the group counts."""
+        """Own sensors plus those of the linked rooms whose motion counts here
+        (same floor, or the floor directly above or below: motion_group)."""
         return group_motion_sensors(self.hass, self._area_id)
+
+    def _linked_motion_sensors(self) -> list[str]:
+        """Sensors of the room and every room linked to it (directly or via others)."""
+        sensors: list[str] = []
+        for member in linked_group(self.hass, self._area_id):
+            for sensor in room_motion_sensors(stored_room(self.hass, member) if member != self._area_id else self._room):
+                if sensor not in sensors:
+                    sensors.append(sensor)
+        return sensors
 
     def _any_motion(self, switching: bool = False) -> bool:
         """Motion on any sensor of the group. switching: only sensors inside their
@@ -2613,6 +2627,8 @@ class RoomControlLight(LightEntity):
             return
         if new.entity_id in room_motion_sensors(self._room):
             self._own_motion_seen(new.state in MOTION_ON_STATES)
+        elif new.entity_id not in self._motion_sensors():
+            return  # a linked room two floors (or more) away: its motion does not count here
         if new.state in MOTION_ON_STATES:
             reason = self._motion_block_reason()
             if reason is None and not self._sensor_in_window(new.entity_id):
@@ -2727,7 +2743,7 @@ class RoomControlLight(LightEntity):
         if not self._room.get(CONF_LAST_MOTION_HOLD):
             return 0
         last = self.hass.data.get(DOMAIN, {}).get("last_motion")
-        if not last or last[0] not in linked_group(self.hass, self._area_id):
+        if not last or last[0] not in motion_group(self.hass, self._area_id):
             return 0
         return max(0.0, LAST_MOTION_HOLD_MAX - (dt_util.utcnow() - last[1]).total_seconds())
 

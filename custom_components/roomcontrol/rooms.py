@@ -205,9 +205,10 @@ def in_window(window: tuple[int, int] | None, minutes: int) -> bool:
 
 @callback
 def group_motion_sensors(hass: HomeAssistant, area_id: str) -> list[str]:
-    """Motion sensors of the room and all rooms linked to it."""
+    """Motion sensors of the room and the linked rooms whose motion switches it
+    on (motion_group: same floor or the floor directly above or below)."""
     sensors: list[str] = []
-    for member in linked_group(hass, area_id):
+    for member in motion_group(hass, area_id):
         for sensor in room_motion_sensors(stored_room(hass, member)):
             if sensor not in sensors:
                 sensors.append(sensor)
@@ -362,22 +363,48 @@ def _landing_neighbours(hass: HomeAssistant, landings: list[str], area_id: str) 
     """Landings on the floor directly above and below, when area_id is a landing."""
     if area_id not in landings:
         return []
-    from homeassistant.helpers import area_registry as ar, floor_registry as fr
-
-    areas, floors = ar.async_get(hass), fr.async_get(hass)
-    ordered = sorted(
-        floors.async_list_floors(), key=lambda f: (f.level if f.level is not None else 0, f.name)
-    )
-    index = {f.floor_id: i for i, f in enumerate(ordered)}
-
-    def floor_index(area: str) -> int | None:
-        entry = areas.async_get_area(area)
-        return index.get(entry.floor_id) if entry and entry.floor_id else None
-
-    mine = floor_index(area_id)
+    mine = floor_index(hass, area_id)
     if mine is None:
         return []
-    return [a for a in landings if a != area_id and (fi := floor_index(a)) is not None and abs(fi - mine) == 1]
+    return [a for a in landings if a != area_id and (fi := floor_index(hass, a)) is not None and abs(fi - mine) == 1]
+
+
+@callback
+def floor_index(hass: HomeAssistant, area_id: str) -> int | None:
+    """Position of the area's floor among all Home Assistant floors, bottom
+    first (by level, then name); None when the area has no floor."""
+    from homeassistant.helpers import area_registry as ar, floor_registry as fr
+
+    entry = ar.async_get(hass).async_get_area(area_id)
+    if entry is None or not entry.floor_id:
+        return None
+    ordered = sorted(
+        fr.async_get(hass).async_list_floors(), key=lambda f: (f.level if f.level is not None else 0, f.name)
+    )
+    return next((i for i, f in enumerate(ordered) if f.floor_id == entry.floor_id), None)
+
+
+@callback
+def motion_group(hass: HomeAssistant, area_id: str) -> list[str]:
+    """The linked rooms whose motion switches this room on: like a staircase,
+    only rooms on the same floor and on the floor directly above or below.
+
+    "Directly" counts the floors of the linked rooms themselves: with rooms on
+    the ground floor, 1st and 2nd floor linked, motion on the ground floor
+    switches the 1st floor on but not the 2nd; with only the ground floor and
+    2nd floor linked those two are neighbours. A room without a floor takes
+    part in the whole group, as before. Nothing chains on: a room switched on
+    by its neighbour's motion does not pass it on.
+    """
+    group = linked_group(hass, area_id)
+    if len(group) < 3:
+        return group
+    floors = {a: floor_index(hass, a) for a in group}
+    mine = floors.get(area_id)
+    if mine is None:
+        return group
+    rank = {f: i for i, f in enumerate(sorted({f for f in floors.values() if f is not None}))}
+    return [a for a in group if floors[a] is None or abs(rank[floors[a]] - rank[mine]) <= 1]
 
 
 @callback
