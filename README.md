@@ -25,6 +25,7 @@ RoomControl works with the areas and floors you already have in Home Assistant. 
   - [Overview and analysis](#overview-and-analysis)
 - [Entities RoomControl creates](#entities-roomcontrol-creates)
 - [The panel](#the-panel)
+- [Dashboard cards](#dashboard-cards)
 - [Installation](#installation)
 - [Usage](#usage)
 - [Issues](#issues)
@@ -224,6 +225,33 @@ Open **RoomControl** in the sidebar.
 - **Layout.** The floor plan editor described above.
 
 The panel is available in **English** and **Dutch**. It follows Home Assistant's language, theme (light and dark) and narrow screens.
+
+## Dashboard cards
+
+RoomControl brings its own cards for your Home Assistant dashboards. They load
+by themselves: no resource to add. Edit a dashboard, choose **Add card** and
+search for **RoomControl**. Every card has a visual editor (choose a room, a
+light bundle, which buttons…), follows the theme (light and dark) and
+Home Assistant's language (English, Dutch).
+
+| Card | Type | What it shows |
+|---|---|---|
+| Light bundle | `custom:roomcontrol-bundle-card` | One light bundle as a tile. Tap to switch; hold and slide left or right to dim (0–100%, counts as set by hand, like the room overview). Arrow keys dim too. |
+| Room | `custom:roomcontrol-room-card` | A room: motion, lux, temperature, Dim or by hand, its light bundles as small tiles, and Dim · Take over · All off. Tap the name to open the room in the panel. |
+| Light bundles | `custom:roomcontrol-bundles-card` | All light bundles of the house, or of the rooms you choose, per room. Option: only the ones that are on. |
+| Quick buttons | `custom:roomcontrol-actions-card` | All dim, Vacation, Leave, Home later (per person), Lock all, All off (tap twice) and your own switches, scripts or scenes. |
+| Status row | `custom:roomcontrol-chips-card` | One row of chips: rooms with light, motion, who is home, All dim, vacation or leave, alarm. On a phone it can be one row you swipe. |
+
+Example in YAML:
+
+```yaml
+type: custom:roomcontrol-bundle-card
+area: woonkamer      # area id of the room
+group: g1            # light bundle id (the editor picks it for you)
+show_pct: true
+```
+
+A link `/roomcontrol?room=<area id>` opens that room in the panel.
 
 ---
 
