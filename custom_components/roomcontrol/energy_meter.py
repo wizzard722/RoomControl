@@ -823,6 +823,7 @@ class EnergyMeter:
             "since": measured[0] if measured else None,
             "months": sorted({k[:7] for k in self.days} | {this_month}),
         }
+        out.update(self._bill_breakdown(month, [r["day"] for r in past]))
         if current:
             # The average day of the last 14 days (electricity + gas), for the days to come.
             last = [(now - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(1, 15)]
@@ -839,6 +840,48 @@ class EnergyMeter:
         elif termijn is not None:
             out["diff"] = round(total - termijn, 2)
         return out
+
+    def _bill_breakdown(self, month: str, days: list[int]) -> dict[str, Any]:
+        """Kosten tab: bought and returned, where the money went (rooms, car,
+        not assigned) and the previous month up to the same day."""
+        rooms: dict[str, list[float]] = {}
+        car = [0.0, 0.0]
+        rest = [0.0, 0.0]
+        house = [0.0, 0.0]
+        cost_in = earn_out = 0.0
+        for d in days:
+            day = self.days.get(f"{month}-{d:02d}") or {}
+            cost_in += day.get("cost_in", 0.0)
+            earn_out += day.get("earn_out", 0.0)
+            hk, hc = day.get("house", 0.0), day.get("house_cost")
+            avg = hc / hk if hc is not None and hk > 0 else None
+            house[0] += hk
+            house[1] += hc or 0.0
+            for area, kwh in (day.get("rooms") or {}).items():
+                row = rooms.setdefault(area, [0.0, 0.0])
+                row[0] += kwh
+                row[1] += (day.get("rooms_cost") or {}).get(area, 0.0)
+            for key, acc in (("car", car), ("unassigned", rest)):
+                acc[0] += day.get(key, 0.0)
+                if avg is not None:
+                    acc[1] += day.get(key, 0.0) * avg
+        rows = [{"kind": "room", "area": a, "kwh": round(k, 2), "cost": round(c, 2)} for a, (k, c) in rooms.items() if k >= 0.01]
+        if car[0] >= 0.01:
+            rows.append({"kind": "car", "kwh": round(car[0], 2), "cost": round(car[1], 2)})
+        if rest[0] >= 0.01:
+            rows.append({"kind": "unassigned", "kwh": round(rest[0], 2), "cost": round(rest[1], 2)})
+        rows.sort(key=lambda r: (-r["cost"], -r["kwh"]))
+        year, mon = (int(x) for x in month.split("-"))
+        prev = f"{year - 1}-12" if mon == 1 else f"{year}-{mon - 1:02d}"
+        upto = max(days) if days else 0
+        pdays = [self.days[k] for k in (f"{prev}-{d:02d}" for d in range(1, upto + 1)) if "cost_in" in self.days.get(k, {})]
+        return {
+            "cost_in": round(cost_in, 2), "earn_out": round(earn_out, 2),
+            "house_kwh": round(house[0], 1), "house_cost": round(house[1], 2),
+            "breakdown": rows,
+            "prev": {"month": prev, "elec": round(sum(x.get("cost_in", 0.0) - x.get("earn_out", 0.0) for x in pdays), 2),
+                     "days": len(pdays)} if pdays else None,
+        }
 
     def _upcoming(self) -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []
