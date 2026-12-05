@@ -63,6 +63,15 @@ The user approved this layout; new screens and settings follow it.
    for alarm. Touch targets ≥ 44 px, real `<button>`s with
    `aria-expanded`/`aria-pressed`, labels on inputs.
 
+9. **Full width**: pages use the whole screen width (no centred max-width
+   column). The shared sheet `vrWide` (in `vr-settings` and
+   `vr-room-detail`) makes the page a grid of cards, 1–4 columns by width
+   (one on phones); header rows, tabs, search, wide views and an opened
+   `.grp` span all columns (add `vr-span` to a top-level element that
+   should). Inner layouts use `@container` queries on the page (e.g. the
+   Energy tabs `.ea-ov/.ea-cost/.ea-use`, room `.ov`). Phone width must stay
+   as before.
+
 When the user asks for mockups, make them on a Design canvas first (same
 look as above), then build the chosen one in the panel.
 
