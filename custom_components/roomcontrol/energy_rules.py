@@ -1,13 +1,16 @@
 """Energy rules (Energie › Regels): rules the user makes for flexible devices.
 
-Release R1: every rule runs in **advice** mode. RoomControl works out what
-each rule wants and which layer would win for each device, logs it and
-shows it in the panel, but it never switches anything for a rule yet.
+Every rule has a mode: "off", "advice" (RoomControl shows and logs what
+it would do, it does not switch) or "auto" (RoomControl switches the device
+when the rule wins). The car's rule is advice only: the charging station
+cannot be switched.
 
 Inside the general setting "energy":
  "rules": [{"id": "r_8f2c", "name": "Boiler op zon", "template": <template>,
-            "mode": "off" | "advice",          # "auto" comes later; read as advice
-            "params": {...per template...}}],  # list order = priority (first wins)
+            "mode": "off" | "advice" | "auto",
+            "params": {...per template...},    # list order = priority (first wins)
+            "guard": {"min_on_min": 10, "min_off_min": 10,  # careful switching
+                      "max_switches_h": 4, "hold_min": None}}],  # None: rules_hold_min
  "rules_hold_min": 60                          # a hand switch goes first this long
 
 Templates and their params:
@@ -33,7 +36,17 @@ device the layers decide in this order; the first with a wish wins:
  3. limits   – (none yet; the fuse guard comes in a later release);
  4. rules    – in list order;
  5. planning – what Energie › Planning wants for it.
-"Advice" = the winner is a rule whose wish differs from the device's state.
+"Advice" = the winner is an advice rule whose wish differs from the device's state.
+
+Switching ("auto"): when an auto rule wins, RoomControl takes the device
+over ("held": the state it had before is kept) and switches it to the
+rule's wish, unless a guard holds it back (minimum time on / off since
+RoomControl's last switch, at most max_switches_h switches an hour). While a
+rule holds a device, Planning leaves it alone. When no auto rule wins any
+more the device goes back to what Planning wants, else to the state it had
+before. A person switching it (a user context, or any change RoomControl did
+not make while it holds the device) goes first for the hold time; the hold
+is then dropped and nothing is put back.
 
 Store "roomcontrol.energy_rules": per rule the stretch chosen ("block"),
 the minutes wanted on per local day ("min") and how often it went from no
@@ -62,7 +75,9 @@ TEMPLATES: dict[str, dict[str, Any]] = {
     "negative_price": {"entities": [], "below": 0.0},
     "car_cheap": {"hours": 3.0, "ready": "07:00", "notify": False},
 }
-MODES = ("off", "advice")
+MODES = ("off", "advice", "auto")
+GUARD: dict[str, Any] = {"min_on_min": 10, "min_off_min": 10, "max_switches_h": 4, "hold_min": None}
+OWN_GRACE = timedelta(seconds=30)  # a state change this soon after RoomControl's switch is its own
 LAYERS = ("safety", "hand", "limits", "rules", "planning")
 DEFAULT_HOLD_MIN = 60
 KEEP_DAYS = 90
@@ -90,10 +105,16 @@ def clean_rule(raw: Any) -> dict[str, Any] | None:
     params = {**TEMPLATES[tpl], **{k: v for k, v in given.items() if k in TEMPLATES[tpl]}}
     if tpl == "negative_price":
         params["entities"] = [e for e in params.get("entities") or [] if isinstance(e, str) and e]
-    mode = raw.get("mode")
+    mode = raw.get("mode") if raw.get("mode") in MODES else "advice"
+    if mode == "auto" and tpl == "car_cheap":
+        mode = "advice"  # the charging station cannot be switched
+    g = raw.get("guard") if isinstance(raw.get("guard"), dict) else {}
+    guard = {k: (_num(g.get(k), None) if k in g else v) for k, v in GUARD.items()}
+    for k in ("min_on_min", "min_off_min", "max_switches_h"):
+        if guard[k] is None or guard[k] < 0:
+            guard[k] = GUARD[k]
     return {"id": str(raw.get("id") or new_id()), "name": str(raw.get("name") or tpl),
-            "template": tpl, "mode": "advice" if mode == "auto" else (mode if mode in MODES else "advice"),
-            "params": params}
+            "template": tpl, "mode": mode, "params": params, "guard": guard}
 
 
 def rules_of(hass: HomeAssistant) -> list[dict[str, Any]]:
@@ -226,6 +247,7 @@ class EnergyRules:
         self.last: dict[str, Any] = {"rules": [], "devices": [], "advice": []}
         self._advice_keys: set[str] = set()
         self._notified: set[str] = set()
+        self.held: dict[str, dict[str, Any]] = {}  # entity → {"rule", "prev", "set", "at", "times"}
         self._unsubs: list[CALLBACK_TYPE] = []
         self._dirty = 0
 
@@ -233,9 +255,14 @@ class EnergyRules:
         data = await self._store.async_load() or {}
         self.state = data.get("state") if isinstance(data.get("state"), dict) else {}
         self.stats = data.get("stats") if isinstance(data.get("stats"), dict) else {}
+        self.held = data.get("held") if isinstance(data.get("held"), dict) else {}
 
     def _save(self) -> None:
-        self._store.async_delay_save(lambda: {"state": self.state, "stats": self.stats}, 30)
+        self._store.async_delay_save(lambda: {"state": self.state, "stats": self.stats, "held": self.held}, 30)
+
+    def holds(self, entity: str) -> bool:
+        """True while an energy rule controls this device (Planning leaves it alone)."""
+        return entity in self.held
 
     def start(self) -> None:
         self._unsubs.append(async_track_time_interval(self.hass, self._tick, TICK))
@@ -288,7 +315,15 @@ class EnergyRules:
         if entity == "car":
             return None
         st = self.hass.states.get(entity)
-        if st is None or not st.context or not st.context.user_id:
+        if st is None:
+            return None
+        held = self.held.get(entity)
+        at = dt_util.parse_datetime(held.get("at") or "") if held else None
+        by_person = bool(st.context and st.context.user_id)
+        if held is not None and not by_person and held.get("set") is not None and at is not None:
+            # a change RoomControl did not make while it holds the device counts as by hand
+            by_person = (st.state != "off") != held["set"] and st.last_changed > at + OWN_GRACE
+        if not by_person:
             return None
         if now - st.last_changed < timedelta(minutes=hold_min):
             until = st.last_changed + timedelta(minutes=hold_min)
@@ -372,12 +407,19 @@ class EnergyRules:
                 safety = {"want": None, "stop": True, "why": "unavailable"}
             elif self._may_not_off(entity) and any(e["want"] is False for e in rule_wants):
                 safety = {"want": True, "why": "may_not_off"}
-            layers = {"safety": safety, "hand": self._hand(entity, now, hold), "limits": None,
+            own_hold = next((r["guard"]["hold_min"] for r in rules if entity in targets(r) and r["mode"] == "auto"
+                             and isinstance(r["guard"].get("hold_min"), (int, float))), None)
+            layers = {"safety": safety, "hand": self._hand(entity, now, hold if own_hold is None else own_hold), "limits": None,
                       "rules": entries, "planning": self._planning(entity)}
             win = arbitrate(entity, layers)
             win.update({"name": self._name(entity), "on": on})
+            rule = next((x for x in rules if x["id"] == win.get("rule")), None) if win.get("layer") == "rules" else None
+            if entity != "car":
+                self._control(entity, win, rule, on, now, enabled, layers["planning"])
+            win["held"] = entity in self.held
+            win["mode"] = rule["mode"] if rule else None
             out_devices.append(win)
-            if win.get("layer") == "rules" and win.get("want") is not None and win["want"] != on:
+            if rule is not None and rule["mode"] == "advice" and win.get("want") is not None and win["want"] != on:
                 item = {"entity": entity, "name": win["name"], "rule": win.get("rule"),
                         "want": win["want"], "why": win.get("why")}
                 rule = next((x for x in rules if x["id"] == win.get("rule")), None)
@@ -392,6 +434,8 @@ class EnergyRules:
                 hlog(self.hass, "rules", "advice", "rule_advice_on" if a["want"] else "rule_advice_off",
                      names=[a["rule_name"] or ""], text=a["name"])
         self._advice_keys = keys
+        for entity in [e for e in self.held if e not in devices]:
+            self._release(entity, self.held[entity].get("prev"), now, "rule_release_gone")  # its rule is gone
         self._prune(now)
         if self._dirty or now.minute % 15 == 0:
             self._dirty = 0
@@ -402,6 +446,101 @@ class EnergyRules:
                      "price": None if ctx["price"] is None else round(ctx["price"], 4),
                      "prices_ahead": bool(ctx["rows"]), "at": now.isoformat()}
         return self.last
+
+    def _control(self, entity: str, win: dict[str, Any], rule: dict[str, Any] | None, on: bool | None,
+                 now: datetime, enabled: bool, planning: dict[str, Any] | None) -> None:
+        """Switch one device for an auto rule that wins, or hand it back."""
+        held = self.held.get(entity)
+        if enabled and rule is not None and rule["mode"] == "auto" and win.get("want") is not None:
+            want = bool(win["want"])
+            if held is None:
+                held = self.held[entity] = {"rule": rule["id"], "prev": on, "set": on, "at": None, "times": []}
+                self._dirty += 1
+            held["rule"] = rule["id"]
+            if on == want:
+                held["set"] = want
+                win.pop("blocked", None)
+                return
+            blocked = self._guard(held, rule["guard"], on, want, now)
+            if blocked:
+                win["blocked"] = blocked
+                if held.get("blocked") != blocked:
+                    held["blocked"] = blocked
+                    from .house_debug import hlog  # noqa: PLC0415
+
+                    hlog(self.hass, "rules", "blocked", f"rule_guard_{blocked}", names=[rule["name"]], text=self._name(entity))
+                return
+            held.pop("blocked", None)
+            self._switch(entity, want, rule["name"], "rule_switch_on" if want else "rule_switch_off", held, now)
+            return
+        if held is None:
+            return
+        if win.get("layer") in ("hand", "safety"):
+            self.held.pop(entity, None)  # a person (or safety) took over: nothing is put back
+            self._dirty += 1
+            from .house_debug import hlog  # noqa: PLC0415
+
+            hlog(self.hass, "rules", "info", f"rule_release_{win['layer']}", text=self._name(entity))
+            return
+        back = planning.get("want") if isinstance(planning, dict) and isinstance(planning.get("want"), bool) else held.get("prev")
+        self._release(entity, back, now, "rule_release")
+
+    def _guard(self, held: dict[str, Any], guard: dict[str, Any], on: bool | None, want: bool, now: datetime) -> str | None:
+        """Why switching must wait (None: it may switch)."""
+        at = dt_util.parse_datetime(held["at"]) if held.get("at") else None
+        if at is not None and on is True and not want and now - at < timedelta(minutes=guard["min_on_min"]):
+            return "min_on"
+        if at is not None and on is False and want and now - at < timedelta(minutes=guard["min_off_min"]):
+            return "min_off"
+        times = [t for t in held.get("times") or [] if (dt_util.parse_datetime(t) or now) > now - timedelta(hours=1)]
+        held["times"] = times
+        if guard["max_switches_h"] and len(times) >= guard["max_switches_h"]:
+            return "max_switches"
+        return None
+
+    def _release(self, entity: str, back: bool | None, now: datetime, reason: str) -> None:
+        held = self.held.get(entity)
+        if held is None:
+            return
+        on = self._is_on(entity)
+        rule = next((r for r in rules_of(self.hass) if r["id"] == held.get("rule")), None)
+        at = dt_util.parse_datetime(held["at"]) if held.get("at") else None
+        if rule is not None and at is not None and on is True and back is False and \
+                now - at < timedelta(minutes=rule["guard"]["min_on_min"]):
+            return  # stays on its minimum time first
+        self.held.pop(entity, None)
+        self._dirty += 1
+        if back is not None and on is not None and on != back:
+            self._switch(entity, back, rule["name"] if rule else "", reason, None, now)
+        else:
+            from .house_debug import hlog  # noqa: PLC0415
+
+            hlog(self.hass, "rules", "info", reason, names=[rule["name"]] if rule else [], text=self._name(entity))
+
+    def _switch(self, entity: str, on: bool, rule_name: str, reason: str, held: dict[str, Any] | None,
+                now: datetime) -> None:
+        from homeassistant.core import Context  # noqa: PLC0415
+
+        from .house_debug import hlog  # noqa: PLC0415
+
+        if held is not None:
+            held.update({"set": on, "at": now.isoformat(), "times": [*(held.get("times") or []), now.isoformat()][-20:]})
+        self._dirty += 1
+        domain = entity.split(".", 1)[0]
+        self.hass.data.setdefault(DOMAIN, {}).setdefault("switch_why", {})[entity] = "rule"
+        hlog(self.hass, "rules", "on" if on else "off", reason, names=[rule_name] if rule_name else [], text=self._name(entity))
+
+        async def call() -> None:
+            try:
+                await self.hass.services.async_call(domain if domain in ("switch", "input_boolean") else "homeassistant",
+                                                    "turn_on" if on else "turn_off", {"entity_id": entity},
+                                                    blocking=True, context=Context())
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.warning("Energy rules: could not switch %s: %s", entity, err)
+                hlog(self.hass, "rules", "blocked", "rule_switch_failed", names=[rule_name] if rule_name else [],
+                     text=f"{self._name(entity)}: {err}")
+
+        self.hass.async_create_task(call())
 
     def _week(self, rule_id: str, now: datetime) -> dict[str, float]:
         today = dt_util.as_local(now).date()
