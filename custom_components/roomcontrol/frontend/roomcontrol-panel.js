@@ -9381,14 +9381,18 @@ static{this.styles=[Me,o`
 
       ${e.lights.length>0&&gt(this.hass,e.area_id)!==null?this._renderManual(e):L}
 
+
+      `}
+
+      <!-- Full control: on every tab; explanation hidden behind the info button -->
       ${e.lights.length>0||(e.covers??[]).length>0?F`
         <div class="picker-card full-control ${e.full_control?`active`:``}" style="margin-top: var(--vr-space-2)">
           <div class="cover-follow" style="margin-top: 0; padding-top: 0; border-top: none">
             <ha-icon icon=${e.full_control?`mdi:shield-lock`:`mdi:shield-lock-open-outline`}
               style="--mdc-icon-size:20px; flex: none; color: ${e.full_control?`var(--primary-color)`:`var(--secondary-text-color)`}"></ha-icon>
             <div class="dusk-text">
-              <div class="dusk-title">${V(`full_control.title`,t)}</div>
-              <div class="dusk-hint">${V(e.full_control?`full_control.on_hint`:`full_control.off_hint`,t)}</div>
+              <div class="dusk-title" style="display: flex; align-items: center; gap: var(--vr-space-1)"><span>${V(`full_control.title`,t)}</span>${this._infoBtn(`full_control`)}</div>
+              ${this._infoOpen(`full_control`)?F`<div class="dusk-hint">${V(e.full_control?`full_control.on_hint`:`full_control.off_hint`,t)}</div>`:L}
             </div>
             <vr-toggle
               .checked=${!!e.full_control}
@@ -9397,8 +9401,6 @@ static{this.styles=[Me,o`
           </div>
         </div>
       `:L}
-
-      `}
 
       <!-- Tabs -->
       <div class="tabs" role="tablist">
