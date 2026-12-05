@@ -58,11 +58,13 @@ async def main():
     check("yesterday up to 11:30 = 5.75", o["yesterday"]["house_upto"], 5.75)
     check("parts sorted by kWh", [x["name"] for x in o["parts"]], ["Tv", "Plafond"])
     check("live now, biggest first", [(x["name"], x["watts"]) for x in o["live"]], [("Tv", 100), ("Plafond", 50)])
-    # older days lose hours/parts at the hourly clean-up
+    # older days lose parts after 8 days and hours after 29 at the hourly clean-up
     old = m.days.setdefault("2026-11-10", {"rooms": {}, "rooms_cost": {}, "hours": {"house": [0] * 24}, "parts": {"x": {}}})
+    older = m.days.setdefault("2026-10-20", {"rooms": {}, "rooms_cost": {}, "hours": {"house": [0] * 24}, "parts": {"x": {}}})
     m.add(status(1000), dt_util.as_utc(datetime(2026, 11, 25, 12, 0, 0, tzinfo=tz)) - timedelta(seconds=30))
     m.add(status(1000), dt_util.as_utc(datetime(2026, 11, 25, 12, 0, 0, tzinfo=tz)))
-    check("old day keeps totals but not hours/parts", ("hours" in old, "parts" in old), (False, False))
+    check("15-day-old day keeps hours, not parts", ("hours" in old, "parts" in old), (True, False))
+    check("36-day-old day loses hours and parts", ("hours" in older, "parts" in older), (False, False))
     # expected use per hour: median over the last full days
     m2 = EM.EnergyMeter(hass)
     base = datetime(2026, 11, 26, 12, 0, tzinfo=tz)

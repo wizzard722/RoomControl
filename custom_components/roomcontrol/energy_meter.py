@@ -39,7 +39,8 @@ Energy → Overzicht 2: per day also
   ("filled": those hours);
 - "parts": per room part ("<area>|<key>": a light bundle, switch or meter)
   kWh, minutes on (>= 1 W) and how often it went on ("n").
-Both are kept PARTS_DAYS days.
+"parts" and "filled" are kept PARTS_DAYS days, "hours" HOURS_DAYS days
+(Energy → Verbruik shows them as a week heatmap).
 coach() turns a week of that into tips (with what they bring per week and,
 where RoomControl can, a setting to apply), what went well and the cost per
 room; dismissed tips are kept.
@@ -63,7 +64,8 @@ KEEP_DAYS = 400
 NIGHT = (3, 5)  # local hours of the base load window
 VOLT = 230.0
 DEFAULT_FUSE = 25.0
-PARTS_DAYS = 8  # days that keep "hours" and "parts"
+PARTS_DAYS = 8  # days that keep "parts" and "filled"
+HOURS_DAYS = 29  # days that keep "hours" (four full weeks + today)
 HOUR_KEYS = ("house", "grid_in", "grid_out", "solar")
 
 
@@ -194,10 +196,13 @@ class EnergyMeter:
             ncut = (local - timedelta(days=14)).strftime("%Y-%m-%d")
             self.nights = {k: v for k, v in self.nights.items() if k >= ncut}
             pcut = (local - timedelta(days=PARTS_DAYS)).strftime("%Y-%m-%d")
+            hcut = (local - timedelta(days=HOURS_DAYS)).strftime("%Y-%m-%d")
             for k, v in self.days.items():
                 if k < pcut:
-                    for x in ("hours", "parts", "filled"):
+                    for x in ("parts", "filled"):
                         v.pop(x, None)
+                if k < hcut:
+                    v.pop("hours", None)
         self._save()
         async_dispatcher_send(self.hass, SIGNAL_METER)
 
@@ -919,6 +924,23 @@ class EnergyMeter:
         prev = [(pstart + timedelta(days=i)).isoformat() for i in range(n)]
         return days, prev, start, end
 
+    def heat(self, today: date, weeks: int = 4) -> dict[str, Any]:
+        """Energy → Verbruik heatmap: average house kWh per weekday (Mon = 0)
+        and local hour over the last full weeks (today left out)."""
+        sums = [[0.0] * 24 for _ in range(7)]
+        cnt = [0] * 7
+        for i in range(1, weeks * 7 + 1):
+            d = today - timedelta(days=i)
+            h = ((self.days.get(d.isoformat()) or {}).get("hours") or {}).get("house")
+            if not isinstance(h, list) or len(h) != 24 or sum(h) < 0.5:
+                continue
+            wd = d.weekday()
+            cnt[wd] += 1
+            for k, v in enumerate(h):
+                sums[wd][k] += float(v)
+        grid = [[round(v / cnt[w], 3) for v in sums[w]] if cnt[w] else None for w in range(7)]
+        return {"days": sum(cnt), "grid": grid}
+
     def usage(self, period: str = "week", offset: int = 0) -> dict[str, Any]:
         """Energy → Verbruik: kWh and € of the house, each room and its devices
         over a period, against the same stretch of the period before."""
@@ -988,6 +1010,7 @@ class EnergyMeter:
             "rooms": rooms, "devices": parts_ok,
             "base": self.base_load(),
             "first": min(self.days) if self.days else None,
+            "heat": self.heat(today),
         }
         price = None
         try:
