@@ -2567,24 +2567,6 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
         min-width: 0;
       }
 
-      .ev-dbg-btn {
-        width: 44px;
-        height: 44px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        border: none;
-        border-radius: 22px;
-        background: transparent;
-        color: var(--secondary-text-color);
-        cursor: pointer;
-      }
-
-      .ev-dbg-btn.on {
-        color: var(--primary-color, #0288d1);
-        background: color-mix(in srgb, var(--primary-color, #0288d1) 12%, transparent);
-      }
-
       .ev-dbg-verdict {
         padding: 10px 12px;
         border-radius: 10px;
@@ -4495,26 +4477,21 @@ return F`
         </div>
         <p class="hint">${V(`pl.brings_hint`,e)}</p>
       </div>`}
-    `}_num1(e){return Number(e??0).toLocaleString(this.hass.language,{maximumFractionDigits:1})}_evFetch(){let e=Date.now();this._evBusy||e-(this._evAt??0)<5e3||(this._evBusy=!0,this._evAt=e,this.hass.callWS({type:`roomcontrol/energy_status`}).then(e=>{this._evStatus=e,this.requestUpdate()}).catch(()=>{}).finally(()=>{this._evBusy=!1}))}_renderEvPage(){queueMicrotask(()=>this._evFetch());let e=this.hass.language,t=this._evStatus??{},n=t.car,r=this.settings.energy??{},i=n?.name||(r.car_name||``).trim()||V(`en.car_default`,e),a=[`overview`,`settings`].includes(this._evTab)?this._evTab:`overview`,o=(e,t)=>F`<button role="tab" class=${a===e?`on`:``} aria-selected=${a===e?`true`:`false`} @click=${()=>{this._evTab=e,this.requestUpdate()}}>${t}</button>`,s=e=>e==null?`—`:Math.abs(e)>=1e3?`${(e/1e3).toLocaleString(this.hass.language,{maximumFractionDigits:2})} kW`:`${Math.round(e)} W`,c=e=>e==null?`—`:`${Number(e).toLocaleString(this.hass.language,{maximumFractionDigits:2})} kW`,l=e=>this._dispRoomName(e),u=e=>new Date(e).toLocaleTimeString(this.hass.language,{hour:`2-digit`,minute:`2-digit`}),d=n?.charging?`ok`:``,f=n?[n.kwh!=null?V(`ev.kwh_of`,e).replace(`{kwh}`,String(n.kwh).replace(`.`,`,`)).replace(`{total}`,String(n.battery_kwh).replace(`.`,`,`)):``,n.charging&&n.full_at?V(`ev.full_at`,e).replace(`{time}`,u(n.full_at)):``,n.charging&&n.since?V(`ev.since`,e).replace(`{time}`,u(n.since)).replace(`{kwh}`,String(n.charged_kwh??0).replace(`.`,`,`))+(n.cost!=null?` · ${this._evEur(n.cost)}`:``)+(n.solar_kwh>0?` · ${V(`ev.h_solar_pct`,e).replace(`{n}`,String(Math.round(n.solar_kwh/((n.solar_kwh||0)+(n.grid_kwh||0))*100)))}`:``):``,n.plugged!=null?V(n.plugged?`ev.plugged`:`ev.unplugged`,e):``].filter(Boolean):[],p=n?.phase_detail??{};return F`
+    `}_num1(e){return Number(e??0).toLocaleString(this.hass.language,{maximumFractionDigits:1})}_evFetch(){let e=Date.now();this._evBusy||e-(this._evAt??0)<5e3||(this._evBusy=!0,this._evAt=e,this.hass.callWS({type:`roomcontrol/energy_status`}).then(e=>{this._evStatus=e,this.requestUpdate()}).catch(()=>{}).finally(()=>{this._evBusy=!1}))}_renderEvPage(){queueMicrotask(()=>this._evFetch());let e=this.hass.language,t=this._evStatus??{},n=t.car,r=this.settings.energy??{},i=n?.name||(r.car_name||``).trim()||V(`en.car_default`,e),a=[`overview`,`settings`,`debug`].includes(this._evTab)?this._evTab:`overview`,o=(e,t)=>F`<button role="tab" class=${a===e?`on`:``} aria-selected=${a===e?`true`:`false`} @click=${()=>{this._evTab=e,this.requestUpdate()}}>${t}</button>`,s=e=>e==null?`—`:Math.abs(e)>=1e3?`${(e/1e3).toLocaleString(this.hass.language,{maximumFractionDigits:2})} kW`:`${Math.round(e)} W`,c=e=>e==null?`—`:`${Number(e).toLocaleString(this.hass.language,{maximumFractionDigits:2})} kW`,l=e=>this._dispRoomName(e),u=e=>new Date(e).toLocaleTimeString(this.hass.language,{hour:`2-digit`,minute:`2-digit`}),d=n?.charging?`ok`:``,f=n?[n.kwh!=null?V(`ev.kwh_of`,e).replace(`{kwh}`,String(n.kwh).replace(`.`,`,`)).replace(`{total}`,String(n.battery_kwh).replace(`.`,`,`)):``,n.charging&&n.full_at?V(`ev.full_at`,e).replace(`{time}`,u(n.full_at)):``,n.charging&&n.since?V(`ev.since`,e).replace(`{time}`,u(n.since)).replace(`{kwh}`,String(n.charged_kwh??0).replace(`.`,`,`))+(n.cost!=null?` · ${this._evEur(n.cost)}`:``)+(n.solar_kwh>0?` · ${V(`ev.h_solar_pct`,e).replace(`{n}`,String(Math.round(n.solar_kwh/((n.solar_kwh||0)+(n.grid_kwh||0))*100)))}`:``):``,n.plugged!=null?V(n.plugged?`ev.plugged`:`ev.unplugged`,e):``].filter(Boolean):[],p=n?.phase_detail??{};return F`
       <div class="back-row">
         ${this.narrow?F`<ha-menu-button class="menu-btn" .hass=${this.hass} .narrow=${this.narrow}></ha-menu-button>`:L}
         <ha-icon-button .label=${V(`room.back`,e)} .path=${`M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z`}
           @click=${()=>this.dispatchEvent(new CustomEvent(`back`,{bubbles:!0,composed:!0}))}></ha-icon-button>
         <h1>${V(`ev.title`,e)}</h1>
-        <button class="ev-dbg-btn ${this._evDbg?`on`:``}" aria-pressed=${this._evDbg?`true`:`false`}
-          aria-label=${V(`ev.dbg_title`,e)} title=${V(`ev.dbg_title`,e)}
-          @click=${()=>{this._evDbg=!this._evDbg,this._evAt=0,this.requestUpdate()}}>
-          <ha-icon icon=${this._evDbg?`mdi:bug`:`mdi:bug-outline`}></ha-icon>
-        </button>
         <span class="save-status ${this.saveState}" role="status" aria-live="polite">
           ${this.saveState===`saving`?V(`room.saving`,e):this.saveState===`saved`?V(`room.saved`,e):this.saveState===`error`?V(`room.error_save`,e):L}
         </span>
       </div>
       <div class="al-tabs" role="tablist">
-        ${o(`overview`,V(`al.tab_overview`,e))}${o(`settings`,V(`ev.tab_settings`,e))}
+        ${o(`overview`,V(`al.tab_overview`,e))}${o(`settings`,V(`ev.tab_settings`,e))}${o(`debug`,V(`hdbg.tab`,e))}
         ${n?F`<span class="al-chip ${d}"><ha-icon icon=${n.charging?`mdi:car-electric`:`mdi:car`}></ha-icon>${n.charging?V(`ev.chip_charging`,e):V(`ev.chip_idle`,e)}</span>`:L}
       </div>
-      ${this._evDbg?this._renderEvDebug(t):L}
+      ${a===`debug`?F`<vr-room-debug .hass=${this.hass} .page=${`ev`}></vr-room-debug>${this._renderEvDebug(t)}`:L}
       ${a===`overview`?n?F`
         <div class="al-hero ${d} ${n.charging?`ev-glow`:``}">
           <span class="al-hero-icon"><ha-icon icon=${n.charging?`mdi:car-electric`:`mdi:car`}></ha-icon></span>

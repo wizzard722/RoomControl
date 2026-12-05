@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Charging station: Debug tab like the other pages
+
+- The Charging station page has a **Debug** tab (Overview · Settings · Debug) instead of the old bug button in the page head. It uses the same house debug log as Settings, Alarm and Energy: "Now" (charging or not, kW), the past week with entries per day, and per entry what happened and why (charging started, stopped, kWh and cost).
+- The details of the charging check ("What RoomControl knows": phase, estimate, limit, sensors) are still there, below the log on the Debug tab.
+
 ### Layout: rooms snap to the grid properly
 
 - The grid dots now sit exactly on the points rooms snap to; before, walls always landed between two rows of dots.
