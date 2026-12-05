@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Energy: Usage tab (was Rooms)
+
+- The **Rooms** tab of the Energy page is now **Usage** (mockup C of the energy dashboard plan): choose **Day · Week · Month · Year** and go back with the arrows.
+  - The total in kWh, with "+x% / −x% vs the week before" (a running period is compared with as many days of the period before), the costs and kWh a day, and a split bar over the biggest rooms, the car and "Other / not assigned".
+  - **Rooms**: kWh and the change per room; tap a room for its devices (kWh, time on, times on), its costs and a button to open the room. Devices are kept 8 days, so they show for Day and Week. The car and "Other / not assigned" are listed too.
+  - **Standby use** (base load) with its parts and cost per month.
+- Backend: new websocket command `roomcontrol/energy_usage` (period, offset).
+
 ### Energy: Costs tab (the bill is back)
 
 - New tab **Costs** on the Energy page (Overview · Costs · Planning · Rooms · Overview 2 · Debug), from mockup B of the energy dashboard plan:
