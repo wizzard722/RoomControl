@@ -1138,7 +1138,10 @@ class RoomControlLight(LightEntity):
             )
             return
         # A lamp switched on by anyone gets its fixed level and daylight colour.
-        if new is not None and new.state == STATE_ON and (old is None or old.state != STATE_ON) and self._lamp_dimmed(new.entity_id):
+        if (
+            new is not None and new.state == STATE_ON and (old is None or old.state != STATE_ON)
+            and self._lamp_dimmed(new.entity_id) and new.entity_id not in self._hand_set
+        ):
             # 1% mode: a lamp switched on (by anyone) burns at 1%. Remember the
             # brightness it came on with, unless we switched it on ourselves.
             brightness = new.attributes.get(ATTR_BRIGHTNESS)
@@ -1159,8 +1162,9 @@ class RoomControlLight(LightEntity):
                     kelvin = None  # already in the daylight colour
             if not self._recently_commanded(new.entity_id):
                 self._dbg("info", "external_on", [new.entity_id])
-            pct = self._fixed_levels().get(new.entity_id)
-            if pct is None and not self._recently_commanded(new.entity_id):
+            # Dragged to a level on the panel tile: that level, not the fixed one.
+            pct = None if new.entity_id in self._hand_set else self._fixed_levels().get(new.entity_id)
+            if pct is None and new.entity_id not in self._hand_set and not self._recently_commanded(new.entity_id):
                 # Switched on by someone else (wall switch, app, automation): the
                 # bundle's standard level, like RoomControl would have used.
                 pct = self._default_pct_for(new.entity_id)
@@ -2687,6 +2691,42 @@ class RoomControlLight(LightEntity):
             "clock_next": min(nexts).isoformat() if nexts else None,
             "clock_ringing": any(st.ringing for st in states),
         }
+
+    async def async_set_hand_level(self, lamps: list[str], pct: int) -> None:
+        """Panel tile dragged: these lamps to `pct` percent (0 = off), by hand.
+
+        Counts as a brightness set by hand (HAND_SET_MINUTES, lux control
+        pauses, "herstel" undoes it) and wins over a fixed level and over a
+        running Dim for now; Dim starting again dims it as usual.
+        """
+        lamps = [e for e in lamps if e in self._members]
+        if not lamps:
+            return
+        if pct <= 0:
+            await self._async_call("turn_off", lamps=lamps)
+            return
+        lamps = self.lamps_allowed(lamps, by_hand=True)
+        if not lamps:
+            return
+        pct = int(min(100, pct))
+        fresh = [e for e in lamps if e not in self._hand_set]
+        if fresh:
+            self._dbg("info", "brightness_by_hand", fresh, pct=pct)
+        now = dt_util.utcnow()
+        self._hand_set |= set(lamps)
+        for e in lamps:
+            self._hand_set_at[e] = now
+        colour = set(self._daylight_members())
+        groups: dict[tuple[tuple[str, Any], ...], list[str]] = {}
+        for e in lamps:
+            extra: dict[str, Any] = {"brightness_pct": pct}
+            if e in colour and not self._is_on(e) and (kelvin := self._kelvin_for(e)) is not None:
+                extra.update(self._colour_data(e, kelvin))
+            groups.setdefault(tuple(sorted(extra.items())), []).append(e)
+        for items, ids in groups.items():
+            await rc_call(self.hass, "light", "turn_on", {ATTR_ENTITY_ID: ids, **dict(items)}, blocking=True)
+        self._recompute()
+        self.async_write_ha_state()
 
     @callback
     def restore_auto(self, lamps: list[str] | None = None) -> None:
