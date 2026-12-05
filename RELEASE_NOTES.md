@@ -1,5 +1,50 @@
 # Release notes
 
+## 4.2.0 – Automatic energy rules
+
+### Energy rules: automatic switching
+
+- Rules can now be set to **Automatic**: when such a rule wins for a device, RoomControl switches it. Rules on **Advice** keep only showing what they would do. The car's rule stays on Advice, because the charging station can't be switched.
+- RoomControl takes the device over while the rule wins and remembers its state from before. When the rule lets go, the device goes back to what Planning wants, else to that earlier state. While a rule controls a device, Planning leaves it alone.
+- **Careful switching** per rule (wizard step 3): minimum time on and off (default 10 minutes each), at most a number of switches an hour (default 4), and how long switching by hand goes first (empty: the default on the Rules tab).
+- Switching by hand always goes first: a person switching the device, or any change RoomControl did not make while a rule controls it (e.g. an automation), stops the rule for the hold time and nothing is put back. Safety (device unavailable, a switch that may never go off) goes before everything.
+- **Overview** shows a card "Controlled by energy rules" with each device a rule controls, the rule, a guard that holds it back, and **Why?** with the layers that won and lost.
+- Energy › Debug › Rules logs every switch, hand-back and guard that holds a switch back.
+
+### Full-width pages
+
+- The Settings, Alarm, EV charger, Energy and room pages now use the full
+  width of the screen instead of a narrow column in the middle. Cards are laid
+  out in a grid of 1–4 columns depending on the width; on a phone (360 px)
+  nothing changes. An opened settings card takes the whole row.
+- Energy: Overview shows the energy flow beside Today, then "On now" beside the
+  next 24 hours (three columns on very wide screens); Costs shows the bill
+  beside the cost per day; Usage shows the rooms beside the heatmap and base
+  load. On Planning the 24-hour chart is two columns wide.
+- Room overview: tiles and action buttons beside the room map, the "Upcoming"
+  and "What happened" lists below.
+
+### Layout: moving a door is easier
+
+- A door in a wall now has a large grab area (about 48 px on screen, also on a
+  phone where the floor plan is zoomed out), so it is easy to pick up with a
+  finger.
+- The door is always grabbed before the room's wall dot: the blue dot in the
+  middle of a wall steps aside when a door sits on it, so dragging the door no
+  longer reshapes the room by accident. Corner dots stay on top.
+- While you drag (or after you tap a door) the door is highlighted and the
+  walls it can sit in are shown in blue.
+- The door snaps to the middle of the wall and every 25 cm, and stays fully
+  inside the wall.
+- When two rooms share more than one wall (e.g. an L-shaped room), drag the
+  door to the other wall to move it there.
+- Keyboard: Tab to a door, arrow keys move it along the wall.
+
+### Overview: "more than yesterday" leaves out charging the car
+
+- Energy → Overview → Today no longer says "8.7 kWh more than yesterday at this time" when the difference comes from charging the car. When the car charged today or yesterday (up to the same time), the house use without the car is compared, and the line is only shown for a clear difference (at least 0.5 kWh and 10 %), marked "not counting charging the car". Days without charging work as before.
+- The energy meter now also keeps the car's charging per hour (same measurement as the day total), so yesterday's charging up to this time is known. On the first day after updating there are no such hours for yesterday yet; if the car charged that day the line is left out.
+
 ## 4.1.0 – Energy dashboard and rules
 
 ### Energy rules (step 1: advice only)
