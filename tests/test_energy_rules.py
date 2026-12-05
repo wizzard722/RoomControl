@@ -57,7 +57,10 @@ def pure():
     check("delay: done after the block until ready", (res["want"], res["why"]), (None, "done"))
     check("delay: no prices → no wish", ER.evaluate(d, {"rows": []}, {}, T0)["why"], "no_prices")
     # clean_rule
-    check("auto read as advice in R1", ER.clean_rule({"template": "delay", "mode": "auto"})["mode"], "advice")
+    check("auto kept", ER.clean_rule({"template": "delay", "mode": "auto"})["mode"], "auto")
+    check("car stays advice", ER.clean_rule({"template": "car_cheap", "mode": "auto"})["mode"], "advice")
+    check("guard defaults", ER.clean_rule({"template": "delay", "guard": {"min_on_min": -3, "hold_min": 15}})["guard"],
+          {"min_on_min": 10, "min_off_min": 10, "max_switches_h": 4, "hold_min": 15})
     check("unknown template dropped", ER.clean_rule({"template": "x"}), None)
     check("defaults filled", ER.clean_rule({"template": "car_cheap"})["params"]["ready"], "07:00")
     # arbiter
@@ -127,8 +130,85 @@ async def main():
     st = er.status()
     check("candidates: room switches", sorted(c["entity"] for c in st["candidates"]), ["switch.boiler", "switch.koel"])
     check("templates in status", sorted(st["templates"]), ["car_cheap", "delay", "negative_price", "sun_surplus"])
+    await auto(hass)
     await hass.async_block_till_done()
     await hass.async_stop()
     print("ALL PASS" if ok else "SOME FAILED")
+
+
+async def auto(hass):
+    """R2: auto rules switch, with guards, hand-over and hand back."""
+    calls = []
+    async def h(c, s):
+        calls.append((s, c.data["entity_id"]))
+        hass.states.async_set(c.data["entity_id"], "on" if s == "turn_on" else "off", {"friendly_name": "Boiler"}, context=c.context)
+    hass.services.async_remove("switch", "turn_on"); hass.services.async_remove("switch", "turn_off")
+    async def on_(c): await h(c, "turn_on")
+    async def off_(c): await h(c, "turn_off")
+    hass.services.async_register("switch", "turn_on", on_)
+    hass.services.async_register("switch", "turn_off", off_)
+    hass.states.async_set("switch.boiler", "off", {"friendly_name": "Boiler"}, force_update=True, context=Context())
+    planner = hass.data[DOMAIN]["planner"]; planner._want = {}
+    surplus = {"w": 2500.0}
+    planner._surplus_w = lambda: surplus["w"]
+    hass.data[DOMAIN]["settings"]["energy"] = {"price_kwh": 0.25, "rules_hold_min": 60, "rules": [
+        {"id": "a1", "name": "Boiler op zon", "template": "sun_surplus", "mode": "auto",
+         "params": {"entity": "switch.boiler", "for_min": 0, "on_kw": 1.5, "off_kw": 0.6},
+         "guard": {"min_on_min": 10, "min_off_min": 10, "max_switches_h": 2}}]}
+    er = ER.EnergyRules(hass); await er.async_load()
+    t = dt_util.utcnow()
+    st = er.run(t); await hass.async_block_till_done()
+    check("auto: switched on", calls, [("turn_on", "switch.boiler")])
+    check("auto: held, planning leaves it", (er.holds("switch.boiler"), st["advice"]), (True, []))
+    calls.clear()
+    surplus["w"] = 0.0
+    st = er.run(t + timedelta(minutes=3)); await hass.async_block_till_done()
+    dev = next(d for d in st["devices"] if d["entity"] == "switch.boiler")
+    check("min on: stays on, hand back waits", (calls, er.holds("switch.boiler")), ([], True))
+    st = er.run(t + timedelta(minutes=11)); await hass.async_block_till_done()
+    check("after min on: back to the state before (off)", (calls, er.holds("switch.boiler")), ([("turn_off", "switch.boiler")], False))
+    calls.clear()
+    # back on: min off counts from the last switch of the new hold; then the max switches an hour
+    surplus["w"] = 2500.0
+    er.run(t + timedelta(minutes=12)); await hass.async_block_till_done()
+    check("on again", calls, [("turn_on", "switch.boiler")])
+    calls.clear()
+    # hand: a person switches it off → hand wins, hold dropped, nothing put back
+    hass.states.async_set("switch.boiler", "off", {"friendly_name": "Boiler"}, context=Context(user_id="u1"))
+    st = er.run(t + timedelta(minutes=13)); await hass.async_block_till_done()
+    dev = next(d for d in st["devices"] if d["entity"] == "switch.boiler")
+    check("hand wins and the hold is dropped", (dev["layer"], er.holds("switch.boiler"), calls), ("hand", False, []))
+    # planning gets the device back when the rule lets go
+    er2 = ER.EnergyRules(hass); await er2.async_load()
+    hass.states.async_set("switch.boiler", "off", {"friendly_name": "Boiler"}, force_update=True, context=Context())
+    planner._want = {"sw:switch.boiler": True}
+    surplus["w"] = 2500.0
+    hass.data[DOMAIN]["settings"]["energy"]["rules"][0]["params"]["entity"] = "switch.boiler"
+    er2.run(t); await hass.async_block_till_done(); calls.clear()
+    hass.data[DOMAIN]["settings"]["energy"]["rules_paused"] = True
+    er2.run(t + timedelta(minutes=30)); await hass.async_block_till_done()
+    check("paused: device back to what Planning wants (on), no switch needed", (calls, er2.holds("switch.boiler")), ([], False))
+    hass.data[DOMAIN]["settings"]["energy"]["rules_paused"] = False
+    # max switches an hour
+    planner._want = {}
+    g = ER.clean_rule({"template": "delay", "guard": {"max_switches_h": 2}})["guard"]
+    held = {"at": None, "times": [(t - timedelta(minutes=5)).isoformat(), (t - timedelta(minutes=20)).isoformat()]}
+    check("guard: max switches an hour", ER.EnergyRules._guard(None, held, g, False, True, t), "max_switches")
+    held = {"at": (t - timedelta(minutes=2)).isoformat(), "times": []}
+    check("guard: min off", ER.EnergyRules._guard(None, held, g, False, True, t), "min_off")
+    check("guard: free", ER.EnergyRules._guard(None, {"at": None, "times": []}, g, False, True, t), None)
+    # a change RoomControl didn't make while holding counts as by hand
+    er3 = ER.EnergyRules(hass); await er3.async_load()
+    hass.states.async_set("switch.boiler", "off", {"friendly_name": "Boiler"}, force_update=True, context=Context())
+    er3.run(t); await hass.async_block_till_done()
+    er3.held["switch.boiler"]["at"] = (dt_util.utcnow() - timedelta(minutes=5)).isoformat()
+    hass.states.async_set("switch.boiler", "off", {"friendly_name": "Boiler"}, context=Context())  # an automation turned it off
+    st = er3.run(dt_util.utcnow()); await hass.async_block_till_done()
+    dev = next(d for d in st["devices"] if d["entity"] == "switch.boiler")
+    check("automation change = by hand", dev["layer"], "hand")
+    # the car never switches
+    hass.data[DOMAIN]["settings"]["energy"]["rules"] = [{"id": "c", "name": "Auto", "template": "car_cheap", "mode": "auto"}]
+    calls.clear(); er3.run(dt_util.utcnow()); await hass.async_block_till_done()
+    check("car rule: nothing switched", calls, [])
 
 asyncio.run(main())

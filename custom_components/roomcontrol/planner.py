@@ -726,6 +726,9 @@ class Planner:
                 continue  # nothing new: what is switched by hand stays
             first = key not in self._want
             self._want[key] = want
+            rules = self.hass.data.get(DOMAIN, {}).get("energy_rules")
+            if rules is not None and dev.get("entity") and rules.holds(dev["entity"]):
+                continue  # an energy rule controls it now; it hands back to Planning when it lets go
             if first and self._is_on(dev["entity"]) == want:
                 continue
             self._switched[key] = now
