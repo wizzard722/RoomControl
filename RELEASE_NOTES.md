@@ -13,6 +13,13 @@
 - Its explanation is shown right below it: not motion but being home counts; nobody home any more turns the bundle off; Armed Home or Armed Night turns it off once. The behaviour itself is unchanged.
 - The bundle summary now says "Adjusted to the target lux while someone is in the room" or "… while someone is home" (it still said "during the day", which no longer applies since 4.0.8).
 
+### Layout: rooms snap to the grid properly
+
+- The grid dots now sit exactly on the points rooms snap to; before, walls always landed between two rows of dots.
+- Moving a room snaps its top-left corner to the grid, resizing snaps its bottom-right corner. Before, only the drag distance was rounded, so a room that was off the grid never got back on it.
+- New rooms start on the grid.
+- Resizing a drawn shape (e.g. an L-shaped room) keeps all its corners on the grid.
+
 ## 4.0.8 – Target lux and house debug
 
 ### Target lux: regulated while someone is in the room, not during a time slot
