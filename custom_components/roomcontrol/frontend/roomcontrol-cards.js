@@ -106,6 +106,90 @@
       "e.chips": "Chips",
       "e.wrap": "Wrap onto more rows (off: one row you swipe)",
       "e.loading": "Loading RoomControl…",
+      "rw.surplus": "Wants on: surplus {kw} kW",
+      "rw.surplus_wait": "Surplus {kw} kW: on from {from} if it lasts",
+      "rw.surplus_low": "No wish: surplus {kw} kW is too low",
+      "rw.max_reached": "No wish: today's maximum of {max} h is reached",
+      "rw.no_surplus_sensor": "No wish: the surplus is unknown (phase sensors)",
+      "rw.price_below": "Wants on: price {eur}",
+      "rw.price_above": "No wish: price {eur}",
+      "rw.no_price": "No wish: no price known",
+      "rw.in_block": "Wants on: cheapest stretch {start}–{end} ({eur})",
+      "rw.wait_block": "Waits for the cheapest stretch {start}–{end} ({eur})",
+      "rw.done": "Done until {until}",
+      "rw.no_prices": "No wish: no prices ahead",
+      "rw.off": "This rule is off",
+      "rw.paused": "All rules are paused",
+      "rw.unknown": "Unknown",
+      "pick.cost": "RoomControl costs this month",
+      "pick.cost_d": "This month so far, the forecast and your advance payment.",
+      "pick.usage": "RoomControl use per room",
+      "pick.usage_d": "kWh or € per room for a day, week or month.",
+      "pick.heatmap": "RoomControl when do you use power",
+      "pick.heatmap_d": "Average use per weekday and hour, as a heatmap.",
+      "pick.rules": "RoomControl energy rules",
+      "pick.rules_d": "What your energy rules do now and what they will do.",
+      "pick.climate": "RoomControl air conditioning",
+      "pick.climate_d": "All air conditioners: mode, temperature, power, on/off.",
+      "co.title": "Costs {month}",
+      "co.day": "day {d} of {n}",
+      "co.forecast": "expected this month",
+      "co.bar_aria": "So far {total}, expected {forecast}",
+      "co.termijn": "advance {eur}",
+      "co.over": "About {eur} above your advance payment",
+      "co.under": "About {eur} below your advance payment",
+      "co.elec": "Electricity",
+      "co.gas": "Gas",
+      "co.fixed": "Fixed costs",
+      "us.title": "Use per room",
+      "us.period": "Period",
+      "us.p_day": "Today",
+      "us.p_week": "Week",
+      "us.p_month": "Month",
+      "us.other": "Other rooms",
+      "us.unassigned": "Not assigned",
+      "us.none": "No use measured yet.",
+      "us.total": "House {kwh} kWh · {eur}",
+      "hm.title": "When do you use power?",
+      "hm.weeks": "average, last 4 weeks",
+      "hm.aria": "Average use per weekday and hour",
+      "hm.none": "Not enough days measured yet.",
+      "hm.low": "little",
+      "hm.high": "a lot",
+      "hm.summary": "Busiest hour: {from}–{to}. Busiest day: {day}.",
+      "rl.title": "Energy rules",
+      "rl.paused": "paused",
+      "rl.active": "{n} active",
+      "rl.none": "No energy rules yet.",
+      "rl.st_auto": "Automatic",
+      "rl.st_aact": "Automatic · active now",
+      "rl.st_off": "Off",
+      "rl.st_adv": "Advice",
+      "rl.st_act": "Advice · active now",
+      "rl.adv_on": "Advice: switch {dev} on ({rule})",
+      "rl.adv_off": "Advice: switch {dev} off ({rule})",
+      "cl.title": "Air conditioning",
+      "cl.outdoor": "Outdoor units {w}",
+      "cl.none": "No air conditioners in RoomControl.",
+      "cl.fan": "fan {fan}",
+      "cl.target": "target {t}",
+      "cl.cool": "Cooling",
+      "cl.heat": "Heating",
+      "cl.dry": "Drying",
+      "cl.fan_only": "Fan",
+      "cl.auto": "Auto",
+      "cl.heat_cool": "Heat/cool",
+      "e.show_termijn": "Show the advance payment",
+      "e.show_split": "Show electricity, gas and fixed costs",
+      "e.period": "Period",
+      "e.max_rooms": "Number of rooms",
+      "e.unit": "Show",
+      "e.show_rest": "Show 'Not assigned'",
+      "e.show_summary": "Show the summary",
+      "e.only_active": "Only active and planned rules",
+      "e.max": "Number of rules",
+      "e.show_watts": "Show power",
+      "e.show_outdoor": "Show the outdoor units",
       "pick.energy-flow": "RoomControl energy now",
       "pick.energy-flow_d": "Where your power comes from and goes now: sun, house, grid, car, phases.",
       "pick.energy-today": "RoomControl energy today",
@@ -270,6 +354,90 @@
       "e.chips": "Chips",
       "e.wrap": "Doorlopen op meer regels (uit: één regel om te vegen)",
       "e.loading": "RoomControl laden…",
+      "rw.surplus": "Wil aan: overschot {kw} kW",
+      "rw.surplus_wait": "Overschot {kw} kW: aan vanaf {from} als het blijft",
+      "rw.surplus_low": "Geen wens: overschot {kw} kW is te laag",
+      "rw.max_reached": "Geen wens: het maximum van {max} u is vandaag bereikt",
+      "rw.no_surplus_sensor": "Geen wens: het overschot is onbekend (fasesensoren)",
+      "rw.price_below": "Wil aan: prijs {eur}",
+      "rw.price_above": "Geen wens: prijs {eur}",
+      "rw.no_price": "Geen wens: geen prijs bekend",
+      "rw.in_block": "Wil aan: goedkoopste blok {start}–{end} ({eur})",
+      "rw.wait_block": "Wacht op het goedkoopste blok {start}–{end} ({eur})",
+      "rw.done": "Klaar tot {until}",
+      "rw.no_prices": "Geen wens: geen prijzen vooruit",
+      "rw.off": "Deze regel staat uit",
+      "rw.paused": "Alle regels zijn gepauzeerd",
+      "rw.unknown": "Onbekend",
+      "pick.cost": "RoomControl kosten deze maand",
+      "pick.cost_d": "Deze maand tot nu, de verwachting en je termijnbedrag.",
+      "pick.usage": "RoomControl verbruik per ruimte",
+      "pick.usage_d": "kWh of € per ruimte over een dag, week of maand.",
+      "pick.heatmap": "RoomControl wanneer verbruik je",
+      "pick.heatmap_d": "Gemiddeld verbruik per weekdag en uur, als heatmap.",
+      "pick.rules": "RoomControl energieregels",
+      "pick.rules_d": "Wat je energieregels nu doen en straks gaan doen.",
+      "pick.climate": "RoomControl airco",
+      "pick.climate_d": "Alle airco's: stand, temperatuur, vermogen, aan/uit.",
+      "co.title": "Kosten {month}",
+      "co.day": "dag {d} van {n}",
+      "co.forecast": "verwacht deze maand",
+      "co.bar_aria": "Tot nu {total}, verwacht {forecast}",
+      "co.termijn": "termijn {eur}",
+      "co.over": "Ongeveer {eur} boven je termijnbedrag",
+      "co.under": "Ongeveer {eur} onder je termijnbedrag",
+      "co.elec": "Stroom",
+      "co.gas": "Gas",
+      "co.fixed": "Vaste kosten",
+      "us.title": "Verbruik per ruimte",
+      "us.period": "Periode",
+      "us.p_day": "Vandaag",
+      "us.p_week": "Week",
+      "us.p_month": "Maand",
+      "us.other": "Overige ruimten",
+      "us.unassigned": "Niet toegewezen",
+      "us.none": "Nog geen verbruik gemeten.",
+      "us.total": "Huis {kwh} kWh · {eur}",
+      "hm.title": "Wanneer verbruik je?",
+      "hm.weeks": "gemiddeld, laatste 4 weken",
+      "hm.aria": "Gemiddeld verbruik per weekdag en uur",
+      "hm.none": "Nog niet genoeg dagen gemeten.",
+      "hm.low": "weinig",
+      "hm.high": "veel",
+      "hm.summary": "Drukste uur: {from}–{to}. Drukste dag: {day}.",
+      "rl.title": "Door energieregels gestuurd",
+      "rl.paused": "gepauzeerd",
+      "rl.active": "{n} actief",
+      "rl.none": "Nog geen energieregels.",
+      "rl.st_auto": "Automatisch",
+      "rl.st_aact": "Automatisch · nu actief",
+      "rl.st_off": "Uit",
+      "rl.st_adv": "Advies",
+      "rl.st_act": "Advies · nu actief",
+      "rl.adv_on": "Advies: zet {dev} aan ({rule})",
+      "rl.adv_off": "Advies: zet {dev} uit ({rule})",
+      "cl.title": "Airco",
+      "cl.outdoor": "Buitenunits {w}",
+      "cl.none": "Geen airco's in RoomControl.",
+      "cl.fan": "ventilator {fan}",
+      "cl.target": "doel {t}",
+      "cl.cool": "Koelen",
+      "cl.heat": "Verwarmen",
+      "cl.dry": "Drogen",
+      "cl.fan_only": "Ventilator",
+      "cl.auto": "Auto",
+      "cl.heat_cool": "Verwarmen/koelen",
+      "e.show_termijn": "Termijnbedrag tonen",
+      "e.show_split": "Stroom, gas en vaste kosten tonen",
+      "e.period": "Periode",
+      "e.max_rooms": "Aantal ruimten",
+      "e.unit": "Tonen in",
+      "e.show_rest": "'Niet toegewezen' tonen",
+      "e.show_summary": "Samenvatting tonen",
+      "e.only_active": "Alleen actieve en geplande regels",
+      "e.max": "Aantal regels",
+      "e.show_watts": "Vermogen tonen",
+      "e.show_outdoor": "Buitenunits tonen",
       "pick.energy-flow": "RoomControl energie nu",
       "pick.energy-flow_d": "Waar je stroom nu vandaan komt en heen gaat: zon, huis, net, auto, fasen.",
       "pick.energy-today": "RoomControl energie vandaag",
@@ -949,6 +1117,9 @@
     o2: [`${DOMAIN}/energy_overview2`, 30000],
     plan: [`${DOMAIN}/plan`, 300000],
     status: [`${DOMAIN}/energy_status`, 15000],
+    bill: [`${DOMAIN}/energy_bill`, 300000],
+    rules: [`${DOMAIN}/energy_rules`, 30000],
+    heat: [`${DOMAIN}/heating`, 30000],
   };
   const nf = (hass, v, d = 1) => Number(v ?? 0).toLocaleString(lang(hass), { minimumFractionDigits: d, maximumFractionDigits: d });
   const watts = (hass, w) => w == null ? "—" : Math.abs(w) >= 1000 ? `${nf(hass, w / 1000, 1)} kW` : `${Math.round(w)} W`;
@@ -1321,6 +1492,266 @@
     }
   }
 
+  // ---------------------------------------------------------------- 9 cost
+  class CostCard extends EnergyCard {
+    static get cardType() { return "cost"; }
+    static get css() { return ENERGY_CSS; }
+    static get sources() { return ["bill"]; }
+    static defaults() { return { show_termijn: true, show_split: true }; }
+    static getStubConfig() { return {}; }
+    waitHTML() {
+      const h = this._hass, d = this._d ?? {};
+      if (d.bill_err) return `<ha-card><div class="msg">${esc(t(h, "no_rc"))}</div></ha-card>`;
+      if (!d.bill) return `<ha-card><div class="msg">${esc(t(h, "e.loading"))}</div></ha-card>`;
+      if (!d.bill.month) return `<ha-card><div class="msg">${esc(t(h, "en.not_set"))}</div></ha-card>`;
+      return "";
+    }
+    renderHTML() {
+      const wait = this.waitHTML();
+      if (wait) return wait;
+      const h = this._hass, b = this._d.bill, c = this._config;
+      const [y, m] = b.month.split("-").map(Number);
+      const month = new Date(y, m - 1, 1).toLocaleDateString(lang(h), { month: "long" });
+      const term = c.show_termijn && b.termijn != null ? b.termijn : null;
+      const scale = Math.max(1, b.forecast ?? 0, term ?? 0, b.total ?? 0) * 1.08;
+      const warn = b.diff != null && term != null && Math.abs(b.diff) > term * 0.05;
+      return `<ha-card>
+        <div class="head"><button class="head-btn" data-open><span class="title grow">${esc(t(h, "co.title", { month }))}</span></button><span class="muted">${esc(t(h, "co.day", { d: b.upto, n: b.days }))}</span></div>
+        <div class="kpis">
+          <div class="kpi big"><b>${esc(eur(h, b.total))}</b><span>${esc(t(h, "en.cost_so_far"))}</span></div>
+          ${b.forecast != null ? `<div class="kpi"><b>${esc(eur(h, b.forecast))}</b><span>${esc(t(h, "co.forecast"))}</span></div>` : ""}
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <div class="soc" role="img" aria-label="${esc(t(h, "co.bar_aria", { total: eur(h, b.total), forecast: eur(h, b.forecast) }))}" style="height:10px">
+            ${b.forecast != null ? `<span style="left:0;width:${((b.forecast / scale) * 100).toFixed(1)}%;background:var(--divider-color,#ddd)"></span>` : ""}
+            <span style="left:0;width:${((b.total / scale) * 100).toFixed(1)}%;background:var(--secondary-text-color)"></span>
+            ${term != null ? `<span style="left:${((term / scale) * 100).toFixed(1)}%;width:2px;border-radius:0;background:var(--primary-text-color)"></span>` : ""}
+          </div>
+          ${term != null ? `<div class="axis"><span>${esc(eur(h, 0))}</span><span>${esc(t(h, "co.termijn", { eur: eur(h, term) }))}</span></div>` : ""}
+        </div>
+        ${warn ? `<div class="row ${b.diff > 0 ? "bad" : "good"}"><span>${esc(t(h, b.diff > 0 ? "co.over" : "co.under", { eur: eur(h, Math.abs(b.diff)) }))}</span></div>` : ""}
+        ${c.show_split ? `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;font-size:14px">
+          <span>${esc(t(h, "co.elec"))}</span><span>${esc(eur(h, b.elec))}</span>
+          ${b.gas != null ? `<span>${esc(t(h, "co.gas"))}</span><span>${esc(eur(h, b.gas))}</span>` : ""}
+          ${b.fixed ? `<span>${esc(t(h, "co.fixed"))}</span><span>${esc(eur(h, b.fixed))}</span>` : ""}
+        </div>` : ""}
+      </ha-card>`;
+    }
+    bind() { this.shadowRoot.querySelector("[data-open]")?.addEventListener("click", () => navigate(`/${DOMAIN}?view=energy`)); }
+  }
+
+  // ---------------------------------------------------------------- 10 usage per room
+  class UsageCard extends EnergyCard {
+    static get cardType() { return "usage"; }
+    static get css() { return ENERGY_CSS; }
+    static get sources() { return []; }
+    static defaults() { return { period: "week", max_rooms: 6, unit: "kwh", show_rest: true }; }
+    static getStubConfig() { return {}; }
+    _fetch() {
+      if (!this._hass) return;
+      this._d = this._d ?? {};
+      const period = this._period ?? this._config?.period ?? "week";
+      fetchShared(this._hass, `${DOMAIN}/energy_usage`, 300000, { period }).then((v) => {
+        if (this._d.usage !== v) { this._d.usage = v; this._dirty(); }
+      }).catch(() => { this._d.usage_err = true; this._dirty(); });
+    }
+    waitHTML() {
+      const h = this._hass, d = this._d ?? {};
+      if (d.usage_err) return `<ha-card><div class="msg">${esc(t(h, "no_rc"))}</div></ha-card>`;
+      if (!d.usage) return `<ha-card><div class="msg">${esc(t(h, "e.loading"))}</div></ha-card>`;
+      return "";
+    }
+    renderHTML() {
+      const wait = this.waitHTML();
+      if (wait) return wait;
+      const h = this._hass, u = this._d.usage, c = this._config;
+      const period = this._period ?? c.period ?? "week";
+      const money = c.unit === "eur";
+      const n = Math.max(1, Number(c.max_rooms) || 6);
+      const rows = (u.rooms ?? []).map((r) => ({ key: r.area, n: areaName(h, r.area), kwh: r.kwh, cost: r.cost }));
+      let shown = rows.slice(0, n);
+      const rest = rows.slice(n);
+      if (rest.length) shown.push({ n: t(h, "us.other"), kwh: rest.reduce((a, r) => a + r.kwh, 0), cost: rest.reduce((a, r) => a + (r.cost ?? 0), 0), other: true });
+      if (u.car) shown.push({ n: t(h, "en.car"), kwh: u.car.kwh, cost: u.car.cost, other: true });
+      if (c.show_rest && u.rest) shown.push({ n: t(h, "us.unassigned"), kwh: u.rest.kwh, cost: u.rest.cost, other: true });
+      const val = (r) => money ? r.cost ?? 0 : r.kwh ?? 0;
+      const max = Math.max(0.01, ...shown.map(val));
+      const fmt = (r) => money ? eur(h, r.cost) : `${nf(h, r.kwh, 1)} kWh`;
+      return `<ha-card>
+        <div class="head" style="flex-wrap:wrap"><span class="title" style="flex:1 0 auto">${esc(t(h, "us.title"))}</span>
+          <span class="seg" role="group" aria-label="${esc(t(h, "us.period"))}" style="padding:2px">${["day", "week", "month"].map((p) =>
+            `<button class="chip" data-period="${p}" aria-pressed="${p === period}" style="min-height:32px;${p === period ? "background:var(--card-background-color,#fff);" : "background:none;"}">${esc(t(h, `us.p_${p}`))}</button>`).join("")}</span></div>
+        ${shown.length ? `<div class="rows" style="gap:8px">${shown.map((r) => `<div style="display:grid;grid-template-columns:minmax(70px,120px) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.n)}</span>
+          <span class="track" style="height:10px"><span style="width:${((val(r) / max) * 100).toFixed(1)}%;background:${r.other ? "var(--divider-color,#ccc)" : "var(--secondary-text-color)"};border-radius:0 4px 4px 0"></span></span>
+          <span style="text-align:right;white-space:nowrap">${esc(fmt(r))}</span></div>`).join("")}</div>` : `<div class="msg">${esc(t(h, "us.none"))}</div>`}
+        <div class="note">${esc(t(h, "us.total", { kwh: nf(h, u.house, 1), eur: eur(h, u.cost) }))}</div>
+      </ha-card>`;
+    }
+    bind() {
+      this.shadowRoot.querySelectorAll("[data-period]").forEach((b) => b.addEventListener("click", () => {
+        this._period = b.dataset.period;
+        this._fetch();
+        this._html = "";
+        this._dirty();
+      }));
+    }
+  }
+
+  // ---------------------------------------------------------------- 11 heatmap
+  class HeatmapCard extends EnergyCard {
+    static get cardType() { return "heatmap"; }
+    static get css() { return ENERGY_CSS + `
+      .hm { display: flex; flex-direction: column; gap: 3px; }
+      .hm-row { display: flex; gap: 6px; align-items: center; }
+      .hm-row > span { width: 22px; flex: 0 0 auto; font-size: 11px; color: var(--secondary-text-color); }
+      .hm-cells { flex: 1; display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px; }
+      .hm-cells button { all: unset; height: 14px; border-radius: 2px; background: var(--primary-color, #03a9f4); cursor: pointer; }
+      .hm-cells button:focus-visible { outline: 2px solid var(--primary-text-color); }`; }
+    static get sources() { return []; }
+    static defaults() { return { show_summary: true }; }
+    static getStubConfig() { return {}; }
+    _fetch() {
+      if (!this._hass) return;
+      this._d = this._d ?? {};
+      fetchShared(this._hass, `${DOMAIN}/energy_usage`, 300000, { period: "week" }).then((v) => {
+        if (this._d.usage !== v) { this._d.usage = v; this._dirty(); }
+      }).catch(() => { this._d.usage_err = true; this._dirty(); });
+    }
+    waitHTML() { return UsageCard.prototype.waitHTML.call(this); }
+    _days() {
+      const h = this._hass;
+      // Monday first; names in the user's language.
+      const base = new Date(2024, 0, 1); // a Monday
+      return Array.from({ length: 7 }, (_, i) => new Date(base.getTime() + i * 864e5).toLocaleDateString(lang(h), { weekday: "short" }).replace(".", ""));
+    }
+    renderHTML() {
+      const wait = this.waitHTML();
+      if (wait) return wait;
+      const h = this._hass, heat = this._d.usage.heat ?? {}, grid = heat.grid ?? [];
+      const all = grid.filter(Boolean).flat();
+      if (!all.length) return `<ha-card><div class="msg">${esc(t(h, "hm.none"))}</div></ha-card>`;
+      const max = Math.max(0.01, ...all);
+      const days = this._days();
+      // Peak: the hour with the highest average over the week.
+      const avg = Array.from({ length: 24 }, (_, k) => {
+        const v = grid.filter(Boolean).map((r) => r[k]);
+        return v.reduce((a, x) => a + x, 0) / Math.max(1, v.length);
+      });
+      const peak = avg.indexOf(Math.max(...avg));
+      let topDay = -1, topV = -1;
+      grid.forEach((r, i) => { if (r) { const s = r.reduce((a, x) => a + x, 0); if (s > topV) { topV = s; topDay = i; } } });
+      return `<ha-card>
+        <div><div class="title">${esc(t(h, "hm.title"))}</div><div class="sub">${esc(t(h, "hm.weeks"))}</div></div>
+        <div class="hm" role="img" aria-label="${esc(t(h, "hm.aria"))}">
+          ${grid.map((r, d) => `<div class="hm-row"><span>${esc(days[d])}</span><div class="hm-cells">${(r ?? Array(24).fill(null)).map((v, k) =>
+            `<button data-d="${d}" data-k="${k}" aria-label="${esc(`${days[d]} ${String(k).padStart(2, "0")}:00 ${v == null ? "—" : `${nf(h, v, 2)} kWh`}`)}" style="opacity:${v == null ? 0.05 : (0.12 + 0.88 * (v / max)).toFixed(2)}"></button>`).join("")}</div></div>`).join("")}
+        </div>
+        <div class="axis" style="padding-left:28px"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+        <div style="display:flex;align-items:center;gap:4px;font-size:12px"><span class="muted">${esc(t(h, "hm.low"))}</span>${[0.12, 0.35, 0.6, 0.85, 1].map((o) =>
+          `<i style="display:inline-block;width:14px;height:10px;border-radius:2px;background:var(--primary-color,#03a9f4);opacity:${o}"></i>`).join("")}<span class="muted">${esc(t(h, "hm.high"))}</span></div>
+        <div class="readout" aria-live="polite">${this._config.show_summary ? esc(t(h, "hm.summary", { from: String(peak).padStart(2, "0"), to: String((peak + 1) % 24).padStart(2, "0"), day: days[topDay] ?? "" })) : ""}</div>
+      </ha-card>`;
+    }
+    bind() {
+      const out = this.shadowRoot.querySelector(".readout");
+      this.shadowRoot.querySelectorAll(".hm-cells button").forEach((b) => b.addEventListener("click", () => { if (out) out.textContent = b.getAttribute("aria-label"); }));
+    }
+    getGridOptions() { return { columns: 12, min_columns: 6 }; }
+  }
+
+  // ---------------------------------------------------------------- 12 rules
+  class RulesCard extends EnergyCard {
+    static get cardType() { return "rules"; }
+    static get css() { return ENERGY_CSS + `.rl { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--divider-color, #e0e0e0); }`; }
+    static get sources() { return ["rules"]; }
+    static defaults() { return { only_active: false, max: 6 }; }
+    static getStubConfig() { return {}; }
+    waitHTML() {
+      const h = this._hass, d = this._d ?? {};
+      if (d.rules_err) return `<ha-card><div class="msg">${esc(t(h, "no_rc"))}</div></ha-card>`;
+      if (!d.rules) return `<ha-card><div class="msg">${esc(t(h, "e.loading"))}</div></ha-card>`;
+      return "";
+    }
+    _why(r) {
+      const h = this._hass;
+      if (!r.why) return "";
+      const k = `rw.${r.why}`;
+      if (!T.en[k]) return "";
+      return t(h, k, { kw: nf(h, r.kw, 1), eur: ct(h, r.eur), start: r.start ? hm(h, r.start) : "", end: r.end ? hm(h, r.end) : "",
+        from: r.from ? hm(h, r.from) : "", until: r.until ? hm(h, r.until) : "", max: nf(h, r.max_h, 1) });
+    }
+    renderHTML() {
+      const wait = this.waitHTML();
+      if (wait) return wait;
+      const h = this._hass, st = this._d.rules, c = this._config;
+      const kind = (r) => r.mode === "off" ? "off" : r.mode === "auto" ? (r.want === true ? "aact" : "auto") : r.want === true ? "act" : "adv";
+      let rules = (st.rules ?? []).map((r) => ({ ...r, k: kind(r) }));
+      const active = rules.filter((r) => r.k === "aact" || r.k === "act").length;
+      if (c.only_active) rules = rules.filter((r) => r.k !== "off" && (r.k === "aact" || r.k === "act" || r.start));
+      rules = rules.slice(0, Math.max(1, Number(c.max) || 6));
+      const tone = { aact: "good", act: "good", auto: "info", adv: "", off: "" };
+      return `<ha-card>
+        <div class="head"><button class="head-btn" data-open><span class="title grow">${esc(t(h, "rl.title"))}</span></button><span class="muted">${esc(st.paused ? t(h, "rl.paused") : t(h, "rl.active", { n: active }))}</span></div>
+        ${rules.length ? rules.map((r) => `<div class="rl"><div class="grow"><div style="font-weight:500;font-size:14px">${esc(r.name)}</div>
+          <div class="muted" style="font-size:12px">${esc([this._why(r), (r.targets ?? []).map((x) => x.name).join(", ")].filter(Boolean).join(" · "))}</div></div>
+          <span class="chip ${tone[r.k]}">${esc(t(h, `rl.st_${r.k}`))}</span></div>`).join("") : `<div class="msg">${esc(t(h, "rl.none"))}</div>`}
+        ${(st.advice ?? []).length ? `<div class="note">${(st.advice ?? []).slice(0, 2).map((a) => esc(t(h, a.want ? "rl.adv_on" : "rl.adv_off", { dev: a.name, rule: a.rule_name ?? "" }))).join("<br>")}</div>` : ""}
+      </ha-card>`;
+    }
+    bind() { this.shadowRoot.querySelector("[data-open]")?.addEventListener("click", () => navigate(`/${DOMAIN}?view=energy`)); }
+  }
+
+  // ---------------------------------------------------------------- 14 climate
+  class ClimateCard extends EnergyCard {
+    static get cardType() { return "climate"; }
+    static get css() { return ENERGY_CSS + `.cl { display: flex; gap: 10px; align-items: center; padding-top: 8px; border-top: 1px solid var(--divider-color, #e0e0e0); }
+      .cl .btn { flex: 0 0 auto; min-width: 64px; }`; }
+    static get sources() { return ["heat"]; }
+    static defaults() { return { areas: [], show_watts: true, show_outdoor: true }; }
+    static getStubConfig() { return {}; }
+    waitHTML() {
+      const h = this._hass, d = this._d ?? {};
+      if (d.heat_err) return `<ha-card><div class="msg">${esc(t(h, "no_rc"))}</div></ha-card>`;
+      if (!d.heat) return `<ha-card><div class="msg">${esc(t(h, "e.loading"))}</div></ha-card>`;
+      return "";
+    }
+    _area(id) {
+      const h = this._hass, e = h.entities?.[id];
+      return e?.area_id || (e?.device_id ? h.devices?.[e.device_id]?.area_id : null) || null;
+    }
+    renderHTML() {
+      const wait = this.waitHTML();
+      if (wait) return wait;
+      const h = this._hass, d = this._d.heat, c = this._config;
+      const want = Array.isArray(c.areas) ? c.areas : [];
+      const split = {};
+      for (const u of d.outdoor ?? []) for (const [k, w] of Object.entries(u.split ?? {})) split[k] = (split[k] ?? 0) + w;
+      const list = (d.climates ?? []).map((id) => ({ id, st: h.states[id], area: this._area(id) }))
+        .filter((x) => x.st && (!want.length || want.includes(x.area)));
+      const outdoorW = (d.outdoor ?? []).reduce((a, u) => a + (u.watts ?? 0), 0);
+      const mode = (s) => s === "off" ? t(h, "off") : T.en[`cl.${s}`] ? t(h, `cl.${s}`) : s;
+      const num = (v) => v == null ? "—" : `${nf(h, v, 1)} °C`;
+      return `<ha-card>
+        <div class="head"><span class="title grow">${esc(t(h, "cl.title"))}</span>${c.show_outdoor && (d.outdoor ?? []).length ? `<span class="muted">${esc(t(h, "cl.outdoor", { w: watts(h, outdoorW) }))}</span>` : ""}</div>
+        ${list.length ? list.map((x) => {
+          const a = x.st.attributes ?? {}, on = x.st.state !== "off" && x.st.state !== "unavailable";
+          const w = split[x.id];
+          const sub = [mode(x.st.state), a.fan_mode ? t(h, "cl.fan", { fan: a.fan_mode }) : ""].filter(Boolean).join(" · ");
+          return `<div class="cl"><div class="grow"><div style="font-weight:500;font-size:14px">${esc(x.area ? areaName(h, x.area) : a.friendly_name || x.id)}</div><div class="muted" style="font-size:12px">${esc(sub)}</div></div>
+            <div style="text-align:right;font-size:14px;white-space:nowrap"><div style="font-weight:700">${esc(num(a.current_temperature))}</div><div class="muted" style="font-size:12px">${esc([a.temperature != null ? t(h, "cl.target", { t: nf(h, a.temperature, 1) }) : "", c.show_watts && on && w != null ? watts(h, w) : ""].filter(Boolean).join(" · "))}</div></div>
+            <button class="btn" data-cl="${esc(x.id)}" aria-pressed="${on}" aria-label="${esc(`${a.friendly_name || x.id}: ${on ? t(h, "on") : t(h, "off")}`)}">${esc(on ? t(h, "on") : t(h, "off"))}</button></div>`;
+        }).join("") : `<div class="msg">${esc(t(h, "cl.none"))}</div>`}
+      </ha-card>`;
+    }
+    bind() {
+      this.shadowRoot.querySelectorAll("[data-cl]").forEach((b) => b.addEventListener("click", () => {
+        const st = this._hass.states[b.dataset.cl];
+        callService(this._hass, "climate", st?.state === "off" ? "turn_on" : "turn_off", { entity_id: b.dataset.cl });
+      }));
+    }
+  }
+
   // ---------------------------------------------------------------- editor
   // One editor for every card: Home Assistant's own ha-form with selectors.
   class RcEditor extends HTMLElement {
@@ -1388,6 +1819,25 @@
           ];
         case "ev":
           return [{ name: "show_plan", selector: { boolean: {} } }];
+        case "cost":
+          return [{ name: "show_termijn", selector: { boolean: {} } }, { name: "show_split", selector: { boolean: {} } }];
+        case "usage":
+          return [
+            { name: "period", selector: sel(["day", "week", "month"].map((p) => ({ value: p, label: t(h, `us.p_${p}`) }))) },
+            { name: "max_rooms", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } },
+            { name: "unit", selector: sel([{ value: "kwh", label: "kWh" }, { value: "eur", label: "€" }]) },
+            { name: "show_rest", selector: { boolean: {} } },
+          ];
+        case "heatmap":
+          return [{ name: "show_summary", selector: { boolean: {} } }];
+        case "rules":
+          return [{ name: "only_active", selector: { boolean: {} } }, { name: "max", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } }];
+        case "climate":
+          return [
+            { name: "areas", selector: sel(roomOpts(false), true) },
+            { name: "show_watts", selector: { boolean: {} } },
+            { name: "show_outdoor", selector: { boolean: {} } },
+          ];
         case "chips":
           return [
             { name: "chips", selector: sel(CHIPS.map((k) => ({ value: k, label: t(h, `c.${k}`) })), true) },
@@ -1435,6 +1885,11 @@
     ["solar", SolarCard],
     ["price", PriceCard],
     ["ev", EvCard],
+    ["cost", CostCard],
+    ["usage", UsageCard],
+    ["heatmap", HeatmapCard],
+    ["rules", RulesCard],
+    ["climate", ClimateCard],
   ];
   window.customCards = window.customCards || [];
   const pickLang = { language: navigator.language };

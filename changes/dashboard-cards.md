@@ -26,6 +26,16 @@
   the next 24 hours, the cheapest blocks and the dearest block.
 - **Car charging** (`custom:roomcontrol-ev-card`): charging and how fast,
   battery level, full at, this session's kWh and cost, planned charging.
+- **Costs this month** (`custom:roomcontrol-cost-card`): so far, forecast,
+  advance payment, electricity, gas and fixed costs.
+- **Use per room** (`custom:roomcontrol-usage-card`): kWh or € per room for
+  today, this week or this month.
+- **When do you use power?** (`custom:roomcontrol-heatmap-card`): average use
+  per weekday and hour over the last 4 weeks.
+- **Energy rules** (`custom:roomcontrol-rules-card`): each rule's state and
+  why, and current advice.
+- **Air conditioning** (`custom:roomcontrol-climate-card`): mode, temperature,
+  power share and on/off per air conditioner.
 - The energy cards share one request per kind, so several on a dashboard
   don't ask RoomControl several times.
 - The panel opens a room from a link: `/roomcontrol?room=<area id>`, and the

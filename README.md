@@ -246,6 +246,11 @@ Home Assistant's language (English, Dutch).
 | Solar panels | `custom:roomcontrol-solar-card` | Solar now and today, made and expected per hour, and the next 24 hours. Optional peak power (kWp) for a percentage. |
 | Electricity price | `custom:roomcontrol-price-card` | Price per hour for the next 24 hours with the cheapest blocks (choose hours per block and how many) and the dearest block. |
 | Car charging | `custom:roomcontrol-ev-card` | Is the car charging and how fast, battery level, full at, charged and cost this session, and planned charging. |
+| Costs this month | `custom:roomcontrol-cost-card` | This month so far, the forecast, your advance payment (a warning when more than 5% off) and electricity, gas and fixed costs. |
+| Use per room | `custom:roomcontrol-usage-card` | kWh or € per room for today, this week or this month (switch in the card), with the car and "Not assigned". |
+| When do you use power? | `custom:roomcontrol-heatmap-card` | Average use per weekday and hour over the last 4 weeks, busiest hour and day. Tap a square for its value. |
+| Energy rules | `custom:roomcontrol-rules-card` | Each energy rule with its state (Automatic, Advice, active now, Off) and why, plus current advice. |
+| Air conditioning | `custom:roomcontrol-climate-card` | Every air conditioner: mode, temperature now and target, its share of the outdoor unit, and an on/off button. |
 
 Example in YAML:
 
