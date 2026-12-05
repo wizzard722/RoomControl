@@ -66,7 +66,7 @@ VOLT = 230.0
 DEFAULT_FUSE = 25.0
 PARTS_DAYS = 8  # days that keep "parts" and "filled"
 HOURS_DAYS = 29  # days that keep "hours" (four full weeks + today)
-HOUR_KEYS = ("house", "grid_in", "grid_out", "solar")
+HOUR_KEYS = ("house", "grid_in", "grid_out", "solar", "car")
 
 
 def _cfg(hass: HomeAssistant) -> dict[str, Any]:
@@ -75,6 +75,44 @@ def _cfg(hass: HomeAssistant) -> dict[str, Any]:
 
 def _add(d: dict[str, float], key: str, value: float) -> None:
     d[key] = round(d.get(key, 0.0) + value, 5)
+
+
+def _upto(hours: Any, now: datetime) -> float | None:
+    """kWh of a day's 24 hours up to the clock time of `now` (None without hours)."""
+    if not isinstance(hours, list) or len(hours) != 24:
+        return None
+    return sum(hours[: now.hour]) + hours[now.hour] * now.minute / 60
+
+
+def vs_yesterday(today: dict[str, Any], ydays: dict[str, Any], now: datetime) -> dict[str, Any] | None:
+    """Today's house use against yesterday up to the same time, for Overview → Today.
+
+    Charging the car is left out when it played a part today or yesterday (the
+    user does not want "more than yesterday" because the car was charged): then
+    the house use without the car is compared, and only a clear difference
+    (at least 0.5 kWh and 10 % of yesterday) is shown. None = show nothing.
+    """
+    y_house = _upto((ydays.get("hours") or {}).get("house"), now)
+    house = today.get("house", 0.0)
+    if y_house is None or house <= 0:
+        return None
+    car = today.get("car", 0.0)
+    y_car: float | None = 0.0
+    if ydays.get("car", 0.0) >= 0.05:
+        yc = (ydays.get("hours") or {}).get("car")
+        # hours of the car only count when they hold the whole day's charging
+        # (not on the day RoomControl started keeping them)
+        y_car = _upto(yc, now) if isinstance(yc, list) and abs(sum(yc) - ydays["car"]) <= 0.05 else None
+    if car < 0.05 and y_car is not None and y_car < 0.05:
+        diff = house - y_house
+        return {"kwh": round(diff, 2), "ex_car": False} if abs(diff) >= 0.05 else None
+    if y_car is None:
+        return None
+    y_rest = max(0.0, y_house - y_car)
+    diff = (house - car) - y_rest
+    if abs(diff) < max(0.5, 0.1 * y_rest):
+        return None
+    return {"kwh": round(diff, 2), "ex_car": True}
 
 
 class EnergyMeter:
@@ -174,7 +212,7 @@ class EnergyMeter:
         if solar:
             _add(day, "solar", sum(solar) / 1000 * hours)
         self._waste(day, rooms, hours, buy, now)
-        self._per_hour(day, local.hour, hours, house_w, detail, solar)
+        self._per_hour(day, local.hour, hours, house_w, detail, solar, car_w)
         self._per_part(day, rooms, hours, buy)
         self._per_outdoor(day, hours, buy, status)
         if NIGHT[0] <= local.hour < NIGHT[1] and house_w is not None:
@@ -248,8 +286,8 @@ class EnergyMeter:
 
     @staticmethod
     def _per_hour(day: dict[str, Any], hour: int, hours: float, house_w: float | None,
-                  detail: dict[str, Any], solar: list[Any]) -> None:
-        """kWh of this tick into the day's hour."""
+                  detail: dict[str, Any], solar: list[Any], car_w: float = 0.0) -> None:
+        """kWh of this tick into the day's hour (car: the same charging watts as the day's "car")."""
         hrs = day.setdefault("hours", {})
         for k in HOUR_KEYS:
             if not isinstance(hrs.get(k), list) or len(hrs[k]) != 24:
@@ -262,6 +300,8 @@ class EnergyMeter:
             hrs["grid_out"][hour] = round(hrs["grid_out"][hour] + sum(d.get("produced") or 0 for d in detail.values()) / 1000 * hours, 5)
         if solar:
             hrs["solar"][hour] = round(hrs["solar"][hour] + sum(solar) / 1000 * hours, 5)
+        if car_w:
+            hrs["car"][hour] = round(hrs["car"][hour] + car_w / 1000 * hours, 5)
 
     def _heaters(self) -> set[str]:
         """"<area>|switch:<entity>" of the room switches of kind "heater"."""
@@ -461,10 +501,8 @@ class EnergyMeter:
             parts.append({"area": area, "key": part, "kind": part.split(":", 1)[0], "name": names.get(pk, part),
                           "kwh": round(rec.get("kwh", 0.0), 3), "min": round(rec.get("min", 0.0)), "n": int(rec.get("n", 0))})
         parts.sort(key=lambda x: -x["kwh"])
-        y_upto = None
-        yh = (ydays.get("hours") or {}).get("house")
-        if isinstance(yh, list) and len(yh) == 24:
-            y_upto = round(sum(yh[: now.hour]) + yh[now.hour] * now.minute / 60, 2)
+        y_upto = _upto((ydays.get("hours") or {}).get("house"), now)
+        y_upto = None if y_upto is None else round(y_upto, 2)
         try:
             tips = self.coach().get("tips") or []
         except Exception:  # noqa: BLE001 - tips are a bonus
@@ -483,6 +521,7 @@ class EnergyMeter:
         live.sort(key=lambda x: -x["watts"])
         return {"hour": now.hour, "minute": now.minute, "hours": hours, "filled": today.get("filled") or [], "live": live[:6],
                 "yesterday": {"house": round(ydays.get("house", 0.0), 2) if ydays else None, "house_upto": y_upto},
+                "vs_yesterday": vs_yesterday(today, ydays, now),
                 "parts": parts[:12], "tips": tips[:4]}
 
     def _room(self, area: str) -> dict[str, Any]:
