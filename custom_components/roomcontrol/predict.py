@@ -250,9 +250,9 @@ class Predictor:
         return {"motion": motion, "lamps": lamps, "media": media, "since": since}
 
     def _linked_motion(self, area: str, now: datetime) -> bool:
-        from .rooms import linked_group  # noqa: PLC0415
+        from .rooms import motion_group  # noqa: PLC0415
 
-        for other in linked_group(self.hass, area):
+        for other in motion_group(self.hass, area):
             if other == area:
                 continue
             light = self._light(other)
