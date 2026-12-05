@@ -1,5 +1,12 @@
 # Release notes
 
+## Unreleased
+
+### Charging station: Debug tab like the other pages
+
+- The Charging station page has a **Debug** tab (Overview · Settings · Debug) instead of the old bug button in the page head. It uses the same house debug log as Settings, Alarm and Energy: "Now" (charging or not, kW), the past week with entries per day, and per entry what happened and why (charging started, stopped, kWh and cost).
+- The details of the charging check ("What RoomControl knows": phase, estimate, limit, sensors) are still there, below the log on the Debug tab.
+
 ## 4.0.8 – Target lux and house debug
 
 ### Target lux: regulated while someone is in the room, not during a time slot

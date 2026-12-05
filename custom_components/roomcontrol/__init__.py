@@ -962,7 +962,7 @@ def ws_forget_learned(
         vol.Optional("day"): vol.All(int, vol.Range(min=0, max=6)),
         vol.Optional("item"): vol.Any(str, None),
         vol.Optional("limit"): vol.All(int, vol.Range(min=1, max=6000)),
-        vol.Optional("page"): vol.In(["settings", "alarm", "energy"]),
+        vol.Optional("page"): vol.In(["settings", "alarm", "energy", "ev"]),
     }
 )
 @callback
