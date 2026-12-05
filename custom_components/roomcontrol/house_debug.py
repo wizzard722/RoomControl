@@ -28,14 +28,15 @@ from .debug_log import DebugBuffer
 
 HOUSE = "__house__"
 
-# The options per page (Debug tab on Settings, Alarm and Energy).
+# The options per page (Debug tab on Settings, Alarm, Energy and Charging station).
 PAGES: dict[str, list[str]] = {
     "settings": ["presence", "vacation", "dim", "smoke", "texts", "notify", "nspanel", "tags", "doorbell",
                  "heating", "vacuum", "devices"],
     "alarm": ["alarm"],
     "energy": ["contract", "plan", "ev", "sun"],
+    "ev": ["ev"],  # the Charging station page's own Debug tab
 }
-OPTIONS = [o for opts in PAGES.values() for o in opts]
+OPTIONS = list(dict.fromkeys(o for opts in PAGES.values() for o in opts))
 ICONS = {
     "alarm": "mdi:shield-home-outline", "presence": "mdi:home-account", "vacation": "mdi:palm-tree",
     "dim": "mdi:brightness-4", "smoke": "mdi:smoke-detector-variant", "texts": "mdi:message-text-outline",
