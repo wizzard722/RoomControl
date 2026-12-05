@@ -4,7 +4,7 @@
 
 ### Energy rules (step 1: advice only)
 
-- New tab **Rules** on the Energy page (Overview · Overview 2 · Planning · Rooms · Rules · Debug). You make your own energy rules with a four-step wizard: pick a template, pick the device, fill in when and what, then check.
+- New tab **Rules** on the Energy page (Overview · Costs · Planning · Usage · Rules · Overview 2 · Debug). You make your own energy rules with a four-step wizard: pick a template, pick the device, fill in when and what, then check.
 - Four templates: **Device on sun surplus** (on from a surplus of x kW for y minutes, off below a lower value, at most z hours a day), **Delay a device** (runs in the cheapest stretch before a time), **Negative price** (flexible devices on while the price is below a limit) and **Charge the car cheaply** (the cheapest hours before you leave, optionally with a melding in Home Assistant; advice only, because the charging station can't be switched).
 - In this version every rule gives **advice only**: RoomControl shows what a rule would do ("Advice now") and never switches a device for a rule. Automatic switching follows in a next version.
 - One decision per device, in a fixed order: safety (device unavailable, or a switch that may never go off) → switching by hand (goes first for a time you set, default 60 minutes) → rules (the list order is the priority) → Planning. "Why?" on each rule shows per device which layer won and which lost.
@@ -13,10 +13,56 @@
 - Energy › Debug has a new option **Rules**: every change of a rule's wish and every new advice, with the reason.
 - Backend: `energy_rules.py` (settings `energy.rules`, `energy.rules_hold_min`, `energy.rules_paused`; store `roomcontrol.energy_rules`), websocket commands `roomcontrol/energy_rules` and `roomcontrol/energy_rules_preview`.
 
+### Energy: Usage tab (was Rooms)
+
+- The **Rooms** tab of the Energy page is now **Usage** (mockup C of the energy dashboard plan): choose **Day · Week · Month · Year** and go back with the arrows.
+  - The total in kWh, with "+x% / −x% vs the week before" (a running period is compared with as many days of the period before), the costs and kWh a day, and a split bar over the biggest rooms, the car and "Other / not assigned".
+  - **Rooms**: kWh and the change per room; tap a room for its devices (kWh, time on, times on), its costs and a button to open the room. Devices are kept 8 days, so they show for Day and Week. The car and "Other / not assigned" are listed too.
+  - **Standby use** (base load) with its parts and cost per month.
+- Backend: new websocket command `roomcontrol/energy_usage` (period, offset).
+
+### Energy: Costs tab (the bill is back)
+
+- New tab **Costs** on the Energy page (Overview · Costs · Planning · Rooms · Overview 2 · Debug), from mockup B of the energy dashboard plan:
+  - **Bill** of the month (electricity, plus gas when the Energy dashboard has a gas meter): the total so far, "€ x above/below the advance payment", the expected whole month, and a bar with so far, expected and the advance payment as a marker;
+  - electricity bought (kWh and average price), gas (m³ and price), fixed costs and what returning brought;
+  - **Costs per day**: electricity, gas and fixed costs per day, the days to come as expected days;
+  - **Where the money went**: rooms, the car and "Other / not assigned", in kWh and euros;
+  - **Smarter with the tariff**: the cheapest and the most expensive 3 hours of the next 24 hours, and electricity so far against the previous month up to the same day;
+  - **Bill settings** (advance payment, fixed costs per month, gas price) are back, at the bottom of this tab.
+- Arrows at the top go to earlier months.
+- Backend: the bill (`roomcontrol/energy_bill`) also gives bought and returned, the split over rooms, car and not assigned, and the previous month up to the same day.
+
+### Energy: new Overview (energy flow and today)
+
+- The Energy page's **Overview** tab is rebuilt, from mockup A on the energy dashboard canvas. Top to bottom:
+  - chips: grid (or returning), sun, the price now with its level (cheap · normal · expensive) and when the car will charge;
+  - **Energy flow**: sun, grid, house and car as circles with lines whose thickness shows how much flows; a **Now / Today** switch shows watts now or kWh today;
+  - **Today**: used kWh, costs (with the average price per kWh) and the share from the sun, a bar with sun used directly, grid and returned (with what returning earned), and "x kWh more/less than yesterday at this time";
+  - **On now**: what RoomControl measures that uses power now, with "Not assigned" and the standby use (base load) with its cost per month;
+  - **Next 24 hours**: the price per hour as bars (cheap / normal / expensive) and what is planned;
+  - **Notable**: at most two tips with Apply and Don't show again;
+  - **What happened**, folded.
+- Without solar panels the sun parts are hidden; without a car, the car. Works at phone width (360 px): rows wrap, nothing sticks out.
+- Overview 2 and Planning are unchanged for now.
+
 ### Charging station: Debug tab like the other pages
 
 - The Charging station page has a **Debug** tab (Overview · Settings · Debug) instead of the old bug button in the page head. It uses the same house debug log as Settings, Alarm and Energy: "Now" (charging or not, kW), the past week with entries per day, and per entry what happened and why (charging started, stopped, kWh and cost).
 - The details of the charging check ("What RoomControl knows": phase, estimate, limit, sensors) are still there, below the log on the Debug tab.
+
+### Light bundle: "While someone is home" is now part of Lux control
+
+- In a light bundle's **Extra** block the options are listed one under another. **While someone is home** (was "Target lux while someone is home") hangs indented under **Lux control** and only shows while Lux control is on, since it does nothing without it.
+- Its explanation is shown right below it: not motion but being home counts; nobody home any more turns the bundle off; Armed Home or Armed Night turns it off once. The behaviour itself is unchanged.
+- The bundle summary now says "Adjusted to the target lux while someone is in the room" or "… while someone is home" (it still said "during the day", which no longer applies since 4.0.8).
+
+### Layout: rooms snap to the grid properly
+
+- The grid dots now sit exactly on the points rooms snap to; before, walls always landed between two rows of dots.
+- Moving a room snaps its top-left corner to the grid, resizing snaps its bottom-right corner. Before, only the drag distance was rounded, so a room that was off the grid never got back on it.
+- New rooms start on the grid.
+- Resizing a drawn shape (e.g. an L-shaped room) keeps all its corners on the grid.
 
 ## 4.0.8 – Target lux and house debug
 

@@ -200,6 +200,7 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     websocket_api.async_register_command(hass, ws_energy_overview2)
     websocket_api.async_register_command(hass, ws_heating)
     websocket_api.async_register_command(hass, ws_energy_bill)
+    websocket_api.async_register_command(hass, ws_energy_usage)
     websocket_api.async_register_command(hass, ws_energy_coach)
     websocket_api.async_register_command(hass, ws_battery_sim)
     websocket_api.async_register_command(hass, ws_battery_test)
@@ -1071,6 +1072,24 @@ async def ws_energy_overview2(
         return
     await meter.async_fill_hours()
     connection.send_result(msg["id"], {**meter.overview(), **meter.overview2()})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/energy_usage",
+        vol.Optional("period", default="week"): vol.In(["day", "week", "month", "year"]),
+        vol.Optional("offset", default=0): vol.All(int, vol.Range(min=0, max=400)),
+    }
+)
+@websocket_api.async_response
+async def ws_energy_usage(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Energy → Verbruik: a period per room and device, against the period before."""
+    meter = _data(hass).get("meter")
+    connection.send_result(msg["id"], meter.usage(msg["period"], msg["offset"]) if meter is not None else {})
 
 
 @websocket_api.websocket_command(

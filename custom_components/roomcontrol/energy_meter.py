@@ -47,7 +47,7 @@ room; dismissed tips are kept.
 from __future__ import annotations
 
 import calendar
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
@@ -823,6 +823,7 @@ class EnergyMeter:
             "since": measured[0] if measured else None,
             "months": sorted({k[:7] for k in self.days} | {this_month}),
         }
+        out.update(self._bill_breakdown(month, [r["day"] for r in past]))
         if current:
             # The average day of the last 14 days (electricity + gas), for the days to come.
             last = [(now - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(1, 15)]
@@ -838,6 +839,165 @@ class EnergyMeter:
                 out["diff"] = round(out["forecast"] - termijn, 2)
         elif termijn is not None:
             out["diff"] = round(total - termijn, 2)
+        return out
+
+    def _bill_breakdown(self, month: str, days: list[int]) -> dict[str, Any]:
+        """Kosten tab: bought and returned, where the money went (rooms, car,
+        not assigned) and the previous month up to the same day."""
+        rooms: dict[str, list[float]] = {}
+        car = [0.0, 0.0]
+        rest = [0.0, 0.0]
+        house = [0.0, 0.0]
+        cost_in = earn_out = 0.0
+        for d in days:
+            day = self.days.get(f"{month}-{d:02d}") or {}
+            cost_in += day.get("cost_in", 0.0)
+            earn_out += day.get("earn_out", 0.0)
+            hk, hc = day.get("house", 0.0), day.get("house_cost")
+            avg = hc / hk if hc is not None and hk > 0 else None
+            house[0] += hk
+            house[1] += hc or 0.0
+            for area, kwh in (day.get("rooms") or {}).items():
+                row = rooms.setdefault(area, [0.0, 0.0])
+                row[0] += kwh
+                row[1] += (day.get("rooms_cost") or {}).get(area, 0.0)
+            for key, acc in (("car", car), ("unassigned", rest)):
+                acc[0] += day.get(key, 0.0)
+                if avg is not None:
+                    acc[1] += day.get(key, 0.0) * avg
+        rows = [{"kind": "room", "area": a, "kwh": round(k, 2), "cost": round(c, 2)} for a, (k, c) in rooms.items() if k >= 0.01]
+        if car[0] >= 0.01:
+            rows.append({"kind": "car", "kwh": round(car[0], 2), "cost": round(car[1], 2)})
+        if rest[0] >= 0.01:
+            rows.append({"kind": "unassigned", "kwh": round(rest[0], 2), "cost": round(rest[1], 2)})
+        rows.sort(key=lambda r: (-r["cost"], -r["kwh"]))
+        year, mon = (int(x) for x in month.split("-"))
+        prev = f"{year - 1}-12" if mon == 1 else f"{year}-{mon - 1:02d}"
+        upto = max(days) if days else 0
+        pdays = [self.days[k] for k in (f"{prev}-{d:02d}" for d in range(1, upto + 1)) if "cost_in" in self.days.get(k, {})]
+        return {
+            "cost_in": round(cost_in, 2), "earn_out": round(earn_out, 2),
+            "house_kwh": round(house[0], 1), "house_cost": round(house[1], 2),
+            "breakdown": rows,
+            "prev": {"month": prev, "elec": round(sum(x.get("cost_in", 0.0) - x.get("earn_out", 0.0) for x in pdays), 2),
+                     "days": len(pdays)} if pdays else None,
+        }
+
+    # ── Verbruik tab: a period per room and device ────────────────────────
+
+    @staticmethod
+    def _period_days(period: str, offset: int, today: date) -> tuple[list[str], list[str], date, date]:
+        """The days of a period (day / week / month / year) going back `offset`
+        periods, only up to today, and the previous period's days of the same
+        length (so a running week is compared with as many days of the week before)."""
+        if period == "day":
+            start = today - timedelta(days=offset)
+            end = start
+            pstart = start - timedelta(days=1)
+        elif period == "week":
+            start = today - timedelta(days=today.weekday()) - timedelta(weeks=offset)
+            end = start + timedelta(days=6)
+            pstart = start - timedelta(weeks=1)
+        elif period == "month":
+            y, m = today.year, today.month - offset
+            while m < 1:
+                y, m = y - 1, m + 12
+            start = date(y, m, 1)
+            end = date(y, m, calendar.monthrange(y, m)[1])
+            py, pm = (y - 1, 12) if m == 1 else (y, m - 1)
+            pstart = date(py, pm, 1)
+        else:
+            start = date(today.year - offset, 1, 1)
+            end = date(today.year - offset, 12, 31)
+            pstart = date(start.year - 1, 1, 1)
+        last = min(end, today)
+        n = (last - start).days + 1
+        days = [(start + timedelta(days=i)).isoformat() for i in range(n)]
+        if period == "month":
+            pdays_in = calendar.monthrange(pstart.year, pstart.month)[1]
+            n = min(n, pdays_in)
+        prev = [(pstart + timedelta(days=i)).isoformat() for i in range(n)]
+        return days, prev, start, end
+
+    def usage(self, period: str = "week", offset: int = 0) -> dict[str, Any]:
+        """Energy → Verbruik: kWh and € of the house, each room and its devices
+        over a period, against the same stretch of the period before."""
+        today = dt_util.as_local(dt_util.utcnow()).date()
+        days, prev, start, end = self._period_days(period, max(0, offset), today)
+
+        def total(keys: list[str]) -> dict[str, Any]:
+            out: dict[str, Any] = {"house": 0.0, "cost": 0.0, "car": 0.0, "car_cost": 0.0, "rest": 0.0, "rest_cost": 0.0,
+                                   "rooms": {}, "parts": {}, "names": {}, "measured": 0, "parts_days": 0}
+            for k in keys:
+                day = self.days.get(k)
+                if not day:
+                    continue
+                out["measured"] += 1
+                hk, hc = day.get("house", 0.0), day.get("house_cost")
+                avg = hc / hk if hc is not None and hk > 0 else None
+                out["house"] += hk
+                out["cost"] += hc or 0.0
+                for key, kk in (("car", "car"), ("unassigned", "rest")):
+                    out[kk] += day.get(key, 0.0)
+                    if avg is not None:
+                        out[kk + "_cost"] += day.get(key, 0.0) * avg
+                for area, kwh in (day.get("rooms") or {}).items():
+                    row = out["rooms"].setdefault(area, [0.0, 0.0])
+                    row[0] += kwh
+                    row[1] += (day.get("rooms_cost") or {}).get(area, 0.0)
+                if "parts" in day:
+                    out["parts_days"] += 1
+                    for pk, rec in day["parts"].items():
+                        row = out["parts"].setdefault(pk, [0.0, 0.0, 0])
+                        row[0] += rec.get("kwh", 0.0)
+                        row[1] += rec.get("min", 0.0)
+                        row[2] += int(rec.get("n", 0))
+                    out["names"].update(day.get("names") or {})
+            return out
+
+        now, before = total(days), total(prev)
+        parts_ok = now["measured"] > 0 and now["parts_days"] == now["measured"]
+        rooms = []
+        for area, (kwh, cost) in now["rooms"].items():
+            if kwh < 0.005:
+                continue
+            pk = before["rooms"].get(area)
+            devs = []
+            if parts_ok:
+                devs = sorted(({"name": now["names"].get(k, k.split("|", 1)[1]), "kind": k.split("|", 1)[1].split(":", 1)[0],
+                                "kwh": round(v[0], 2), "min": round(v[1]), "n": v[2]}
+                               for k, v in now["parts"].items() if k.split("|", 1)[0] == area and v[0] >= 0.005),
+                              key=lambda d: -d["kwh"])[:6]
+            rooms.append({"area": area, "kwh": round(kwh, 2), "cost": round(cost, 2),
+                          "prev": round(pk[0], 2) if pk and before["measured"] else None, "devices": devs})
+        rooms.sort(key=lambda r: -r["kwh"])
+
+        def r2(v: float) -> float:
+            return round(v, 2)
+
+        out: dict[str, Any] = {
+            "period": period, "offset": max(0, offset), "start": start.isoformat(), "end": end.isoformat(),
+            "days": len(days), "measured": now["measured"], "running": end >= today,
+            "house": r2(now["house"]), "cost": r2(now["cost"]),
+            "prev": {"house": r2(before["house"]), "cost": r2(before["cost"]), "days": len(prev),
+                     "start": prev[0] if prev else None} if before["measured"] else None,
+            "car": {"kwh": r2(now["car"]), "cost": r2(now["car_cost"]),
+                    "prev": r2(before["car"]) if before["measured"] else None} if now["car"] >= 0.01 else None,
+            "rest": {"kwh": r2(now["rest"]), "cost": r2(now["rest_cost"]),
+                     "prev": r2(before["rest"]) if before["measured"] else None} if now["rest"] >= 0.01 else None,
+            "rooms": rooms, "devices": parts_ok,
+            "base": self.base_load(),
+            "first": min(self.days) if self.days else None,
+        }
+        price = None
+        try:
+            from .tariff import buy_now  # noqa: PLC0415
+
+            price = buy_now(self.hass)
+        except Exception:  # noqa: BLE001
+            price = None
+        if out["base"] and price is not None:
+            out["base"]["month"] = round(out["base"]["watts"] / 1000 * 24 * 30 * price, 2)
         return out
 
     def _upcoming(self) -> list[dict[str, Any]]:
