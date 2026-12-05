@@ -1931,6 +1931,7 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
       .ea-pr { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 14px; }
       .ea-pt { min-width: 96px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
       .ea-pn { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+      .ea-pm { color: var(--secondary-text-color); }
       .ea-tip { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; padding: 8px 0; border-top: 1px solid var(--divider-color, rgba(0,0,0,.08)); }
       .ea-tip:first-of-type { border-top: 0; }
       .ea-tt { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; } .ea-tt small { font-size: 12px; color: var(--secondary-text-color); }
@@ -2042,7 +2043,9 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
         font-size: 13px;
       }
 
-      .eo-at { width: 44px; flex: none; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
+      .eo-tx { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+        .eo-room { font-weight: 500; }
+        .eo-at { width: 44px; flex: none; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
 
 
       .ev-legend + p.hint { margin-top: 10px; }
@@ -3990,7 +3993,7 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
           </div>
           ${this._alTested===n&&this._alTestRes?.state===n?F`<p class="toggle-hint al-test-res" role="status">${this._alTestText(this._alTestRes)}</p>`:L}`}))}
       `:L}
-    `}_dispRoomName(e){return e?(this.hass.areas?.[e]?.name??(this.rooms??[]).find(t=>t.area_id===e)?.name??e):``}_enSet(e){let t={...this.settings.energy??{},...e};for(let e of Object.keys(t))t[e]===void 0&&delete t[e];this._emit({...this.settings,energy:t})}_powerSensors(){return Object.keys(this.hass.states).filter(e=>e.startsWith(`sensor.`)&&[`w`,`kw`].includes(String(this.hass.states[e].attributes.unit_of_measurement??``).toLowerCase())).sort((e,t)=>this._alName(e).localeCompare(this._alName(t),this.hass.language))}_enPick(e,t,n,r,i,s2){if(customElements.get(`ha-entity-picker`)){let a=[...new Set([...n,...s2??[]])];return t&&!a.includes(t)&&a.push(t),F`<div class="al-field en-pick"><ha-entity-picker
+    `}_evRoom(e){let a=e?.area;return(a&&(this.hass.areas?.[a]?.name??(this.rooms??[]).find(t=>t.area_id===a)?.name))||e?.room||``}_dispRoomName(e){return e?(this.hass.areas?.[e]?.name??(this.rooms??[]).find(t=>t.area_id===e)?.name??e):``}_enSet(e){let t={...this.settings.energy??{},...e};for(let e of Object.keys(t))t[e]===void 0&&delete t[e];this._emit({...this.settings,energy:t})}_powerSensors(){return Object.keys(this.hass.states).filter(e=>e.startsWith(`sensor.`)&&[`w`,`kw`].includes(String(this.hass.states[e].attributes.unit_of_measurement??``).toLowerCase())).sort((e,t)=>this._alName(e).localeCompare(this._alName(t),this.hass.language))}_enPick(e,t,n,r,i,s2){if(customElements.get(`ha-entity-picker`)){let a=[...new Set([...n,...s2??[]])];return t&&!a.includes(t)&&a.push(t),F`<div class="al-field en-pick"><ha-entity-picker
         .hass=${this.hass}
         .value=${t??``}
         .includeEntities=${a}
@@ -4025,7 +4028,7 @@ pr=hrs.filter(x=>x.p!=null).map(x=>x.p).sort((a,b)=>a-b),lo=pr.length?pr[Math.fl
 lvl=p=>p==null?``:p<=lo?`cheap`:p>=hi?`dear`:`norm`,price=t.price,plvl=pr.length&&price!=null?lvl(price):``,
 blocks=(pl.devices??[]).filter(d=>d.block&&!d.done&&new Date(d.block.end).getTime()>Date.now()).sort((a,b)=>new Date(a.block.start)-new Date(b.block.start)),
 carBlk=blocks.find(d=>d.kind===`car`),
-tipTxt=x=>{let f=s=>V(s,e).replace(`{name}`,x.name??``).replace(`{room}`,this._dispRoomName(x.area??``)).replace(`{n}`,String(x.n??``)).replace(`{kwh}`,nf(x.kwh,2)).replace(`{w}`,String(x.w??``)).replace(`{h}`,String(x.h??``)).replace(`{best}`,x.best??``).replace(`{pct}`,String(x.pct??``));return{t:f(`co.t_${x.kind}`),x:f(`co.x_${x.kind}`)}},
+tipTxt=x=>{let rm=x.kind===`task`?this._evRoom(x):``,f=s=>V(s,e).replace(`{name}`,rm?`${x.name??``} (${rm})`:x.name??``).replace(`{room}`,this._dispRoomName(x.area??``)).replace(`{n}`,String(x.n??``)).replace(`{kwh}`,nf(x.kwh,2)).replace(`{w}`,String(x.w??``)).replace(`{h}`,String(x.h??``)).replace(`{best}`,x.best??``).replace(`{pct}`,String(x.pct??``));return{t:f(`co.t_${x.kind}`),x:f(`co.x_${x.kind}`)}},
 tips=(t.tips??[]).slice(0,2),tic={idle:`mdi:lightbulb-alert-outline`,away:`mdi:power-plug-outline`,task:`mdi:clock-outline`,unassigned:`mdi:help-circle-outline`},
 openRecent=!!this._eaRecent,
 node=(cls,icon,val,label,extra)=>F`<div class="ea-node ${cls}"><span class="ea-ring"><ha-icon icon=${icon}></ha-icon>${extra??F`<b>${val}</b>`}</span><span class="ea-nl">${label}</span></div>`;
@@ -4081,7 +4084,7 @@ return F`
     ${hrs.length?F`<div class="ea-prices" role="img" aria-label=${V(`ea.price_aria`,e).replace(`{lo}`,this._evPrice(lo)).replace(`{hi}`,this._evPrice(hi))} style="grid-template-columns:repeat(${hrs.length},minmax(0,1fr))">${hrs.map(x=>F`<span class="${lvl(x.p)}" style="height:${x.p==null?0:Math.max(4,(x.p-pmin)/Math.max(.01,pmax-pmin)*100).toFixed(1)}%" title=${`${this._evHm(new Date(x.t).toISOString())} · ${this._evPrice(x.p)}`}></span>`)}</div>
       <div class="ea-ticks" aria-hidden="true">${hrs.map((x,i)=>i%6||i/hrs.length>.9?L:F`<span style="left:${(i/hrs.length*100).toFixed(1)}%">${String(new Date(x.t).getHours()).padStart(2,`0`)}</span>`)}</div>
       <div class="ea-lg"><span><i class="cheap"></i>${V(`pl.lv_g_le`,e).replace(`{p}`,this._evPrice(lo))}</span><span><i class="norm"></i>${V(`pl.lv_n`,e)}</span><span><i class="dear"></i>${V(`pl.lv_d_ge`,e).replace(`{p}`,this._evPrice(hi))}</span></div>`:F`<p class="hint">${V(`pl.no_prices`,e)}</p>`}
-    <div class="ea-plan">${blocks.length?blocks.slice(0,5).map(d=>F`<div class="ea-pr"><span class="ea-pt">${this._evHm(d.block.start)}–${this._evHm(d.block.end)}</span><span class="ea-pn">${this._plName(d)}</span></div>`):F`<p class="hint">${V(`pl.nothing_planned`,e)}</p>`}</div>
+    <div class="ea-plan">${blocks.length?blocks.slice(0,5).map(d=>F`<div class="ea-pr"><span class="ea-pt">${this._evHm(d.block.start)}–${this._evHm(d.block.end)}</span><span class="ea-pn">${this._plName(d)}${(rm=>rm?F` <span class="ea-pm">· ${rm}</span>`:L)(this._evRoom(d))}</span></div>`):F`<p class="hint">${V(`pl.nothing_planned`,e)}</p>`}</div>
   </div>
 
   ${tips.length?F`<div class="al-card ea-c-tips">
@@ -4095,7 +4098,7 @@ return F`
 
   <div class="al-card ea-fold-card">
     <button class="ea-fold" aria-expanded=${openRecent?`true`:`false`} @click=${()=>{this._eaRecent=!openRecent,this.requestUpdate()}}><span class="al-card-title">${V(`overview.recent`,e)}</span><ha-icon icon=${openRecent?`mdi:chevron-up`:`mdi:chevron-down`}></ha-icon></button>
-    ${openRecent?(t.recent??[]).length?t.recent.map(t=>{let n=V(`debug.reason.${String(t.reason).replace(/[^a-z0-9_]+/gi,`_`).toLowerCase()}`,e);return n.startsWith(`debug.`)&&(n=t.reason),F`<div class="eo-ev"><span class="eo-at">${this._evHm(t.at)}</span><span>${(t.bundles??[]).join(`, `)} ${V(t.kind===`on`?`card.on`:`card.off`,e).toLowerCase()} · ${n}</span></div>`}):F`<p class="hint">${V(`overview.none_recent`,e)}</p>`:L}
+    ${openRecent?(t.recent??[]).length?t.recent.map(t=>{let n=V(`debug.reason.${String(t.reason).replace(/[^a-z0-9_]+/gi,`_`).toLowerCase()}`,e);return n.startsWith(`debug.`)&&(n=t.reason),(rm=>F`<div class="eo-ev"><span class="eo-at">${this._evHm(t.at)}</span><span class="eo-tx">${rm?F`<span class="eo-room">${rm}</span>: `:L}${(t.bundles??[]).join(`, `)} ${V(t.kind===`on`?`card.on`:`card.off`,e).toLowerCase()} · ${n}</span></div>`)(this._evRoom(t))}):F`<p class="hint">${V(`overview.none_recent`,e)}</p>`:L}
   </div>
 </div>`}_renderEnCost(){queueMicrotask(()=>{this._biFetch(),this._plFetch()});let e=this.hass.language,t=this._bi;if(!t||!t.month)return F`<div class="al-card"><p class="hint">${V(`dbg.loading`,e)}</p></div>`;
 let n=this.settings.energy?.bill??{},mName=new Date(`${t.month}-01T12:00:00`).toLocaleDateString(e,{month:`long`,year:`numeric`}),months=t.months??[],mi=months.indexOf(t.month),
@@ -5578,6 +5581,7 @@ _hm(e){return new Date(e).toLocaleTimeString(this.hass.language,{hour:`2-digit`,
 _num(e,t=1){return Number(e).toLocaleString(this.hass.language,{maximumFractionDigits:t})}
 _text(e){return X.prototype._debugText.call(this,e)}
 _kind(e){return this._t(`debug.kind.${e.kind}`,e.kind)}
+_names(e){let n=(e.bundles??[]).join(`, `),a=e.area&&(this.hass?.areas?.[e.area]?.name??e.room);return n&&a?`${n} (${a})`:n}
 _fold(e){let t=e=>`${e.kind}|${rcDbgFoldKey[e.reason]??e.reason}|${(e.items??[]).join(`,`)}|${(e.bundles??[]).join(`,`)}`,n=[];for(let r=0;r<e.length;){let i=r+1;for(;i<e.length&&t(e[i])===t(e[r])&&new Date(e[i-1].at)-new Date(e[i].at)<=18e5;)i++;let a=e.slice(r,i);a.length>=3?n.push({group:!0,list:a,id:`${this._day}|${a[a.length-1].at}`}):a.forEach(e=>n.push({group:!1,e})),r=i}return n}
 _groupSum(e){let t=e[e.length-1],n=e[0],r=[`${this._hm(t.at)}–${this._hm(n.at)}`];t.pct!=null&&n.pct!=null&&r.push(`${t.pct}% → ${n.pct}%`);let i=e.map(e=>e.lux).filter(e=>typeof e==`number`);i.length&&r.push(`${Math.min(...i)}–${Math.max(...i)} lx${n.target!=null?` · ${this._t(`debug.target`)} ${n.target} lx`:``}`);return r.join(` · `)}
 _groupTitle(e){let t=e[0];return rcDbgFoldKey[t.reason]===`lux`?this._t(`dbg.grp_lux`):`${this._kind(t)} · ${this._t(`debug.reason.${String(t.reason).replace(/[^a-z0-9_]+/gi,`_`).toLowerCase()}`,t.reason)}`}
@@ -5608,7 +5612,7 @@ _weekCard(){let e=this._cur(),t=[0,1,2,3,4,5,6].map(e=>this._dayBars(e)),n=t.fil
         <span class="wl">${this._dayLabel(t)}</span>
         ${e?F`<span class="wb" aria-hidden="true">${e.bars.map(e=>F`<span style="left:${e.l}%;width:${e.w}%"></span>`)}</span><span class="wn">${this._t(`dbg.h`).replace(`{h}`,this._num(e.h))}</span>`:F`<span class="wb none" aria-hidden="true"></span><span class="wn">${this._counts[t]??0}×</span>`}</button>`})}
       ${this._week?F`<div class="axis" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>`:L}</div>`}
-_row(e,t){let n=e.at===this._ev,r=this._item?``:(e.bundles??[]).join(`, `);return F`<button class="lr ${t?`sub`:``} ${n?`sel`:``}" aria-pressed=${n?`true`:`false`} @click=${()=>{this._ev=n?null:e.at}}>
+_row(e,t){let n=e.at===this._ev,r=this._item?``:this._names(e);return F`<button class="lr ${t?`sub`:``} ${n?`sel`:``}" aria-pressed=${n?`true`:`false`} @click=${()=>{this._ev=n?null:e.at}}>
       <span class="lt">${this._hm(e.at)}</span><span class="ld ${e.kind}" aria-hidden="true"></span>
       <span class="lx"><span class="lw">${r?F`<b>${r}</b> · `:L}${this._kind(e)}</span><span class="ldt">${this._text(e)}</span></span></button>`}
 _log(){let e=this._cur(),t=this._fold(this._entries);return F`<div class="card log"><div class="ct"><span>${this._dayLabel(this._day,!0)} · ${e?e.name:this._t(this.page?`hdbg.all`:`dbg.all`)}</span>
@@ -5616,7 +5620,7 @@ _log(){let e=this._cur(),t=this._fold(this._entries);return F`<div class="card l
       ${this._entries.length&&e?F`<div class="muted tip">${this._t(`dbg.tap`)}</div>`:L}
       ${!this._loaded?F`<p class="hint">${this._t(`dbg.loading`)}</p>`:this._entries.length===0?F`<p class="hint">${this._t(`debug.empty`)}</p>`:t.map(e=>{if(!e.group)return this._row(e.e,!1);let t=this._open.has(e.id);return F`<button class="lr grp" aria-expanded=${t?`true`:`false`} @click=${()=>{let n=new Set(this._open);t?n.delete(e.id):n.add(e.id),this._open=n}}>
           <span class="lt">${this._hm(e.list[0].at)}</span><span class="ld ${e.list[0].kind}" aria-hidden="true"></span>
-          <span class="lx"><span class="lw">${!this._item&&e.list[0].bundles?.length?F`<b>${e.list[0].bundles.join(`, `)}</b> · `:L}${this._groupTitle(e.list)} <span class="cnt">${e.list.length}×</span></span><span class="ldt">${this._groupSum(e.list)}</span></span>
+          <span class="lx"><span class="lw">${!this._item&&e.list[0].bundles?.length?F`<b>${this._names(e.list[0])}</b> · `:L}${this._groupTitle(e.list)} <span class="cnt">${e.list.length}×</span></span><span class="ldt">${this._groupSum(e.list)}</span></span>
           <ha-icon class="chev" icon=${t?`mdi:chevron-up`:`mdi:chevron-down`}></ha-icon></button>
           ${t?e.list.map(e=>this._row(e,!0)):L}`})}</div>`}
 render(){return this.room||this.page?F`${this._nowChips()}${this._itemChips()}${this._weekCard()}${this._item?this._why():L}${this._log()}`:L}
