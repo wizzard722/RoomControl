@@ -1,4 +1,4 @@
-### Dashboard cards (part 1)
+### Dashboard cards
 
 - RoomControl now has its own cards for Home Assistant dashboards, loaded by
   the integration itself (no resource to add). Edit a dashboard, **Add card**,
@@ -15,4 +15,28 @@
   Leave, Home later, Lock all, All off (tap twice) and your own buttons.
 - **Status row** (`custom:roomcontrol-chips-card`): rooms with light, motion,
   who is home, All dim, vacation or leave, alarm.
-- The panel opens a room from a link: `/roomcontrol?room=<area id>`.
+- **Energy now** (`custom:roomcontrol-energy-flow-card`): sun, house, grid
+  and car now, the biggest users, and the current per phase against the main
+  fuse.
+- **Energy today** (`custom:roomcontrol-energy-today-card`): cost, kWh,
+  share from the sun, returned, compared with yesterday, use per hour.
+- **Solar panels** (`custom:roomcontrol-solar-card`): now and today, made and
+  expected per hour, the next 24 hours.
+- **Electricity price** (`custom:roomcontrol-price-card`): price per hour for
+  the next 24 hours, the cheapest blocks and the dearest block.
+- **Car charging** (`custom:roomcontrol-ev-card`): charging and how fast,
+  battery level, full at, this session's kWh and cost, planned charging.
+- **Costs this month** (`custom:roomcontrol-cost-card`): so far, forecast,
+  advance payment, electricity, gas and fixed costs.
+- **Use per room** (`custom:roomcontrol-usage-card`): kWh or € per room for
+  today, this week or this month.
+- **When do you use power?** (`custom:roomcontrol-heatmap-card`): average use
+  per weekday and hour over the last 4 weeks.
+- **Energy rules** (`custom:roomcontrol-rules-card`): each rule's state and
+  why, and current advice.
+- **Air conditioning** (`custom:roomcontrol-climate-card`): mode, temperature,
+  power share and on/off per air conditioner.
+- The energy cards share one request per kind, so several on a dashboard
+  don't ask RoomControl several times.
+- The panel opens a room from a link: `/roomcontrol?room=<area id>`, and the
+  Energy page with `/roomcontrol?view=energy`.

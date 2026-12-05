@@ -15,12 +15,12 @@ def check(label, got, want):
 
 src = open(os.path.join(FRONTEND_DIR, "roomcontrol-cards.js"), encoding="utf-8").read()
 cards = re.findall(r'\["([a-z-]+)", [A-Za-z]+Card\]', src)
-check("cards defined", cards, ["bundle", "room", "bundles", "actions", "chips"])
+check("cards defined", cards, ["bundle", "room", "bundles", "actions", "chips", "energy-flow", "energy-today", "solar", "price", "ev", "cost", "usage", "heatmap", "rules", "climate"])
 check("card picker list", "window.customCards.push" in src, True)
 
 def keys(lang):
     block = re.search(lang + r': \{\n(.*?)\n    \},', src, re.S).group(1)
-    return set(re.findall(r'^\s+"([a-z0-9_.]+)":', block, re.M))
+    return set(re.findall(r'^\s+"([a-z0-9_.-]+)":', block, re.M))
 en, nl = keys("en"), keys("nl")
 check("texts only in English", sorted(en - nl), [])
 check("texts only in Dutch", sorted(nl - en), [])
