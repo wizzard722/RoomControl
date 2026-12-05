@@ -1,22 +1,46 @@
 name: Tests
 
 on:
+  # Push: only the development branch and release tags. Other branches are
+  # tested through their pull request, so a PR no longer runs twice.
   push:
+    branches: [claude/friendly-mccarthy-rhlase, main]
+    tags: ["v*"]
+    paths-ignore: ["**.md", "docs/**", "changes/**"]
   pull_request:
+    paths-ignore: ["**.md", "docs/**", "changes/**"]
   workflow_dispatch:
+
+# A new push to a pull request cancels its run that is still going.
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
+        id: py
         with:
           python-version: "3.13"
-          cache: pip
-          cache-dependency-path: tests/requirements.txt
+      # Cache the whole virtualenv (Home Assistant installed), not only the
+      # downloads; a new Python or tests/requirements.txt makes a new key.
+      - uses: actions/cache@v4
+        id: venv
+        with:
+          path: .venv
+          key: venv-${{ runner.os }}-py${{ steps.py.outputs.python-version }}-${{ hashFiles('tests/requirements.txt') }}
+      # Rebuilt when there is no cache or the cached one no longer works
+      # (e.g. a new runner image).
       - name: Install Home Assistant
-        run: pip install -r tests/requirements.txt
+        run: |
+          if ! .venv/bin/python -c "import homeassistant" 2>/dev/null; then
+            rm -rf .venv
+            python -m venv .venv
+            .venv/bin/pip install -r tests/requirements.txt
+          fi
       - name: Run the tests
-        run: python tests/run_all.py
+        run: .venv/bin/python tests/run_all.py
