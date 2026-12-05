@@ -106,6 +106,79 @@
       "e.chips": "Chips",
       "e.wrap": "Wrap onto more rows (off: one row you swipe)",
       "e.loading": "Loading RoomControl…",
+      "pick.energy-flow": "RoomControl energy now",
+      "pick.energy-flow_d": "Where your power comes from and goes now: sun, house, grid, car, phases.",
+      "pick.energy-today": "RoomControl energy today",
+      "pick.energy-today_d": "Today's cost, kWh, share from the sun and use per hour.",
+      "pick.solar": "RoomControl solar panels",
+      "pick.solar_d": "Solar now and today, made and expected per hour.",
+      "pick.price": "RoomControl electricity price",
+      "pick.price_d": "Price per hour for the next 24 hours, cheapest and dearest hours.",
+      "pick.ev": "RoomControl car charging",
+      "pick.ev_d": "Is the car charging, battery level, full at, planned charging.",
+      "en.not_set": "Set up energy first (RoomControl → General settings → Energy).",
+      "en.sun": "Sun",
+      "en.house": "House",
+      "en.to_grid": "To grid",
+      "en.from_grid": "From grid",
+      "en.car": "Car",
+      "en.car_now": "{name} charging · {w}",
+      "en.phases": "Phases",
+      "en.phases_fuse": "Phases · main fuse {a} A",
+      "en.fuse_warn": "{phase} nearly full: {a} A",
+      "en.flow_aria": "Sun {sun}, house {house}, grid {grid}",
+      "en.now_title": "Energy now",
+      "en.today": "Today",
+      "en.cost_so_far": "cost so far",
+      "en.used": "used",
+      "en.from_sun": "from the sun",
+      "en.returned": "returned",
+      "en.more_than_yday": "{kwh} kWh more than yesterday",
+      "en.less_than_yday": "{kwh} kWh less than yesterday",
+      "en.src_aria": "Sun {sun} kWh, grid {grid} kWh, returned {back} kWh",
+      "en.lg_sun": "From sun {kwh} kWh",
+      "en.lg_grid": "From grid {kwh} kWh",
+      "en.lg_back": "Returned {kwh} kWh",
+      "en.hours_aria": "Use per hour today",
+      "en.expected": "expected",
+      "en.made": "made",
+      "en.no_solar": "No solar panels set up in RoomControl.",
+      "en.solar": "Solar panels",
+      "en.now_pct": "now ({pct}% of peak)",
+      "en.now": "now",
+      "en.today_expected": "today, expected {kwh}",
+      "en.sun_aria": "Solar per hour today: made and expected",
+      "en.next24_sun": "Next 24 hours: {kwh} kWh expected.",
+      "en.no_prices": "No prices: set up your energy contract or Nord Pool in RoomControl.",
+      "en.price": "Electricity price",
+      "en.now_price": "Now",
+      "en.price_aria": "Price per hour, next 24 hours",
+      "en.cheapest": "cheapest",
+      "en.dearest": "dearest",
+      "en.negative": "Negative price ahead: using power earns money",
+      "ev.not_set": "No car charging set up in RoomControl.",
+      "ev.phase": "phase",
+      "ev.kwh_of": "{kwh} of {total} kWh",
+      "ev.full_at": "full at {time}",
+      "ev.since": "since {time}: {kwh} kWh",
+      "ev.cost": "cost {eur}",
+      "ev.plugged": "plugged in",
+      "ev.unplugged": "not plugged in",
+      "ev.charging": "{name} charging · {kw}",
+      "ev.not_charging": "{name} not charging",
+      "ev.battery": "Battery",
+      "ev.planned": "Planned: charging {from}–{to}",
+      "e.show_phases": "Show the phases",
+      "e.big": "Big number",
+      "e.big_cost": "Cost",
+      "e.big_kwh": "kWh",
+      "e.show_chart": "Show the chart",
+      "e.peak_kw": "Peak power (kWp, optional)",
+      "e.show_next": "Show the next 24 hours",
+      "e.block_hours": "Hours per block",
+      "e.blocks": "Number of cheap blocks",
+      "e.show_dear": "Show the dearest block",
+      "e.show_plan": "Show planned charging",
     },
     nl: {
       "pick.bundle": "RoomControl lichtbundel",
@@ -197,6 +270,79 @@
       "e.chips": "Chips",
       "e.wrap": "Doorlopen op meer regels (uit: één regel om te vegen)",
       "e.loading": "RoomControl laden…",
+      "pick.energy-flow": "RoomControl energie nu",
+      "pick.energy-flow_d": "Waar je stroom nu vandaan komt en heen gaat: zon, huis, net, auto, fasen.",
+      "pick.energy-today": "RoomControl energie vandaag",
+      "pick.energy-today_d": "Kosten, kWh, aandeel zon en verbruik per uur van vandaag.",
+      "pick.solar": "RoomControl zonnepanelen",
+      "pick.solar_d": "Zon nu en vandaag, opgewekt en verwacht per uur.",
+      "pick.price": "RoomControl stroomprijs",
+      "pick.price_d": "Prijs per uur voor de komende 24 uur, goedkoopste en duurste uren.",
+      "pick.ev": "RoomControl auto laden",
+      "pick.ev_d": "Laadt de auto, accuniveau, vol om, gepland laden.",
+      "en.not_set": "Stel eerst energie in (RoomControl → Algemene instellingen → Energie).",
+      "en.sun": "Zon",
+      "en.house": "Huis",
+      "en.to_grid": "Naar net",
+      "en.from_grid": "Van net",
+      "en.car": "Auto",
+      "en.car_now": "{name} laadt · {w}",
+      "en.phases": "Fasen",
+      "en.phases_fuse": "Fasen · hoofdzekering {a} A",
+      "en.fuse_warn": "{phase} bijna vol: {a} A",
+      "en.flow_aria": "Zon {sun}, huis {house}, net {grid}",
+      "en.now_title": "Energie nu",
+      "en.today": "Vandaag",
+      "en.cost_so_far": "kosten tot nu",
+      "en.used": "verbruikt",
+      "en.from_sun": "van de zon",
+      "en.returned": "teruggeleverd",
+      "en.more_than_yday": "{kwh} kWh meer dan gisteren",
+      "en.less_than_yday": "{kwh} kWh minder dan gisteren",
+      "en.src_aria": "Zon {sun} kWh, net {grid} kWh, teruggeleverd {back} kWh",
+      "en.lg_sun": "Van zon {kwh} kWh",
+      "en.lg_grid": "Van net {kwh} kWh",
+      "en.lg_back": "Teruggeleverd {kwh} kWh",
+      "en.hours_aria": "Verbruik per uur vandaag",
+      "en.expected": "verwacht",
+      "en.made": "opgewekt",
+      "en.no_solar": "Geen zonnepanelen ingesteld in RoomControl.",
+      "en.solar": "Zonnepanelen",
+      "en.now_pct": "nu ({pct}% van piek)",
+      "en.now": "nu",
+      "en.today_expected": "vandaag, verwacht {kwh}",
+      "en.sun_aria": "Zon per uur vandaag: opgewekt en verwacht",
+      "en.next24_sun": "Komende 24 uur: {kwh} kWh verwacht.",
+      "en.no_prices": "Geen prijzen: stel je energiecontract of Nord Pool in bij RoomControl.",
+      "en.price": "Stroomprijs",
+      "en.now_price": "Nu",
+      "en.price_aria": "Prijs per uur, komende 24 uur",
+      "en.cheapest": "goedkoopst",
+      "en.dearest": "duurst",
+      "en.negative": "Negatieve prijs op komst: verbruiken levert geld op",
+      "ev.not_set": "Geen auto laden ingesteld in RoomControl.",
+      "ev.phase": "fase",
+      "ev.kwh_of": "{kwh} van {total} kWh",
+      "ev.full_at": "vol om {time}",
+      "ev.since": "sinds {time}: {kwh} kWh",
+      "ev.cost": "kosten {eur}",
+      "ev.plugged": "stekker erin",
+      "ev.unplugged": "stekker eruit",
+      "ev.charging": "{name} laadt · {kw}",
+      "ev.not_charging": "{name} laadt niet",
+      "ev.battery": "Accu",
+      "ev.planned": "Gepland: laden {from}–{to}",
+      "e.show_phases": "Fasen tonen",
+      "e.big": "Groot getal",
+      "e.big_cost": "Kosten",
+      "e.big_kwh": "kWh",
+      "e.show_chart": "Grafiek tonen",
+      "e.peak_kw": "Piekvermogen (kWp, optioneel)",
+      "e.show_next": "Komende 24 uur tonen",
+      "e.block_hours": "Uren per blok",
+      "e.blocks": "Aantal goedkope blokken",
+      "e.show_dear": "Duurste blok tonen",
+      "e.show_plan": "Gepland laden tonen",
     },
   };
   const lang = (hass) => {
@@ -787,6 +933,394 @@
     getGridOptions() { return { columns: 12, rows: 1, min_columns: 3 }; }
   }
 
+  // ---------------------------------------------------------------- energy data
+  // Shared by every energy card on the page: one request per kind, kept for
+  // ttl ms, so five cards don't ask five times.
+  const wsCache = {};
+  const fetchShared = (hass, type, ttl, extra = {}) => {
+    const key = type + JSON.stringify(extra);
+    const c = wsCache[key];
+    if (c && Date.now() - c.at < ttl) return c.p;
+    const p = hass.callWS({ type, ...extra }).catch((e) => { delete wsCache[key]; throw e; });
+    wsCache[key] = { at: Date.now(), p };
+    return p;
+  };
+  const SRC = {
+    o2: [`${DOMAIN}/energy_overview2`, 30000],
+    plan: [`${DOMAIN}/plan`, 300000],
+    status: [`${DOMAIN}/energy_status`, 15000],
+  };
+  const nf = (hass, v, d = 1) => Number(v ?? 0).toLocaleString(lang(hass), { minimumFractionDigits: d, maximumFractionDigits: d });
+  const watts = (hass, w) => w == null ? "—" : Math.abs(w) >= 1000 ? `${nf(hass, w / 1000, 1)} kW` : `${Math.round(w)} W`;
+  const eur = (hass, v) => v == null ? "—" : Number(v).toLocaleString(lang(hass), { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const ct = (hass, v) => v == null ? "—" : `${eur(hass, v).replace(/\s/g, " ")}`;
+  const hm = (hass, d) => new Date(d).toLocaleTimeString(lang(hass), { hour: "2-digit", minute: "2-digit" });
+  // Planner rows (quarters, next 24 h) → one price and sun per hour.
+  const planHours = (plan) => {
+    const m = new Map();
+    for (const r of plan?.rows ?? []) {
+      const d = new Date(r.start); d.setMinutes(0, 0, 0);
+      const k = d.getTime();
+      const o = m.get(k) ?? { t: k, ps: 0, pn: 0, sun: 0, sn: 0 };
+      if (r.buy != null) { o.ps += r.buy; o.pn++; }
+      if (r.sun_kw != null) { o.sun += r.sun_kw; o.sn++; }
+      m.set(k, o);
+    }
+    const start = new Date(); start.setMinutes(0, 0, 0);
+    return [...m.values()].filter((x) => x.t >= start.getTime() && x.t < start.getTime() + 864e5).sort((a, b) => a.t - b.t)
+      .map((x) => ({ t: x.t, p: x.pn ? x.ps / x.pn : null, sun: x.sn ? x.sun / x.sn : 0 }));
+  };
+  const ENERGY_CSS = `
+    :host { --rc-sun: var(--energy-solar-color, #ff9800); --rc-grid: var(--energy-grid-consumption-color, #488fc2);
+      --rc-back: var(--energy-grid-return-color, #8353d1); --rc-car: #26a69a; --rc-good: var(--success-color, #43a047); --rc-bad: var(--error-color, #db4437); }
+    .kpis { display: flex; gap: 20px; flex-wrap: wrap; align-items: baseline; }
+    .kpi b { display: block; font-size: 22px; line-height: 1.1; color: var(--primary-text-color); }
+    .kpi.big b { font-size: 32px; }
+    .kpi span { font-size: 13px; color: var(--secondary-text-color); }
+    .bars { display: flex; align-items: flex-end; gap: 2px; height: 64px; }
+    .bars button { all: unset; flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: flex-end; cursor: pointer; }
+    .bars button:focus-visible { outline: 2px solid var(--primary-color); }
+    .bars i { display: block; width: 100%; border-radius: 2px 2px 0 0; background: var(--secondary-text-color); min-height: 2px; }
+    .bars i.future { background: var(--divider-color, #e0e0e0); }
+    .bars i.sun { background: var(--rc-sun); }
+    .bars i.fc { background: transparent; border: 1.5px dashed var(--rc-sun); border-bottom: 0; box-sizing: border-box; }
+    .bars i.cheap { background: var(--rc-good); }
+    .bars i.dear { background: var(--rc-bad); }
+    .bars button.now i { outline: 2px solid var(--primary-text-color); outline-offset: 1px; }
+    .axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--secondary-text-color); }
+    .readout { font-size: 13px; min-height: 18px; color: var(--primary-text-color); }
+    .stack { display: flex; height: 12px; gap: 2px; border-radius: 4px; overflow: hidden; }
+    .stack span { display: block; height: 100%; }
+    .lg { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--primary-text-color); }
+    .lg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+    .sun-bg { background: var(--rc-sun); } .grid-bg { background: var(--rc-grid); } .back-bg { background: var(--rc-back); } .car-bg { background: var(--rc-car); }
+    .flow { display: grid; grid-template-columns: minmax(0,1fr) 24px minmax(0,1fr) 24px minmax(0,1fr); align-items: center; gap: 4px; text-align: center; }
+    .node { border-radius: 12px; padding: 10px 4px; background: var(--secondary-background-color, #f1f1f1); min-width: 0; }
+    .node small { display: block; font-size: 12px; color: var(--secondary-text-color); }
+    .node b { display: block; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .node.sun { background: color-mix(in srgb, var(--rc-sun) 20%, transparent); }
+    .node.grid { background: color-mix(in srgb, var(--rc-grid) 18%, transparent); }
+    .node.back { background: color-mix(in srgb, var(--rc-back) 18%, transparent); }
+    .arrow { color: var(--secondary-text-color); font-size: 18px; }
+    .arrow.sun { color: var(--rc-sun); } .arrow.grid { color: var(--rc-grid); } .arrow.back { color: var(--rc-back); }
+    .ph { display: grid; grid-template-columns: 26px minmax(0,1fr) 48px; gap: 8px; align-items: center; font-size: 13px; }
+    .track { height: 8px; border-radius: 4px; background: var(--secondary-background-color, #eee); overflow: hidden; }
+    .track span { display: block; height: 100%; border-radius: 4px; background: var(--secondary-text-color); }
+    .track span.warn { background: var(--rc-bad); }
+    .rows { display: flex; flex-direction: column; gap: 6px; }
+    .row { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; font-size: 14px; background: var(--secondary-background-color, #f1f1f1); }
+    .row.good { background: color-mix(in srgb, var(--rc-good) 16%, transparent); }
+    .row.bad { background: color-mix(in srgb, var(--rc-bad) 14%, transparent); }
+    .note { border-top: 1px solid var(--divider-color, #e0e0e0); padding-top: 10px; font-size: 13px; color: var(--secondary-text-color); }
+    .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: var(--secondary-background-color, #eee); }
+    .soc { position: relative; height: 12px; border-radius: 6px; background: var(--secondary-background-color, #eee); overflow: hidden; }
+    .soc span { position: absolute; top: 0; bottom: 0; border-radius: 6px; }
+    .head-btn .title { white-space: normal; }
+  `;
+
+  class EnergyCard extends RcCard {
+    static get needsRc() { return false; }
+    static get sources() { return ["o2"]; }
+    connectedCallback() {
+      this._tick = setInterval(() => this._fetch(), 15000);
+    }
+    disconnectedCallback() { clearInterval(this._tick); }
+    set hass(hass) {
+      const first = !this._hass;
+      this._hass = hass;
+      if (first) this._fetch();
+      this._dirty();
+    }
+    get hass() { return this._hass; }
+    _fetch() {
+      if (!this._hass) return;
+      this._d = this._d ?? {};
+      for (const src of this.constructor.sources) {
+        const [type, ttl] = SRC[src];
+        const fast = src === "status" && this._d.status?.car?.charging ? 5000 : ttl;
+        fetchShared(this._hass, type, fast).then((v) => {
+          if (this._d[src] !== v) { this._d[src] = v; this._dirty(); }
+        }).catch(() => { this._d[`${src}_err`] = true; this._dirty(); });
+      }
+    }
+    waitHTML() {
+      const h = this._hass, d = this._d ?? {};
+      const need = this.constructor.sources[0];
+      if (d[`${need}_err`]) return `<ha-card><div class="msg">${esc(t(h, "no_rc"))}</div></ha-card>`;
+      if (!d[need]) return `<ha-card><div class="msg">${esc(t(h, "e.loading"))}</div></ha-card>`;
+      if (need === "o2" && !d.o2.configured) return `<ha-card><div class="msg">${esc(t(h, "en.not_set"))}</div></ha-card>`;
+      return "";
+    }
+    // Tap a bar: its readout below the chart.
+    bindBars(textFor) {
+      this.shadowRoot.querySelectorAll(".bars").forEach((bars) => {
+        const out = bars.parentElement.querySelector(".readout");
+        bars.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+          this._sel = Number(b.dataset.i);
+          if (out) out.textContent = textFor(this._sel);
+        }));
+      });
+    }
+    getGridOptions() { return { columns: 6, min_columns: 6 }; }
+  }
+  const hourLabel = (hass, t0) => `${String(new Date(t0).getHours()).padStart(2, "0")}:00`;
+  const barsHTML = (items, aria) => `<div class="bars" role="img" aria-label="${esc(aria)}">${items.map((x, i) =>
+    `<button data-i="${i}" class="${x.now ? "now" : ""}" aria-label="${esc(x.label ?? "")}"><i class="${x.cls ?? ""}" style="height:${Math.max(3, Math.min(100, x.h)).toFixed(1)}%"></i></button>`).join("")}</div>`;
+
+  // ---------------------------------------------------------------- 5 energy flow
+  class EnergyFlowCard extends EnergyCard {
+    static get cardType() { return "energy-flow"; }
+    static get css() { return ENERGY_CSS; }
+    static defaults() { return { show_phases: true, show_chips: true }; }
+    static getStubConfig() { return {}; }
+    renderHTML() {
+      const wait = this.waitHTML();
+      if (wait) return wait;
+      const h = this._hass, o = this._d.o2, n = o.now ?? {}, c = this._config;
+      const g = n.grid_w, back = g != null && g < 0;
+      const hasSun = !!o.has_solar || n.solar_w != null;
+      const nodes = [];
+      if (hasSun) nodes.push(`<div class="node sun"><small>${esc(t(h, "en.sun"))}</small><b>${esc(watts(h, n.solar_w))}</b></div>`, `<span class="arrow sun" aria-hidden="true">→</span>`);
+      nodes.push(`<div class="node"><small>${esc(t(h, "en.house"))}</small><b>${esc(watts(h, n.house_w))}</b></div>`);
+      if (g != null) nodes.push(`<span class="arrow ${back ? "back" : "grid"}" aria-hidden="true">${back ? "→" : "←"}</span>`,
+        `<div class="node ${back ? "back" : "grid"}"><small>${esc(t(h, back ? "en.to_grid" : "en.from_grid"))}</small><b>${esc(watts(h, Math.abs(g)))}</b></div>`);
+      const cols = nodes.length === 5 ? "" : nodes.length === 3 ? "grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr)" : "grid-template-columns:minmax(0,1fr)";
+      const chips = [];
+      if (c.show_chips) {
+        if (n.car?.charging) chips.push(`<span class="chip good">${esc(t(h, "en.car_now", { name: n.car.name || t(h, "en.car"), w: watts(h, n.car_w) }))}</span>`);
+        for (const p of (o.live ?? []).filter((x) => x.kind !== "car").slice(0, 2)) chips.push(`<span class="chip">${esc(`${p.name} ${watts(h, p.watts)}`)}</span>`);
+      }
+      const fuse = Number(o.fuse_a) || 0;
+      const phases = c.show_phases && (o.phases ?? []).length ? `<div class="rows" style="gap:6px">
+        <div class="muted" style="font-size:12px">${esc(fuse ? t(h, "en.phases_fuse", { a: fuse }) : t(h, "en.phases"))}</div>
+        ${(o.phases ?? []).map((p) => {
+          const pct = fuse ? Math.min(100, (p.amps / fuse) * 100) : Math.min(100, p.amps * 4);
+          return `<div class="ph"><span>${esc(p.phase)}</span><span class="track"><span class="${fuse && pct >= 80 ? "warn" : ""}" style="width:${pct.toFixed(0)}%"></span></span><span style="text-align:right">${esc(nf(h, p.amps, 0))} A</span></div>`;
+        }).join("")}
+        ${o.warning ? `<div class="chip alarm">${esc(t(h, "en.fuse_warn", { phase: o.warning.phase, a: o.warning.total_a }))}</div>` : ""}
+      </div>` : "";
+      const aria = t(h, "en.flow_aria", { sun: hasSun ? watts(h, n.solar_w) : "—", house: watts(h, n.house_w), grid: g == null ? "—" : watts(h, g) });
+      return `<ha-card>
+        <div class="head"><button class="head-btn" data-open><span class="title grow">${esc(t(h, "en.now_title"))}</span></button><span class="muted">${esc(o.hour != null ? `${String(o.hour).padStart(2, "0")}:${String(o.minute ?? 0).padStart(2, "0")}` : "")}</span></div>
+        <div class="flow" style="${cols}" role="img" aria-label="${esc(aria)}">${nodes.join("")}</div>
+        ${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}
+        ${phases}
+      </ha-card>`;
+    }
+    bind() { this.shadowRoot.querySelector("[data-open]")?.addEventListener("click", () => navigate(`/${DOMAIN}?view=energy`)); }
+  }
+
+  // ---------------------------------------------------------------- 6 energy today
+  class EnergyTodayCard extends EnergyCard {
+    static get cardType() { return "energy-today"; }
+    static get css() { return ENERGY_CSS; }
+    static defaults() { return { big: "cost", show_chart: true }; }
+    static getStubConfig() { return {}; }
+    _hours() {
+      const o = this._d.o2, hr = o.hour ?? new Date().getHours();
+      const house = o.hours?.house ?? [];
+      const max = Math.max(0.05, ...house.slice(0, hr + 1));
+      return house.map((v, i) => ({ v, h: i <= hr ? (v / max) * 100 : 3, cls: i <= hr ? "" : "future", now: i === hr, label: `${String(i).padStart(2, "0")}:00 ${nf(this._hass, v, 2)} kWh` }));
+    }
+    renderHTML() {
+      const wait = this.waitHTML();
+      if (wait) return wait;
+      const h = this._hass, o = this._d.o2, r = o.today ?? {}, c = this._config;
+      const house = r.house ?? 0;
+      const selfK = Math.max(0, (r.solar ?? 0) - (r.grid_out ?? 0));
+      const sunPct = house > 0 ? Math.round(Math.min(1, selfK / house) * 100) : 0;
+      const hasSun = !!o.has_solar;
+      const src = [selfK, r.grid_in ?? 0, r.grid_out ?? 0];
+      const tot = Math.max(0.01, src[0] + src[1] + src[2]);
+      const vy = o.vs_yesterday;
+      const diff = vy ? vy.kwh : null;
+      const costK = `<div class="kpi ${c.big === "cost" ? "big" : ""}"><b>${esc(r.house_cost != null ? eur(h, r.house_cost) : "—")}</b><span>${esc(t(h, "en.cost_so_far"))}</span></div>`;
+      const kwhK = `<div class="kpi ${c.big === "kwh" ? "big" : ""}"><b>${esc(nf(h, house, 1))} kWh</b><span>${esc(t(h, "en.used"))}</span></div>`;
+      const hours = this._hours();
+      return `<ha-card>
+        <div class="head"><button class="head-btn" data-open><span class="title grow">${esc(t(h, "en.today"))}</span></button>
+          ${diff != null && Math.abs(diff) >= 0.05 ? `<span class="muted">${esc(t(h, diff > 0 ? "en.more_than_yday" : "en.less_than_yday", { kwh: nf(h, Math.abs(diff), 1) }))}</span>` : ""}</div>
+        <div class="kpis">${c.big === "kwh" ? kwhK + costK : costK + kwhK}
+          ${hasSun ? `<div class="kpi"><b>${sunPct}%</b><span>${esc(t(h, "en.from_sun"))}</span></div>` : ""}
+          ${(r.grid_out ?? 0) > 0 ? `<div class="kpi"><b>${esc(nf(h, r.grid_out, 1))} kWh</b><span>${esc(t(h, "en.returned"))}${r.earn_out != null ? ` (+${esc(eur(h, r.earn_out))})` : ""}</span></div>` : ""}
+        </div>
+        ${house > 0 || src[2] > 0 ? `<div class="stack" role="img" aria-label="${esc(t(h, "en.src_aria", { sun: nf(h, src[0]), grid: nf(h, src[1]), back: nf(h, src[2]) }))}">
+          ${src.map((v, i) => v > 0 ? `<span class="${["sun", "grid", "back"][i]}-bg" style="width:${((v / tot) * 100).toFixed(1)}%"></span>` : "").join("")}</div>
+        <div class="lg">${hasSun ? `<span><i class="sun-bg"></i>${esc(t(h, "en.lg_sun", { kwh: nf(h, src[0]) }))}</span>` : ""}<span><i class="grid-bg"></i>${esc(t(h, "en.lg_grid", { kwh: nf(h, src[1]) }))}</span>${src[2] > 0 ? `<span><i class="back-bg"></i>${esc(t(h, "en.lg_back", { kwh: nf(h, src[2]) }))}</span>` : ""}</div>` : ""}
+        ${c.show_chart ? `<div style="display:flex;flex-direction:column;gap:4px">${barsHTML(hours, t(h, "en.hours_aria"))}
+          <div class="axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div><div class="readout" aria-live="polite"></div></div>` : ""}
+      </ha-card>`;
+    }
+    bind() {
+      this.shadowRoot.querySelector("[data-open]")?.addEventListener("click", () => navigate(`/${DOMAIN}?view=energy`));
+      const hours = this._hours();
+      this.bindBars((i) => hours[i]?.label ?? "");
+    }
+  }
+
+  // ---------------------------------------------------------------- 7 solar
+  class SolarCard extends EnergyCard {
+    static get cardType() { return "solar"; }
+    static get css() { return ENERGY_CSS; }
+    static get sources() { return ["o2", "plan"]; }
+    static defaults() { return { peak_kw: null, show_next: true }; }
+    static getStubConfig() { return {}; }
+    _hours() {
+      const h = this._hass, o = this._d.o2, hr = o.hour ?? new Date().getHours();
+      const done = o.hours?.solar ?? [];
+      const fc = new Map(planHours(this._d.plan).map((x) => [new Date(x.t).getHours(), x.sun]));
+      const today = [];
+      for (let i = 0; i < 24; i++) {
+        const v = i < hr ? done[i] ?? 0 : i === hr ? Math.max(done[i] ?? 0, 0) : fc.get(i) ?? 0;
+        today.push({ i, v, fc: i > hr });
+      }
+      // Only the sunny part of the day: first to last hour with sun (or 6–21).
+      const lit = today.filter((x) => x.v > 0.005).map((x) => x.i);
+      const from = lit.length ? Math.min(...lit) : 6, to = lit.length ? Math.max(...lit) : 21;
+      const shown = today.slice(from, to + 1);
+      const max = Math.max(0.05, ...shown.map((x) => x.v));
+      return { from, to, items: shown.map((x) => ({ h: (x.v / max) * 100, cls: x.fc ? "fc" : "sun", now: x.i === hr,
+        label: `${String(x.i).padStart(2, "0")}:00 ${x.fc ? t(h, "en.expected") : t(h, "en.made")} ${nf(h, x.v, 2)} kWh` })), rest: today.filter((x) => x.fc).reduce((a, x) => a + x.v, 0) };
+    }
+    renderHTML() {
+      const wait = this.waitHTML();
+      if (wait) return wait;
+      const h = this._hass, o = this._d.o2, c = this._config;
+      if (!o.has_solar && o.now?.solar_w == null) return `<ha-card><div class="msg">${esc(t(h, "en.no_solar"))}</div></ha-card>`;
+      const now = o.now?.solar_w ?? 0, made = o.today?.solar ?? 0;
+      const hrs = this._hours();
+      const next24 = planHours(this._d.plan).reduce((a, x) => a + (x.sun ?? 0), 0);
+      const peak = Number(c.peak_kw) || 0;
+      return `<ha-card>
+        <div class="head"><span class="title grow">${esc(t(h, "en.solar"))}</span>${peak ? `<span class="muted">${esc(nf(h, peak, 1))} kWp</span>` : ""}</div>
+        <div class="kpis">
+          <div class="kpi big"><b>${esc(watts(h, now))}</b><span>${esc(peak ? t(h, "en.now_pct", { pct: Math.round((now / 1000 / peak) * 100) }) : t(h, "en.now"))}</span></div>
+          <div class="kpi"><b>${esc(nf(h, made, 1))} kWh</b><span>${esc(this._d.plan ? t(h, "en.today_expected", { kwh: nf(h, made + hrs.rest, 1) }) : t(h, "en.today"))}</span></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px">${barsHTML(hrs.items, t(h, "en.sun_aria"))}
+          <div class="axis"><span>${String(hrs.from).padStart(2, "0")}</span><span>${String(hrs.to).padStart(2, "0")}</span></div><div class="readout" aria-live="polite"></div></div>
+        <div class="lg"><span><i class="sun-bg"></i>${esc(t(h, "en.made"))}</span>${this._d.plan ? `<span><i style="border:1.5px dashed var(--rc-sun);box-sizing:border-box"></i>${esc(t(h, "en.expected"))}</span>` : ""}</div>
+        ${c.show_next && this._d.plan ? `<div class="note">${esc(t(h, "en.next24_sun", { kwh: nf(h, next24, 1) }))}</div>` : ""}
+      </ha-card>`;
+    }
+    bind() {
+      const hrs = this._hours();
+      this.bindBars((i) => hrs.items[i]?.label ?? "");
+    }
+  }
+
+  // ---------------------------------------------------------------- 8 price
+  // Cheapest / dearest run of n hours in the next 24 h (blocks don't overlap).
+  const priceBlocks = (hours, n, count, dear) => {
+    const out = [], used = new Set();
+    for (let k = 0; k < count; k++) {
+      let best = null;
+      for (let i = 0; i + n <= hours.length; i++) {
+        const win = hours.slice(i, i + n);
+        if (win.some((x, j) => x.p == null || used.has(i + j))) continue;
+        const avg = win.reduce((a, x) => a + x.p, 0) / n;
+        if (!best || (dear ? avg > best.avg : avg < best.avg)) best = { i, avg };
+      }
+      if (!best) break;
+      for (let j = 0; j < n; j++) used.add(best.i + j);
+      out.push({ start: hours[best.i].t, end: hours[best.i + n - 1].t + 3600e3, avg: best.avg, i: best.i });
+    }
+    return out;
+  };
+  class PriceCard extends EnergyCard {
+    static get cardType() { return "price"; }
+    static get css() { return ENERGY_CSS; }
+    static get sources() { return ["plan"]; }
+    static defaults() { return { block_hours: 3, blocks: 2, show_dear: true, show_chart: true }; }
+    static getStubConfig() { return {}; }
+    _model() {
+      const h = this._hass, c = this._config;
+      const hours = planHours(this._d.plan);
+      const n = Math.max(1, Math.min(6, Number(c.block_hours) || 3));
+      const cheap = priceBlocks(hours, n, Math.max(1, Math.min(3, Number(c.blocks) || 2)), false);
+      const dear = c.show_dear ? priceBlocks(hours, n, 1, true) : [];
+      const inCheap = new Set(cheap.flatMap((b) => Array.from({ length: n }, (_, j) => b.i + j)));
+      const inDear = new Set(dear.flatMap((b) => Array.from({ length: n }, (_, j) => b.i + j)));
+      const ps = hours.filter((x) => x.p != null).map((x) => x.p);
+      const lo = Math.min(0, ...ps), hi = Math.max(0.01, ...ps);
+      const items = hours.map((x, i) => ({ h: x.p == null ? 3 : ((x.p - lo) / (hi - lo || 1)) * 100, now: i === 0,
+        cls: inCheap.has(i) ? "cheap" : inDear.has(i) ? "dear" : x.p == null ? "future" : "",
+        label: `${hourLabel(h, x.t)} ${x.p == null ? "—" : `${ct(h, x.p)} / kWh`}` }));
+      return { hours, cheap, dear, items, neg: ps.some((p) => p < 0) };
+    }
+    renderHTML() {
+      const wait = this.waitHTML();
+      if (wait) return wait;
+      const h = this._hass, c = this._config, m = this._model();
+      if (!m.hours.some((x) => x.p != null)) return `<ha-card><div class="msg">${esc(t(h, "en.no_prices"))}</div></ha-card>`;
+      const now = m.hours[0]?.p;
+      const row = (b, cls, key) => `<div class="row ${cls}"><span>${esc(`${hm(h, b.start)}–${hm(h, b.end)}`)}${key ? ` <b>${esc(t(h, key))}</b>` : ""}</span><span>${esc(ct(h, b.avg))}</span></div>`;
+      const first = m.hours[0]?.t, last = m.hours[m.hours.length - 1]?.t;
+      return `<ha-card>
+        <div class="head"><button class="head-btn" data-open><span class="title grow">${esc(t(h, "en.price"))}</span></button><span style="font-size:13px">${esc(t(h, "en.now_price"))} <b>${esc(ct(h, now))}</b> /kWh</span></div>
+        ${c.show_chart ? `<div style="display:flex;flex-direction:column;gap:4px">${barsHTML(m.items, t(h, "en.price_aria"))}
+          <div class="axis"><span>${esc(first ? hm(h, first) : "")}</span><span>${esc(last ? hm(h, last + 3600e3) : "")}</span></div><div class="readout" aria-live="polite"></div></div>` : ""}
+        <div class="rows">
+          ${m.cheap.map((b, i) => row(b, "good", i === 0 ? "en.cheapest" : "")).join("")}
+          ${m.dear.map((b) => row(b, "bad", "en.dearest")).join("")}
+        </div>
+        ${m.neg ? `<div class="chip good" style="align-self:flex-start">${esc(t(h, "en.negative"))}</div>` : ""}
+      </ha-card>`;
+    }
+    bind() {
+      this.shadowRoot.querySelector("[data-open]")?.addEventListener("click", () => navigate(`/${DOMAIN}?view=energy`));
+      const m = this._model();
+      this.bindBars((i) => m.items[i]?.label ?? "");
+    }
+    getGridOptions() { return { columns: 12, min_columns: 6 }; }
+  }
+
+  // ---------------------------------------------------------------- 13 EV
+  class EvCard extends EnergyCard {
+    static get cardType() { return "ev"; }
+    static get css() { return ENERGY_CSS; }
+    static get sources() { return ["status", "plan"]; }
+    static defaults() { return { show_plan: true }; }
+    static getStubConfig() { return {}; }
+    waitHTML() {
+      const h = this._hass, d = this._d ?? {};
+      if (d.status_err) return `<ha-card><div class="msg">${esc(t(h, "no_rc"))}</div></ha-card>`;
+      if (!d.status) return `<ha-card><div class="msg">${esc(t(h, "e.loading"))}</div></ha-card>`;
+      if (!d.status.car) return `<ha-card><div class="msg">${esc(t(h, "ev.not_set"))}</div></ha-card>`;
+      return "";
+    }
+    renderHTML() {
+      const wait = this.waitHTML();
+      if (wait) return wait;
+      const h = this._hass, car = this._d.status.car, c = this._config;
+      const name = car.name || t(h, "en.car");
+      const soc = car.soc, est = car.soc_est ?? soc;
+      const sub = [car.room ? areaName(h, car.room) : "", this._d.status.three ? `${t(h, "ev.phase")} ${car.phase}` : ""].filter(Boolean).join(" · ");
+      const facts = [
+        car.kwh != null ? t(h, "ev.kwh_of", { kwh: nf(h, car.kwh, 1), total: nf(h, car.battery_kwh, 1) }) : "",
+        car.charging && car.full_at ? t(h, "ev.full_at", { time: hm(h, car.full_at) }) : "",
+        car.charging && car.since ? t(h, "ev.since", { time: hm(h, car.since), kwh: nf(h, car.charged_kwh ?? 0, 1) }) : "",
+        car.cost != null ? t(h, "ev.cost", { eur: eur(h, car.cost) }) : "",
+        !car.charging && car.plugged != null ? t(h, car.plugged ? "ev.plugged" : "ev.unplugged") : "",
+      ].filter(Boolean);
+      const blk = (this._d.plan?.devices ?? []).filter((d) => d.kind === "car" && d.block && !d.done && new Date(d.block.end) > new Date())
+        .sort((a, b) => new Date(a.block.start) - new Date(b.block.start))[0];
+      return `<ha-card>
+        <div class="head">
+          <span class="ico ${car.charging ? "on" : ""}" style="${car.charging ? "background:color-mix(in srgb,var(--rc-car) 22%,transparent);color:var(--rc-car)" : ""}"><ha-icon icon="${car.charging ? "mdi:car-electric" : "mdi:car"}"></ha-icon></span>
+          <span class="grow"><span class="title" style="display:block">${esc(car.charging ? t(h, "ev.charging", { name, kw: `${nf(h, car.kw, 1)} kW` }) : t(h, "ev.not_charging", { name }))}</span><span class="sub">${esc(sub)}</span></span>
+          ${soc != null ? `<span style="font-size:20px;font-weight:700">${est - soc >= 0.5 ? "≈ " : ""}${Math.round(est)}%</span>` : ""}
+        </div>
+        ${soc != null ? `<div class="soc" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(est)}" aria-label="${esc(t(h, "ev.battery"))}">
+          <span style="left:0;width:${Math.max(0, Math.min(100, soc))}%;background:var(--rc-car)"></span>
+          ${est - soc >= 0.5 ? `<span style="left:${Math.min(100, soc)}%;width:${Math.max(0, Math.min(100, est) - Math.min(100, soc))}%;background:color-mix(in srgb,var(--rc-car) 45%,transparent);border-radius:0 6px 6px 0"></span>` : ""}
+        </div>` : ""}
+        ${facts.length ? `<div class="chips">${facts.map((f) => `<span class="chip">${esc(f)}</span>`).join("")}</div>` : ""}
+        ${c.show_plan && blk ? `<div class="note">${esc(t(h, "ev.planned", { from: hm(h, blk.block.start), to: hm(h, blk.block.end) }))}</div>` : ""}
+      </ha-card>`;
+    }
+  }
+
   // ---------------------------------------------------------------- editor
   // One editor for every card: Home Assistant's own ha-form with selectors.
   class RcEditor extends HTMLElement {
@@ -833,6 +1367,27 @@
             { name: "buttons", selector: sel(ACTIONS.map((a) => ({ value: a, label: t(h, `b.${a}`, { name: "…" }).trim() })), true) },
             { name: "entities", selector: { entity: { multiple: true } } },
           ];
+        case "energy-flow":
+          return [{ name: "show_phases", selector: { boolean: {} } }, { name: "show_chips", selector: { boolean: {} } }];
+        case "energy-today":
+          return [
+            { name: "big", selector: sel([{ value: "cost", label: t(h, "e.big_cost") }, { value: "kwh", label: t(h, "e.big_kwh") }]) },
+            { name: "show_chart", selector: { boolean: {} } },
+          ];
+        case "solar":
+          return [
+            { name: "peak_kw", selector: { number: { min: 0, max: 100, step: 0.1, mode: "box", unit_of_measurement: "kWp" } } },
+            { name: "show_next", selector: { boolean: {} } },
+          ];
+        case "price":
+          return [
+            { name: "block_hours", selector: { number: { min: 1, max: 6, step: 1, mode: "slider" } } },
+            { name: "blocks", selector: { number: { min: 1, max: 3, step: 1, mode: "slider" } } },
+            { name: "show_dear", selector: { boolean: {} } },
+            { name: "show_chart", selector: { boolean: {} } },
+          ];
+        case "ev":
+          return [{ name: "show_plan", selector: { boolean: {} } }];
         case "chips":
           return [
             { name: "chips", selector: sel(CHIPS.map((k) => ({ value: k, label: t(h, `c.${k}`) })), true) },
@@ -875,6 +1430,11 @@
     ["bundles", BundlesCard],
     ["actions", ActionsCard],
     ["chips", ChipsCard],
+    ["energy-flow", EnergyFlowCard],
+    ["energy-today", EnergyTodayCard],
+    ["solar", SolarCard],
+    ["price", PriceCard],
+    ["ev", EvCard],
   ];
   window.customCards = window.customCards || [];
   const pickLang = { language: navigator.language };
