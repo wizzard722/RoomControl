@@ -244,6 +244,15 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     )
 
     bundle = await hass.async_add_executor_job(_bundle_version)  # file read: not in the event loop
+    # The dashboard cards (one file for all RoomControl cards): loaded on every
+    # page, so they are in the card picker without adding a resource.
+    cards = await hass.async_add_executor_job(_bundle_version, "roomcontrol-cards.js")
+    try:
+        from homeassistant.components.frontend import add_extra_js_url
+
+        add_extra_js_url(hass, f"/{DOMAIN}/frontend/roomcontrol-cards.js?v={cards}")
+    except (ImportError, KeyError):  # frontend not set up (e.g. a bare test instance)
+        _LOGGER.debug("Frontend not loaded: dashboard cards not registered")
     await panel_custom.async_register_panel(
         hass,
         webcomponent_name="roomcontrol-panel",
@@ -452,12 +461,12 @@ def _setup_entity_id_prefix(hass: HomeAssistant, entry: ConfigEntry) -> None:
     entry.async_on_unload(_cancel)
 
 
-def _bundle_version() -> str:
-    """Short hash of the built panel (changes with every build), else VERSION."""
+def _bundle_version(name: str = "roomcontrol-panel.js") -> str:
+    """Short hash of a frontend file (changes with every build), else VERSION."""
     import hashlib
 
     try:
-        with open(os.path.join(FRONTEND_DIR, "roomcontrol-panel.js"), "rb") as fh:
+        with open(os.path.join(FRONTEND_DIR, name), "rb") as fh:
             return hashlib.sha1(fh.read()).hexdigest()[:10]
     except OSError:
         return VERSION
