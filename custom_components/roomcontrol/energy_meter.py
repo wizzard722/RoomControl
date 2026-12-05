@@ -123,6 +123,9 @@ class EnergyMeter:
         self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.energy_meter")
         self.days: dict[str, dict[str, Any]] = {}
         self.totals: dict[str, float] = {}  # area → kWh ever (the room energy sensors)
+        # estimated meter key (est_meters.py: "ac:<id>", "ev") → kWh ever (their energy sensors)
+        self.device_totals: dict[str, float] = {}
+        self._floors: dict[str, float] = {}  # last values the sensors restored (never go below)
         self.nights: dict[str, dict[str, Any]] = {}  # date → {"n", "house", "parts": {key: W}, "names"}
         self._last: datetime | None = None
         self._unsub: CALLBACK_TYPE | None = None
@@ -136,10 +139,14 @@ class EnergyMeter:
         self.days = {k: v for k, v in (data.get("days") or {}).items() if isinstance(v, dict)}
         self.totals = {k: float(v) for k, v in (data.get("totals") or {}).items() if isinstance(v, (int, float))}
         self.nights = {k: v for k, v in (data.get("nights") or {}).items() if isinstance(v, dict)}
+        self.device_totals = {k: float(v) for k, v in (data.get("device_totals") or {}).items() if isinstance(v, (int, float))}
+        for key, value in self._floors.items():
+            self.device_totals[key] = max(self.device_totals.get(key, 0.0), value)
         self.dismissed = [x for x in data.get("dismissed") or [] if isinstance(x, str)]
 
     def _save(self) -> None:
         self._store.async_delay_save(lambda: {"days": self.days, "totals": self.totals, "nights": self.nights,
+                                              "device_totals": self.device_totals,
                                               "dismissed": self.dismissed}, 120)
 
     @callback
@@ -153,6 +160,22 @@ class EnergyMeter:
         if self._unsub:
             self._unsub()
             self._unsub = None
+
+    def restore_device_total(self, key: str, value: float) -> None:
+        """An estimated meter's sensor restored this value after a restart: the
+        total never goes below it (the store may have missed the last minutes)."""
+        self._floors[key] = max(self._floors.get(key, 0.0), value)
+        if value > self.device_totals.get(key, 0.0):
+            self.device_totals[key] = value
+            self._save()
+
+    def _per_device(self, status: dict[str, Any], hours: float) -> None:
+        """The estimated meters (est_meters.py): air conditioners and the car."""
+        from .est_meters import meter_watts  # noqa: PLC0415
+
+        for key, w in meter_watts(self.hass, status).items():
+            if w:
+                self.device_totals[key] = round(self.device_totals.get(key, 0.0) + max(0.0, w) / 1000 * hours, 5)
 
     # ── adding up ──────────────────────────────────────────────────────────
 
@@ -215,6 +238,7 @@ class EnergyMeter:
         self._per_hour(day, local.hour, hours, house_w, detail, solar, car_w)
         self._per_part(day, rooms, hours, buy)
         self._per_outdoor(day, hours, buy, status)
+        self._per_device(status, hours)
         if NIGHT[0] <= local.hour < NIGHT[1] and house_w is not None:
             night = self.nights.setdefault(local.strftime("%Y-%m-%d"), {"n": 0, "house": 0.0, "parts": {}, "names": {}})
             n = night["n"]
