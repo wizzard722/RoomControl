@@ -241,6 +241,11 @@ Home Assistant's language (English, Dutch).
 | Light bundles | `custom:roomcontrol-bundles-card` | All light bundles of the house, or of the rooms you choose, per room. Option: only the ones that are on. |
 | Quick buttons | `custom:roomcontrol-actions-card` | All dim, Vacation, Leave, Home later (per person), Lock all, All off (tap twice) and your own switches, scripts or scenes. |
 | Status row | `custom:roomcontrol-chips-card` | One row of chips: rooms with light, motion, who is home, All dim, vacation or leave, alarm. On a phone it can be one row you swipe. |
+| Energy now | `custom:roomcontrol-energy-flow-card` | Sun → house → grid now, the car, the biggest users and the current per phase against the main fuse (red from 80%). |
+| Energy today | `custom:roomcontrol-energy-today-card` | Today's cost and kWh, share from the sun, returned, compared with yesterday, and use per hour (tap a bar). |
+| Solar panels | `custom:roomcontrol-solar-card` | Solar now and today, made and expected per hour, and the next 24 hours. Optional peak power (kWp) for a percentage. |
+| Electricity price | `custom:roomcontrol-price-card` | Price per hour for the next 24 hours with the cheapest blocks (choose hours per block and how many) and the dearest block. |
+| Car charging | `custom:roomcontrol-ev-card` | Is the car charging and how fast, battery level, full at, charged and cost this session, and planned charging. |
 
 Example in YAML:
 
