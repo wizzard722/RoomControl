@@ -99,18 +99,48 @@ class LearnStore:
     # ── brightness ─────────────────────────────────────────────────────────
 
     @callback
-    def record_brightness(self, area_id: str, lamp: str, hour: int, pct: float) -> None:
-        hours = self.room(area_id).setdefault("brightness", {}).setdefault(lamp, {})
-        avg, n = hours.get(str(hour), [pct, 0])
-        avg = pct if n == 0 else avg * (1 - BRIGHT_WEIGHT) + pct * BRIGHT_WEIGHT
-        hours[str(hour)] = [round(avg, 1), n + 1]
+    def record_brightness(self, area_id: str, lamp: str, hour: int, pct: float, person: str | None = None) -> None:
+        """Learn a brightness set by hand: for the household and, when known
+        (profile.py), for that person ("pbrightness": {person: {lamp: {hour}}})."""
+        targets = [self.room(area_id).setdefault("brightness", {}).setdefault(lamp, {})]
+        if person:
+            targets.append(self.room(area_id).setdefault("pbrightness", {}).setdefault(person, {}).setdefault(lamp, {}))
+        for hours in targets:
+            avg, n = hours.get(str(hour), [pct, 0])
+            avg = pct if n == 0 else avg * (1 - BRIGHT_WEIGHT) + pct * BRIGHT_WEIGHT
+            hours[str(hour)] = [round(avg, 1), n + 1]
         self._save()
 
-    def learned_pct(self, area_id: str, lamp: str, hour: int) -> int | None:
+    def learned_pct(self, area_id: str, lamp: str, hour: int, person: str | None = None) -> int | None:
+        """The person's learned level for this hour when there is one, else the household's."""
+        if person:
+            entry = self.room(area_id).get("pbrightness", {}).get(person, {}).get(lamp, {}).get(str(hour))
+            if entry and entry[1] >= BRIGHT_MIN_SAMPLES:
+                return int(min(100, max(1, round(entry[0]))))
         entry = self.room(area_id).get("brightness", {}).get(lamp, {}).get(str(hour))
         if not entry or entry[1] < BRIGHT_MIN_SAMPLES:
             return None
         return int(min(100, max(1, round(entry[0]))))
+
+    def person_counts(self, area_id: str) -> dict[str, dict[str, int]]:
+        """Per person: lamp-hours learned enough ("ready") and samples in all ("n") (panel)."""
+        out: dict[str, dict[str, int]] = {}
+        for person, lamps in self.room(area_id).get("pbrightness", {}).items():
+            entries = [e for hours in lamps.values() for e in hours.values()]
+            out[person] = {"ready": sum(1 for e in entries if e[1] >= BRIGHT_MIN_SAMPLES),
+                           "n": sum(e[1] for e in entries)}
+        return out
+
+    def person_levels(self, area_id: str, person: str) -> dict[str, dict[str, int]]:
+        """A person's learned levels per lamp and hour (enough samples only)."""
+        lamps = self.room(area_id).get("pbrightness", {}).get(person, {})
+        return {lamp: {h: int(round(e[0])) for h, e in hours.items() if e[1] >= BRIGHT_MIN_SAMPLES}
+                for lamp, hours in lamps.items()}
+
+    @callback
+    def forget_person(self, area_id: str, person: str) -> None:
+        if self.room(area_id).get("pbrightness", {}).pop(person, None) is not None:
+            self._save()
 
     def learned_count(self, area_id: str) -> int:
         """Lamp-hours with enough samples (panel)."""

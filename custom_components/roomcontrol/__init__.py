@@ -14,6 +14,7 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.helpers import config_validation as cv, entity_registry as er
 from homeassistant.helpers.start import async_at_started
+from homeassistant.util import dt as dt_util
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
@@ -203,6 +204,9 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     websocket_api.async_register_command(hass, ws_energy_bill)
     websocket_api.async_register_command(hass, ws_energy_usage)
     websocket_api.async_register_command(hass, ws_energy_coach)
+    websocket_api.async_register_command(hass, ws_departure)
+    websocket_api.async_register_command(hass, ws_walk)
+    websocket_api.async_register_command(hass, ws_profiles)
     websocket_api.async_register_command(hass, ws_battery_sim)
     websocket_api.async_register_command(hass, ws_battery_test)
     websocket_api.async_register_command(hass, ws_forget_learned)
@@ -421,6 +425,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     house_watch = HouseWatch(hass)
     _data(hass)["house_watch"] = house_watch
     house_watch.start()
+    from .departure import Departure  # noqa: PLC0415
+
+    departure = Departure(hass)
+    _data(hass)["departure"] = departure
+    departure.start()
+    from .walk import Walk  # noqa: PLC0415
+
+    walk = Walk(hass)
+    await walk.async_load()
+    _data(hass)["walk"] = walk
+    walk.start()
+
+    async def _walk_boot(_hass: HomeAssistant) -> None:
+        await walk.async_boot()
+
+    async_at_started(hass, _walk_boot)
     _setup_entity_id_prefix(hass, entry)
     return True
 
@@ -470,6 +490,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         _data(hass)["loaded"] = False
         if (house_watch := _data(hass).pop("house_watch", None)) is not None:
             house_watch.stop()
+        if (departure := _data(hass).pop("departure", None)) is not None:
+            departure.stop()
+        if (walk := _data(hass).pop("walk", None)) is not None:
+            walk.stop()
         if (full_control := _data(hass).pop("full_control", None)) is not None:
             full_control.stop()
         if (cover_memory := _data(hass).pop("cover_memory", None)) is not None:
@@ -1161,6 +1185,91 @@ async def ws_energy_coach(
         meter.dismissed = []
         meter._save()
     connection.send_result(msg["id"], {**meter.coach(), **result})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/departure",
+        vol.Optional("test"): bool,
+        vol.Optional("off"): bool,
+    }
+)
+@websocket_api.async_response
+async def ws_departure(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Departure check: what is on or open now; send a test message; "All off"."""
+    departure = _data(hass).get("departure")
+    if departure is None:
+        connection.send_result(msg["id"], {})
+        return
+    result: dict[str, Any] = {}
+    if msg.get("test"):
+        user = connection.user.id if connection.user else None
+        person = next((p for p in hass.states.async_entity_ids("person")
+                       if (st := hass.states.get(p)) is not None and user and st.attributes.get("user_id") == user), None)
+        result["sent"] = departure.run(person, test=True)
+    if msg.get("off"):
+        result["switched_off"] = await departure.switch_off()
+    connection.send_result(msg["id"], {**departure.status(), **result})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/walk",
+        vol.Required("area_id"): str,
+        vol.Optional("forget"): bool,
+    }
+)
+@callback
+def ws_walk(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Walk-ahead light: the routes learned into and out of a room."""
+    walk = _data(hass).get("walk")
+    if walk is None:
+        connection.send_result(msg["id"], {})
+        return
+    if msg.get("forget"):
+        walk.forget(msg["area_id"])
+    connection.send_result(msg["id"], walk.status(msg["area_id"]))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/profiles",
+        vol.Required("area_id"): str,
+        vol.Optional("forget"): str,
+    }
+)
+@callback
+def ws_profiles(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Comfort profiles: per person what was learned in a room, and who counts now."""
+    from .profile import profiles_cfg, who_in_room  # noqa: PLC0415
+
+    learn = _data(hass).get("learn")
+    area = msg["area_id"]
+    if learn is None:
+        connection.send_result(msg["id"], {})
+        return
+    if msg.get("forget"):
+        learn.forget_person(area, msg["forget"])
+    person, how = who_in_room(hass, area)
+    hour = str(dt_util.now().hour)
+    persons = {
+        p: {**c, "now": {lamp: hours.get(hour) for lamp, hours in learn.person_levels(area, p).items() if hours.get(hour)}}
+        for p, c in learn.person_counts(area).items()
+    }
+    connection.send_result(msg["id"], {"on": bool(profiles_cfg(hass).get("on")), "person": person, "how": how,
+                                       "persons": persons})
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/battery"})
