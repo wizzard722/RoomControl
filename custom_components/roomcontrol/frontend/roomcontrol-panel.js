@@ -45,7 +45,7 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
     container-type: inline-size;
   }
   .back-row, .al-tabs, .tabs, .grp-search, .grp-tools, .al-warn, .vr-span,
-  .al-hero, .al-tiles, .master-card, .picker-card, .grp.open,
+  .al-hero, .al-tiles, .al-timer, .ev-bar, .ev-bar-legend, .master-card, .picker-card, .grp.open,
   vr-room-debug, vr-room-analysis, .ev-dbg, .ov, .ea, .pl-body {
     grid-column: 1 / -1;
     min-width: 0;
