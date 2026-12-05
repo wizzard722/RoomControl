@@ -89,6 +89,16 @@ follows these rules; when a rule's state changes, update the tier ADR and
   version on top, and the text given for a GitHub release), even though
   the conversation is in Dutch. Every fix or feature that goes into a
   beta gets a line there.
+- **Release notes go in fragments, not in `## Unreleased`:** every PR adds
+  its own `changes/<topic>.md` (English, starting with a `### ` heading)
+  and does not edit `RELEASE_NOTES.md`, so PRs don't conflict. A follow-up
+  PR on the same topic edits that fragment. At a release,
+  `python tools/release_notes.py <version> "<name>"` writes the fragments
+  into `RELEASE_NOTES.md` and removes them (`changes/README.md`).
+- Tests run in parallel (`python tests/run_all.py`, `-j 1` for one at a
+  time). CI runs once per PR (pull_request), on pushes only for the
+  development branch and tags, and skips changes to only `.md`, `docs/`
+  or `changes/`.
 - **Always test every panel change at phone width** (360 px, with a
   viewport meta in the test page) as well as wide: nothing may stick out
   of its card, rows wrap instead. Report the phone-width result.
