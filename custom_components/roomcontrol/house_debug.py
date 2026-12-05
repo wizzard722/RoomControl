@@ -31,7 +31,7 @@ HOUSE = "__house__"
 # The options per page (Debug tab on Settings, Alarm, Energy and Charging station).
 PAGES: dict[str, list[str]] = {
     "settings": ["presence", "vacation", "dim", "smoke", "texts", "notify", "nspanel", "tags", "doorbell",
-                 "heating", "vacuum", "devices"],
+                 "heating", "vacuum", "devices", "departure"],
     "alarm": ["alarm"],
     "energy": ["contract", "plan", "rules", "ev", "sun"],
     "ev": ["ev"],  # the Charging station page's own Debug tab
@@ -43,7 +43,7 @@ ICONS = {
     "notify": "mdi:bell-outline", "nspanel": "mdi:tablet-dashboard", "tags": "mdi:nfc-variant",
     "doorbell": "mdi:doorbell", "heating": "mdi:radiator", "vacuum": "mdi:robot-vacuum",
     "devices": "mdi:power-plug-outline", "contract": "mdi:currency-eur", "plan": "mdi:calendar-clock", "rules": "mdi:script-text-outline",
-    "ev": "mdi:ev-station", "sun": "mdi:solar-power",
+    "ev": "mdi:ev-station", "sun": "mdi:solar-power", "departure": "mdi:home-export-outline",
 }
 
 

@@ -691,6 +691,9 @@ class RoomControlLight(LightEntity):
         self._last_motion_at: datetime = dt_util.utcnow()
         self._anomaly_sent: dict[str, datetime] = {}
         self._long_on_sent = False
+        # Walk-ahead light (walk.py): lit ahead, waiting for motion here.
+        self._walk: dict[str, Any] | None = None
+        self._walk_timer: CALLBACK_TYPE | None = None
         # Lamps whose brightness a person changed: RoomControl leaves their
         # brightness alone (lux control, schemer) for HAND_SET_MINUTES, or until they go off.
         self._hand_set: set[str] = set()
@@ -1029,7 +1032,10 @@ class RoomControlLight(LightEntity):
         the bundle's maximum), else the bundle's level."""
         top = self._auto_max_pct(lamp)
         if self._room.get(CONF_LEARN_BRIGHTNESS) and (learn := self._learn()) is not None:
-            learned = learn.learned_pct(self._area_id, lamp, dt_util.now().hour)
+            from .profile import who_in_room  # noqa: PLC0415
+
+            person, _how = who_in_room(self.hass, self._area_id)
+            learned = learn.learned_pct(self._area_id, lamp, dt_util.now().hour, person)
             if learned is not None:
                 return min(learned, top) if top else learned
         return top
@@ -1123,6 +1129,11 @@ class RoomControlLight(LightEntity):
         # A lamp switched on by anyone gets the daylight colour right away.
         old: State | None = event.data.get("old_state")
         new: State | None = event.data.get("new_state")
+        if new is not None and (old is None or new.state != old.state
+                                or new.attributes.get(ATTR_BRIGHTNESS) != old.attributes.get(ATTR_BRIGHTNESS)):
+            from .profile import note_operator  # noqa: PLC0415
+
+            note_operator(self.hass, self._area_id, new.context)  # who did it (comfort profiles)
         if smoke_active(self.hass):
             # Smoke: lamps stay as they are (full on), no Dim, level or colour.
             self._recompute()
@@ -2827,6 +2838,75 @@ class RoomControlLight(LightEntity):
         if learn.record_motion(self._area_id, now) and self._room.get(CONF_ANOMALY_ALERTS):
             self._notify("motion", "anomaly_motion")
 
+    def _person_name(self, person: str | None) -> str | None:
+        if not person:
+            return None
+        st = self.hass.states.get(person)
+        return (st.attributes.get("friendly_name") if st is not None else None) or person
+
+    # Walk-ahead light (walk.py).
+
+    @callback
+    def walk_ahead(self, src: str, pct: int | None, why: str, prev: str | None = None) -> bool:
+        """Someone is probably walking in from `src`: switch the motion lamps on
+        now, as motion here would. Off again without motion within walk.HOLD s."""
+        from .walk import HOLD  # noqa: PLC0415
+
+        detail: dict[str, Any] = {"src": src, "how": why}
+        if pct is not None:
+            detail["pct"] = pct
+        if prev:
+            detail["prev"] = prev
+        reason = self._motion_block_reason()
+        if reason is not None:
+            if reason != "already_on":
+                self._dbg("ignored", "walk_ahead", why=reason, **detail)
+            return False
+        off = [
+            e for e in self._motion_lamps()
+            if self._motion_ok(e) and ((st := self.hass.states.get(e)) is None or st.state != STATE_ON)
+        ]
+        if not off:
+            return False
+        blocked = self._alarm_blocked()
+        off = [e for e in off if e not in blocked]
+        if not off:
+            return False
+        self._on_by_motion = True  # like motion: off after the grace period without motion
+        self._dbg("on", "walk_ahead", off, **detail)
+        self.hass.async_create_task(self._async_call("turn_on", lamps=off))
+        if self._walk_timer is not None:
+            self._walk_timer()
+        self._walk = {"at": dt_util.utcnow(), "lamps": off, "src": src}
+        self._walk_timer = async_call_later(self.hass, HOLD, self._walk_check)
+        return True
+
+    @callback
+    def walk_motion(self) -> None:
+        """Motion here (an entry): the light lit ahead was right."""
+        if self._walk is None:
+            return
+        self._walk = None
+        if self._walk_timer is not None:
+            self._walk_timer()
+            self._walk_timer = None
+        if (walk := self.hass.data.get(DOMAIN, {}).get("walk")) is not None:
+            walk.result(self._area_id, True)
+
+    @callback
+    def _walk_check(self, _now: Any = None) -> None:
+        self._walk_timer = None
+        pending, self._walk = self._walk, None
+        if pending is None:
+            return
+        if (walk := self.hass.data.get(DOMAIN, {}).get("walk")) is not None:
+            walk.result(self._area_id, False)
+        if self._any_motion():
+            return
+        lamps = [e for e in pending["lamps"] if e in self._idle_lamps()]
+        if lamps:
+            self._auto_off("walk_ahead_miss", lamps=lamps)
+
     # Learned standard brightness.
 
     @callback
@@ -2854,8 +2934,12 @@ class RoomControlLight(LightEntity):
                 or self._recently_commanded(entity_id, BRIGHT_SETTLE + 5)
             ):
                 return
-            learn.record_brightness(self._area_id, entity_id, dt_util.now().hour, b / 255 * 100)
-            self._dbg("info", "brightness_learned", [entity_id], pct=round(b / 255 * 100))
+            from .profile import who_in_room  # noqa: PLC0415
+
+            person, how = who_in_room(self.hass, self._area_id)
+            learn.record_brightness(self._area_id, entity_id, dt_util.now().hour, b / 255 * 100, person)
+            extra = {"person": self._person_name(person), "how": how} if person else {}
+            self._dbg("info", "brightness_learned", [entity_id], pct=round(b / 255 * 100), **extra)
 
         self._bright_pending[entity_id] = async_call_later(self.hass, BRIGHT_SETTLE, _settled)
 
@@ -3986,6 +4070,9 @@ class RoomControlLight(LightEntity):
         entities = self.hass.data.get(DOMAIN, {}).get("entities", {})
         if entities.get(self._area_id) is self:
             del entities[self._area_id]
+        if self._walk_timer is not None:
+            self._walk_timer()
+            self._walk_timer = None
         for _ids, unsub in self._tracks.values():
             unsub()
         self._tracks.clear()
