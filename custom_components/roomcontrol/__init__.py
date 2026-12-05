@@ -192,6 +192,8 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     websocket_api.async_register_command(hass, ws_call_service)
     websocket_api.async_register_command(hass, ws_get_debug)
     websocket_api.async_register_command(hass, ws_plan)
+    websocket_api.async_register_command(hass, ws_energy_rules)
+    websocket_api.async_register_command(hass, ws_energy_rules_preview)
     websocket_api.async_register_command(hass, ws_predict)
     websocket_api.async_register_command(hass, ws_battery)
     websocket_api.async_register_command(hass, ws_energy_overview)
@@ -385,6 +387,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     _data(hass)["planner"] = planner
     await planner.async_load()
     planner.start()
+    from .energy_rules import EnergyRules  # noqa: PLC0415
+
+    energy_rules = EnergyRules(hass)
+    _data(hass)["energy_rules"] = energy_rules
+    await energy_rules.async_load()
+    energy_rules.start()
     from .energy_meter import EnergyMeter  # noqa: PLC0415
 
     meter = EnergyMeter(hass)
@@ -491,6 +499,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             energy.stop()
         if (planner := _data(hass).pop("planner", None)) is not None:
             planner.shutdown()
+        if (energy_rules := _data(hass).pop("energy_rules", None)) is not None:
+            energy_rules.shutdown()
         if (battery := _data(hass).pop("battery", None)) is not None:
             battery.shutdown()
         if (predictor := _data(hass).pop("predict", None)) is not None:
@@ -1188,6 +1198,38 @@ def ws_plan(
     """Energy → Plannen: the next 24 hours and the plan per flexible device."""
     planner = _data(hass).get("planner")
     connection.send_result(msg["id"], planner.status() if planner is not None else {"devices": [], "rows": []})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/energy_rules"})
+@callback
+def ws_energy_rules(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Energy → Regels: every rule, what it wants, who decides per device, and advice."""
+    rules = _data(hass).get("energy_rules")
+    if rules is None:
+        connection.send_error(msg["id"], "not_ready", "RoomControl is not loaded")
+        return
+    connection.send_result(msg["id"], rules.status())
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/energy_rules_preview", vol.Required("rule"): dict}
+)
+@callback
+def ws_energy_rules_preview(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Energy → Regels → new rule: what the rule would do over the next 24 hours."""
+    rules = _data(hass).get("energy_rules")
+    if rules is None:
+        connection.send_error(msg["id"], "not_ready", "RoomControl is not loaded")
+        return
+    connection.send_result(msg["id"], rules.preview(msg["rule"]))
 
 
 @websocket_api.websocket_command(

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Energy rules (step 1: advice only)
+
+- New tab **Rules** on the Energy page (Overview · Overview 2 · Planning · Rooms · Rules · Debug). You make your own energy rules with a four-step wizard: pick a template, pick the device, fill in when and what, then check.
+- Four templates: **Device on sun surplus** (on from a surplus of x kW for y minutes, off below a lower value, at most z hours a day), **Delay a device** (runs in the cheapest stretch before a time), **Negative price** (flexible devices on while the price is below a limit) and **Charge the car cheaply** (the cheapest hours before you leave, optionally with a melding in Home Assistant; advice only, because the charging station can't be switched).
+- In this version every rule gives **advice only**: RoomControl shows what a rule would do ("Advice now") and never switches a device for a rule. Automatic switching follows in a next version.
+- One decision per device, in a fixed order: safety (device unavailable, or a switch that may never go off) → switching by hand (goes first for a time you set, default 60 minutes) → rules (the list order is the priority) → Planning. "Why?" on each rule shows per device which layer won and which lost.
+- The check step shows what the rule would do over the next 24 hours, and warns when another rule acts on the same device.
+- A switch **Rules active** pauses all rules at once. Each rule shows how often it was active in the last 7 days.
+- Energy › Debug has a new option **Rules**: every change of a rule's wish and every new advice, with the reason.
+- Backend: `energy_rules.py` (settings `energy.rules`, `energy.rules_hold_min`, `energy.rules_paused`; store `roomcontrol.energy_rules`), websocket commands `roomcontrol/energy_rules` and `roomcontrol/energy_rules_preview`.
+
 ### Charging station: Debug tab like the other pages
 
 - The Charging station page has a **Debug** tab (Overview · Settings · Debug) instead of the old bug button in the page head. It uses the same house debug log as Settings, Alarm and Energy: "Now" (charging or not, kW), the past week with entries per day, and per entry what happened and why (charging started, stopped, kWh and cost).
