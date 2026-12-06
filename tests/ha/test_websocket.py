@@ -97,5 +97,5 @@ async def test_command_answers(hass: HomeAssistant, entry, area, command, payloa
     result = handler(hass, connection, msg)
     if asyncio.iscoroutine(result):
         await result
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert connection.send_result.called or connection.send_error.called or connection.send_message.called
