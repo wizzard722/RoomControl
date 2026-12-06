@@ -299,5 +299,15 @@
     "general": {
       "name": "General"
     }
+  },
+  "issues": {
+    "missing_entities": {
+      "title": "{room}: entities not found",
+      "description": "RoomControl is set up to use these entities in {room}, but Home Assistant does not have them (any more): {entities}.\n\nOpen the room in the RoomControl panel and remove or replace them, or bring the entities back (for example by reloading their integration). This message goes away by itself."
+    },
+    "missing_heating_selectors": {
+      "title": "Heating: schedule selector not found",
+      "description": "RoomControl switches heating schedules with these selectors, but Home Assistant does not have them (any more): {entities}.\n\nChoose another selector in the RoomControl panel (Heating), or create the helper again. This message goes away by itself."
+    }
   }
 }

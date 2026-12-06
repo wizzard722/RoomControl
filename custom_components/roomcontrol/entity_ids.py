@@ -50,7 +50,7 @@ def _device_name(hass: HomeAssistant, entity: Entity) -> str | None:
         # Translated device name ("General" / "Generiek"): IDs keep the
         # Dutch name they always had, whatever Home Assistant's language.
         return GENERAL_DEVICE_NAME
-    if device:
+    if device and device.name:
         return device.name
     if info.get("name"):
         return info["name"]

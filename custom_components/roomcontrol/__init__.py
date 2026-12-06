@@ -481,6 +481,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomControlConfigEntry) 
 
     async_at_started(hass, _walk_boot)
     _setup_entity_id_prefix(hass, entry)
+    from .repairs import async_setup_repairs  # noqa: PLC0415
+
+    async_setup_repairs(hass, entry)
     return True
 
 
@@ -520,6 +523,13 @@ def _bundle_version(name: str = "roomcontrol-panel.js") -> str:
             return hashlib.sha1(fh.read()).hexdigest()[:10]
     except OSError:
         return VERSION
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: RoomControlConfigEntry) -> None:
+    """The entry is deleted: remove its repair issues."""
+    from .repairs import async_clear_repairs  # noqa: PLC0415
+
+    async_clear_repairs(hass)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: RoomControlConfigEntry) -> bool:

@@ -8,6 +8,7 @@ from typing import Any
 
 from homeassistant.components.cover import (
     ATTR_POSITION,
+    CoverDeviceClass,
     CoverEntity,
     CoverEntityFeature,
 )
@@ -83,6 +84,8 @@ async def async_setup_entry(
 
 class RoomCover(RoomEntity, CoverEntity):
     """A group of the room's curtains (all of them, or one curtain group)."""
+
+    _attr_device_class = CoverDeviceClass.CURTAIN
 
     def __init__(self, area_id: str, group_id: str) -> None:
         self.area_id = area_id

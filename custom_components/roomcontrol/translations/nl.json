@@ -299,5 +299,15 @@
     "general": {
       "name": "Generiek"
     }
+  },
+  "issues": {
+    "missing_entities": {
+      "title": "{room}: entiteiten niet gevonden",
+      "description": "RoomControl gebruikt deze entiteiten in {room}, maar Home Assistant heeft ze niet (meer): {entities}.\n\nOpen de ruimte in het RoomControl-paneel en verwijder of vervang ze, of zorg dat de entiteiten terugkomen (bijvoorbeeld door hun integratie opnieuw te laden). Deze melding verdwijnt dan vanzelf."
+    },
+    "missing_heating_selectors": {
+      "title": "Verwarming: schemakeuze niet gevonden",
+      "description": "RoomControl wisselt verwarmingsschema's met deze keuzehelpers, maar Home Assistant heeft ze niet (meer): {entities}.\n\nKies een andere keuzehelper in het RoomControl-paneel (Verwarming), of maak de helper opnieuw aan. Deze melding verdwijnt dan vanzelf."
+    }
   }
 }

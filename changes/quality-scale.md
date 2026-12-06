@@ -7,3 +7,7 @@
 - Code: shared base entities (`entity.py`) and one typed runtime data object (`data.py`, `entry.runtime_data`). The General device's name is now translated (English "General", Dutch "Generiek"); entity IDs stay the same.
 - Entity names are translated (English and Dutch, after Home Assistant's language): e.g. "Alles dim" is "All dim" in English. Entity IDs do not change. Names you gave in the panel stay as they are.
 - Entity icons come from `icons.json` (with state icons, e.g. curtains closed); the Lock all button is found by the dashboard cards through a new attribute `roomcontrol_lock_all`.
+- New: **Repairs**. When a room uses a lamp, sensor, curtain, fan, lock or speaker that Home Assistant no longer has, or a heating schedule selector is gone, it shows under Settings → Repairs; it goes away by itself when fixed.
+- Diagnostics (Download diagnostics) now also hold the rooms and settings, what each room sees and wants now, and the newest debug log lines, with names and codes redacted.
+- Room curtains have device class Curtain; switches device class Switch.
+- Fix: a new entity could get an ID without the room name (e.g. `fan.roomcontrol_ventilator`) when its platform started before the room's light.

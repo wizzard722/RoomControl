@@ -58,9 +58,7 @@ rules:
     comment: "Partly done. Measure coverage (coverage.py over run_all.py) before setting a target."
   # Gold
   devices: done
-  diagnostics:
-    status: todo
-    comment: "Partly done (version, energy settings, outdoor units, estimated meters). Add rooms (redacted names), controller state, debug log."
+  diagnostics: done
   discovery-update-info:
     status: exempt
     comment: "Not a network device."
@@ -89,12 +87,8 @@ rules:
     status: todo
     comment: "Partly done. Add a few use cases."
   dynamic-devices: done
-  entity-category:
-    status: todo
-    comment: "Partly done. Review all entities."
-  entity-device-class:
-    status: todo
-    comment: "Partly done. Review cover / switch / button device classes."
+  entity-category: done
+  entity-device-class: done
   entity-disabled-by-default:
     status: done
     comment: "Reviewed: none are noisy; the panel and cards use every entity."
@@ -104,9 +98,7 @@ rules:
   reconfiguration-flow:
     status: exempt
     comment: "Nothing to reconfigure in the entry."
-  repair-issues:
-    status: todo
-    comment: "Use repair issues for e.g. a missing entity in a room or a missing RoomMind selector."
+  repair-issues: done
   stale-devices: done
   # Platinum
   async-dependency:

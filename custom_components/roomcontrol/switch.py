@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
-from homeassistant.components.switch import SwitchEntity
+from homeassistant.components.switch import SwitchDeviceClass, SwitchEntity
 from homeassistant.const import EntityCategory
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
@@ -184,6 +184,8 @@ async def async_setup_entry(
 class RoomDimSwitch(RoomEntity, SwitchEntity):
     """The room's 1% mode: on = lamps that are on go to 1%, lamps that go on burn at 1%."""
 
+    _attr_device_class = SwitchDeviceClass.SWITCH
+
     _attr_translation_key = "dim"
     _rc_id_name = "Dim"  # for the entity ID (entity_ids.py)
     _attr_entity_category = EntityCategory.CONFIG  # "Configuratie" on the device page
@@ -301,6 +303,8 @@ class AllDimSwitch(GeneralEntity, RestoreEntity, SwitchEntity):
     window starts and off when it ends; in between it can still be switched
     by hand. "Follows the alarm": Armed Home → all dim, Disarmed → all back
     (also at startup: the alarm's state then decides)."""
+
+    _attr_device_class = SwitchDeviceClass.SWITCH
 
     _attr_translation_key = "all_dim"
     _rc_id_name = "Alles dim"
@@ -500,6 +504,8 @@ def _clock_unique_id(key: str) -> str:
 class ClockSwitch(RoomControlEntity, SwitchEntity):
     """An alarm clock on or off; attributes say when it goes off next."""
 
+    _attr_device_class = SwitchDeviceClass.SWITCH
+
     _attr_entity_category = EntityCategory.CONFIG  # "Configuratie" on the device page
 
     def __init__(self, key: str) -> None:
@@ -575,6 +581,8 @@ class AnnounceSwitch(RoomEntity, SwitchEntity):
     """The room's speakers take part in announcements (Omroepen). Off: none
     of them; per speaker it can be set in the panel."""
 
+    _attr_device_class = SwitchDeviceClass.SWITCH
+
     _attr_translation_key = "announce"
     _rc_id_name = "Omroepen"
     _attr_entity_category = EntityCategory.CONFIG
@@ -629,6 +637,8 @@ class VacationSwitch(GeneralEntity, RestoreEntity, SwitchEntity):
     Without an alarm panel it is a plain switch, kept across restarts.
     Vakantie goes above Verlof: switching on, it switches Verlof off.
     hass.data "vacation" holds False, "home" (verlof) or "away" (vakantie)."""
+
+    _attr_device_class = SwitchDeviceClass.SWITCH
 
     _attr_translation_key = "vacation"
     _rc_id_name = "Vakantie"
@@ -721,6 +731,8 @@ class LeaveSwitch(GeneralEntity, RestoreEntity, SwitchEntity):
     not touched. Time slots, alarm clocks etc. set for Verlof count while it
     is on. Vakantie goes above it: when Vakantie comes on, Verlof goes off."""
 
+    _attr_device_class = SwitchDeviceClass.SWITCH
+
     _attr_translation_key = "leave"
     _rc_id_name = "Verlof"
     _attr_unique_id = f"{DOMAIN}_leave"
@@ -777,6 +789,8 @@ class LateHomeSwitch(GeneralEntity, RestoreEntity, SwitchEntity):
 
     Can be switched on and off at any time, also while the person is home;
     goes off by itself when they come home (from away to home)."""
+
+    _attr_device_class = SwitchDeviceClass.SWITCH
 
 
     def __init__(self, person: str) -> None:
@@ -862,6 +876,8 @@ def _lock_unique_id(area_id: str, entity_id: str, option: str) -> str:
 
 class LockOptionSwitch(RoomEntity, SwitchEntity):
     """One option of a lock: lock when nobody is home / its lock times."""
+
+    _attr_device_class = SwitchDeviceClass.SWITCH
 
     _attr_entity_category = EntityCategory.CONFIG  # "Configuratie" on the device page
 
