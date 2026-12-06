@@ -14,7 +14,7 @@ Gold rules are adopted where they fit RoomControl (translations, icons, diagnost
 
 ## Rules
 
-State on 2026-12-03 (version 4.0.7): 3 done · 5 partial · 10 todo · 3 exempt.
+State on 2026-12-06 (version 4.3.0): 18 done · 0 partial · 0 todo · 3 exempt.
 
 | Rule | What it asks | RoomControl | State |
 | --- | --- | --- | --- |

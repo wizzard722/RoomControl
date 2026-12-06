@@ -42,7 +42,16 @@ jobs:
             python -m venv .venv
             .venv/bin/pip install -r tests/requirements.txt
           fi
+      # Strict typing (quality scale, Platinum): the whole integration.
+      - name: Type check (mypy --strict)
+        run: .venv/bin/mypy
+      # Both test sets run under coverage.py; the measurements are combined below.
       - name: Run the tests
-        run: .venv/bin/python tests/run_all.py
+        run: RC_COVERAGE=1 .venv/bin/python tests/run_all.py
       - name: Run the pytest tests
-        run: .venv/bin/python -m pytest -q -p no:sugar
+        run: .venv/bin/python -m coverage run -p -m pytest -q -p no:sugar
+      # The floor only goes up: the quality scale asks for more than 95 %.
+      - name: Test coverage
+        run: |
+          .venv/bin/python -m coverage combine
+          .venv/bin/python -m coverage report --fail-under=88

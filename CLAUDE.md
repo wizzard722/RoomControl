@@ -78,8 +78,9 @@ look as above), then build the chosen one in the panel.
 ## Architecture decisions (ADRs)
 
 `docs/adr/` holds the ADRs. ADR-0001: RoomControl follows Home Assistant's
-Integration Quality Scale, target **Silver** (Gold rules where they fit:
-translations, icons, diagnostics, repair issues, docs). ADR-0002–0005 list
+Integration Quality Scale, target **Platinum** (all rules done or exempt;
+open: `test-coverage`, 89% of >95%). mypy --strict and the coverage floor run
+in CI: new code is fully typed and comes with tests. ADR-0002–0005 list
 every rule per tier with RoomControl's state; `custom_components/roomcontrol/
 quality_scale.yaml` holds the same state (done / todo / exempt). New code
 follows these rules; when a rule's state changes, update the tier ADR and

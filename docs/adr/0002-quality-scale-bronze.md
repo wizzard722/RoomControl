@@ -14,7 +14,7 @@ RoomControl meets every Bronze rule that applies. New code must not break a Bron
 
 ## Rules
 
-State on 2026-12-03 (version 4.0.7): 11 done · 1 partial · 4 todo · 4 exempt.
+State on 2026-12-06 (version 4.3.0): 16 done · 0 partial · 0 todo · 4 exempt.
 
 | Rule | What it asks | RoomControl | State |
 | --- | --- | --- | --- |

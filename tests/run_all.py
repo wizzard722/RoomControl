@@ -11,6 +11,7 @@ state. Results are printed in alphabetical order.
     python tests/run_all.py            # all
     python tests/run_all.py lux need   # only the tests whose name contains "lux" or "need"
     python tests/run_all.py -j 1       # one at a time
+    RC_COVERAGE=1 python tests/run_all.py   # under coverage.py (CI measures with the pytest tests)
 """
 from __future__ import annotations
 
@@ -29,7 +30,12 @@ def run_one(test: Path) -> tuple[str, bool, str, float]:
     """Run one test script; return (name, failed, output, seconds)."""
     start = time.time()
     try:
-        run = subprocess.run([sys.executable, str(test)], capture_output=True, text=True, timeout=TIMEOUT, cwd=HERE)
+        cmd, env = [sys.executable, str(test)], None
+        if os.environ.get("RC_COVERAGE"):
+            root = HERE.parent
+            cmd = [sys.executable, "-m", "coverage", "run", "-p", f"--source={root / 'custom_components' / 'roomcontrol'}", str(test)]
+            env = {**os.environ, "COVERAGE_FILE": str(root / ".coverage")}
+        run = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT, cwd=HERE, env=env)
         out = run.stdout + run.stderr
         bad = run.returncode != 0 or "Traceback" in out or any(line.startswith("FAIL") for line in out.splitlines())
     except subprocess.TimeoutExpired:

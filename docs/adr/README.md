@@ -12,14 +12,14 @@ Decisions about how RoomControl is built. Each ADR has a status, the context, th
 
 ## Quality scale at a glance
 
-State on 2026-12-03 (version 4.0.7), 54 rules: 17 done · 10 partial · 16 todo · 11 exempt.
+State on 2026-12-06 (version 4.3.0), 54 rules: 41 done · 0 partial · 1 todo · 12 exempt.
 
 | Tier | Done | Partial | Todo | Exempt |
 | --- | --- | --- | --- | --- |
-| Bronze | 11 | 1 | 4 | 4 |
-| Silver | 3 | 4 | 1 | 2 |
-| Gold | 3 | 5 | 10 | 3 |
-| Platinum | 0 | 0 | 1 | 2 |
+| Bronze | 16 | 0 | 0 | 4 |
+| Silver | 6 | 0 | 1 | 3 |
+| Gold | 18 | 0 | 0 | 3 |
+| Platinum | 1 | 0 | 0 | 2 |
 
 Open items (partial or todo), per tier:
 

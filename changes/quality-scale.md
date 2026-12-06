@@ -13,3 +13,4 @@
 - Fix: a new entity could get an ID without the room name (e.g. `fan.roomcontrol_ventilator`) when its platform started before the room's light.
 - RoomControl's entities now go unavailable when all the entities they follow are unavailable (room light, light bundles, curtains, fan, locks, Lock all, lock options), and come back with them.
 - README: new sections How RoomControl works, Use cases, Examples, Supported devices, Known limitations and Troubleshooting; the entities table is complete.
+- Code: the whole integration now passes `mypy --strict`, and CI checks it on every change. Tests run under coverage.py in CI (89% measured); the floor goes up step by step to the 95% the quality scale asks for.
