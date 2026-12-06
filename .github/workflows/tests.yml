@@ -54,4 +54,4 @@ jobs:
       - name: Test coverage
         run: |
           .venv/bin/python -m coverage combine
-          .venv/bin/python -m coverage report --fail-under=88
+          .venv/bin/python -m coverage report --precision=2 --fail-under=95

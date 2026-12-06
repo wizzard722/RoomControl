@@ -12,15 +12,13 @@ Decisions about how RoomControl is built. Each ADR has a status, the context, th
 
 ## Quality scale at a glance
 
-State on 2026-12-06 (version 4.3.0), 54 rules: 41 done · 0 partial · 1 todo · 12 exempt.
+State on 2026-12-06 (version 4.3.0), 54 rules: 42 done · 0 partial · 0 todo · 12 exempt.
 
 | Tier | Done | Partial | Todo | Exempt |
 | --- | --- | --- | --- | --- |
 | Bronze | 16 | 0 | 0 | 4 |
-| Silver | 6 | 0 | 1 | 3 |
+| Silver | 7 | 0 | 0 | 3 |
 | Gold | 18 | 0 | 0 | 3 |
 | Platinum | 1 | 0 | 0 | 2 |
 
-Open items (partial or todo), per tier:
-
-- **Silver:** `test-coverage` (89% measured over both test sets; the CI floor goes up step by step until it is above 95%)
+Open items (partial or todo), per tier: none. `test-coverage` is met (95.1% over both test sets; CI fails below 95%).

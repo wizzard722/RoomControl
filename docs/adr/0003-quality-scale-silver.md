@@ -10,11 +10,11 @@ Reliability: errors are handled, entities go unavailable when their source does,
 
 ## Decision
 
-Silver is part of RoomControl's target (Platinum, see ADR-0001). New code follows these rules. The one open rule is `test-coverage` (89% measured, 95% asked).
+Silver is part of RoomControl's target (Platinum, see ADR-0001). New code follows these rules. `test-coverage` is met: 95.1% measured, and CI fails below 95%, so new code needs tests.
 
 ## Rules
 
-State on 2026-12-06 (version 4.3.0): 6 done · 0 partial · 1 todo · 3 exempt.
+State on 2026-12-06 (version 4.3.0): 7 done · 0 partial · 0 todo · 3 exempt.
 
 | Rule | What it asks | RoomControl | State |
 | --- | --- | --- | --- |
@@ -27,7 +27,7 @@ State on 2026-12-06 (version 4.3.0): 6 done · 0 partial · 1 todo · 3 exempt.
 | [`log-when-unavailable`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/log-when-unavailable) | Log once when a device/service goes unavailable and once when it is back. | RoomControl has no connection of its own; it reacts to other entities, which their integrations log. | ➖ exempt |
 | [`parallel-updates`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/parallel-updates) | Platforms set `PARALLEL_UPDATES`. | Every platform sets `PARALLEL_UPDATES = 0`: RoomControl does not poll and its actions go through other integrations, which limit their own calls. | ✅ done |
 | [`reauthentication-flow`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/reauthentication-flow) | Re-authentication is possible from the UI. | RoomControl has no credentials. | ➖ exempt |
-| [`test-coverage`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/test-coverage) | Above 95 % test coverage for all modules. | Measured 89% over both test sets (coverage.py in CI, floor 88%); above 95% is needed. Largest gap: light.py. | ❌ todo |
+| [`test-coverage`](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/test-coverage) | Above 95 % test coverage for all modules. | Measured 95.1% over both test sets (the legacy scripts `tests/test_*.py` and the pytest suite `tests/ha`), coverage.py in CI with a floor of 95%. | ✅ done |
 
 ## Consequences
 

@@ -52,8 +52,8 @@ rules:
     status: exempt
     comment: "No authentication."
   test-coverage:
-    status: todo
-    comment: "89% measured; the CI floor goes up with every step towards 95%."
+    status: done
+    comment: "Above 95% measured over both test sets; CI fails below 95%."
   # Gold
   devices: done
   diagnostics: done

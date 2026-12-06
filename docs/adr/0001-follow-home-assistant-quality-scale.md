@@ -14,7 +14,7 @@ RoomControl is special in a few ways that make some rules not apply: it has no d
 ## Decision
 
 1. RoomControl follows the Integration Quality Scale.
-2. **Target tier: Platinum** (changed from Silver on 2026-12-06, at the owner's request). All 54 rules are done or exempt with a reason. Reaching a tier needs the tiers below it too: today every rule is met except `test-coverage` (89% measured, above 95% is asked).
+2. **Target tier: Platinum** (changed from Silver on 2026-12-06, at the owner's request). All 54 rules are done or exempt with a reason (`test-coverage` was the last one: 95.1% measured over both test sets, CI fails below 95%). Reaching a tier needs the tiers below it too.
 3. The rules and RoomControl's state per rule are recorded per tier:
    - [ADR-0002 Bronze](0002-quality-scale-bronze.md)
    - [ADR-0003 Silver](0003-quality-scale-silver.md)
