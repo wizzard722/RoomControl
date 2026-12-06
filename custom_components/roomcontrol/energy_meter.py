@@ -793,7 +793,9 @@ class EnergyMeter:
         phase_rows = []
         for p, d in detail.items():
             amps = max(d.get("consumed") or 0.0, d.get("produced") or 0.0) / VOLT
+            house_p = phases.get(p)
             phase_rows.append({"phase": p, "amps": round(amps, 1),
+                               "watts": None if house_p is None else round(house_p),
                                "rooms": [a for a, r in rooms.items() if (r.get("phase") or "L1") == p]})
         warning = None
         if car and not car.get("charging") and detail:

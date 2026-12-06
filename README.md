@@ -275,11 +275,10 @@ The panel is available in **English** and **Dutch**. It follows Home Assistant's
 
 With energy management on, the home page shows the house, energy and the car in one place:
 
-- **Home now**: power flows from the sun and the grid to the house and on to the car. Moving lines show the direction, also back to the grid when the sun gives more than the house uses (in the sun's colour).
-  - The **grid** circle shows the power now and today's kWh from and back to the grid. Its rim shows the split in percent.
-  - The **sun** circle shows the power now and the kWh made today.
-  - The **house** circle shows how much comes from the sun and how much from the grid, in kW and percent, with its rim split the same way.
-  - Below the flow there is a tile per room with its power and light. Tap a tile to open the room.
+- **Home now**: a compact overview.
+  - A strip of small meters: **Sun** (power now and kWh today, only with solar panels), **Grid** (import ↓ or export ↑ now and today's kWh; the ring shows the split, export in the sun's colour), **House** (use now and how much comes from the sun and the grid) and **Phases** (the use per phase; each part of the ring fills up against the main fuse and turns amber from 70 % and red from 90 %).
+  - **Active**: a tile per room with the light on or using power, with its use, light level and small switch icons for its light bundles and switches. Tap a tile for the biggest users, today's kWh and cost, and a button to open the room.
+  - **Energy rules**: each rule with what it does now, Auto or Advice and an on/off switch. Tap a rule for the details and the mode; Edit opens the Rules tab.
 - **EV charging**: battery level, charging now or the planned start, and when it will be full.
 - **Today**: kWh used, cost and the share from the sun. The arrow folds out the cost per day for this month.
 - **Next 24 hours**: the Planning chart with price, expected sun and expected use.

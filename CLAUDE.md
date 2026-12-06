@@ -54,9 +54,12 @@ The user approved this layout; new screens and settings follow it.
    action buttons (Dim · Overnemen · Alles uit), a visual (floor plan),
    then "Straks" (upcoming) and "Wat er gebeurde" (recent, with reason).
    The panel home page (mockup C, Dec 2026) is `vr-settings` with
-   `page="home"` (`_renderHomeC`): "Huis nu" (SVG energy flow with moving
-   dashes for direction, export in the sun colour, rings with today's kWh
-   and split rims; room tiles = overview only, tap opens the room), EV card,
+   `page="home"` (`_renderHomeC`): "Huis nu" (Dec 2026 compact, mockup B:
+   meter strip Zon · Net · Huis · Fasen with small split rings, export in
+   the sun colour; group "Actief" = rooms with light on or ≥ 1 W, tiles with
+   switch icons (bundles amber, switches blue) and tap to fold out details
+   + "Ruimte openen"; energy rules with on/off switch, fold out, Bewerken →
+   Rules tab via `open-view` detail `tab`; styles `.hb-*`), EV card,
    Today (folds out cost per day) and the Planning 24-hour chart
    (`_renderPlanChart`); events `open-room` / `open-view`. Below it the
    panel shows tabs Ruimten (room cards, light control) · Apparaten
