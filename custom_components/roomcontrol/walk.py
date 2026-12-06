@@ -34,7 +34,7 @@ from datetime import datetime, timedelta
 import logging
 from typing import Any
 
-from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.storage import Store
@@ -270,7 +270,7 @@ class Walk:
             return []
 
     @callback
-    def _on_change(self, event: Event) -> None:
+    def _on_change(self, event: Event[EventStateChangedData]) -> None:
         old, new = event.data.get("old_state"), event.data.get("new_state")
         if new is None:
             return

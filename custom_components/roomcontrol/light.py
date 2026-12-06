@@ -19,17 +19,17 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 import logging
 import types
-from typing import Any
+from typing import Any, cast
 
 from homeassistant.components.light import (
     ATTR_BRIGHTNESS,
     ATTR_COLOR_TEMP_KELVIN,
     ATTR_HS_COLOR,
-    ColorMode,
     LightEntity,
 )
+from homeassistant.components.light.const import ColorMode
 from homeassistant.const import ATTR_ENTITY_ID, STATE_ON
-from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, State, callback
+from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, State, callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -333,7 +333,7 @@ async def async_setup_entry(
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_CONFIG_UPDATED, _sync_rooms))
 
     @callback
-    def _on_area_event(event: Event) -> None:
+    def _on_area_event(event: Event[Any]) -> None:
         action = event.data.get("action")
         area_id = event.data.get("area_id")
         if not area_id:
@@ -415,7 +415,7 @@ def _group_entity_id(hass: HomeAssistant, ent_reg: er.EntityRegistry, entity: La
     # Suggested ID: used for a new bundle, and stored in the registry so Home
     # Assistant's "recreate entity ID" gives this ID too.
     entity.entity_id = wanted
-    current = ent_reg.async_get_entity_id("light", DOMAIN, entity.unique_id)
+    current = ent_reg.async_get_entity_id("light", DOMAIN, entity.unique_id or "")
     if current is None:
         return
     if current == wanted or current.startswith(f"light.{DOMAIN}_"):
@@ -477,8 +477,7 @@ class LampGroupLight(RoomEntity, LightEntity):
             return self.group_id
         return (found[1].get("name") or "").strip() or f"Groep {found[0] + 1}"
 
-    @property
-    def translation_placeholders(self) -> dict[str, str]:
+    def _placeholders(self) -> dict[str, str]:
         found = self._group()
         return {"number": str(found[0] + 1) if found else ""}
 
@@ -572,10 +571,10 @@ async def async_load_fans_applied(hass: HomeAssistant) -> None:
     """At start-up: the fans RoomControl had on before the restart."""
     from homeassistant.helpers.storage import Store  # noqa: PLC0415
 
-    store = Store(hass, 1, FAN_STORE_KEY)
+    store: Store[dict[str, Any]] = Store(hass, 1, FAN_STORE_KEY)
     rc_data(hass)["fan_store"] = store
     data = await store.async_load() or {}
-    acts = data.get("acts") if isinstance(data.get("acts"), dict) else {}
+    acts: dict[str, Any] = data["acts"] if isinstance(data.get("acts"), dict) else {}
     restored: dict[FanKey, dict[str, Any]] = {
         tuple(k): {} for k in data.get("on", []) if isinstance(k, list) and k
     }
@@ -591,7 +590,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
     @property
     def name(self) -> str | None:
         """The name given to the room's lamp group, or None (= the room's name)."""
-        if self.hass is None:
+        if getattr(self, "hass", None) is None:
             return None
         return (self._room.get(CONF_LIGHTS_NAME) or "").strip() or None
 
@@ -629,7 +628,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         self._lux_last_adjust: datetime | None = None
         # Fan: the activity is shared by all rooms using the same fans (see
         # fan_activity.py); this is the key of the fans this room last drove.
-        self._fan_key: FanKey | None = None
+        self._fan_key: FanKey | None = None  # None until the first update
         # Fan by temperature: speed wanted now (None = temperature not in range)
         self._fan_temp_pct: int | None = None
         # Last non-transitional alarm state, so disarmed → arming → armed_home counts.
@@ -720,7 +719,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
 
     @callback
     def _track(
-        self, key: str, entity_ids: list[str], handler: Callable[[Event], None]
+        self, key: str, entity_ids: list[str], handler: Callable[[Event[EventStateChangedData]], None]
     ) -> bool:
         """Track state changes of `entity_ids` under `key`; True if it changed."""
         ids = tuple(e for e in entity_ids if e)
@@ -790,7 +789,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
     def _bundle(self, lamp: str) -> dict[str, Any] | None:
         for group in self._room.get(CONF_GROUPS, []) or []:
             if lamp in (group.get("lights") or []):
-                return group
+                return cast("dict[str, Any]", group)
         return None
 
     def _bopt(self, lamp: str, key: str, fallback: Any) -> Any:
@@ -831,7 +830,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         """The slot runs and its Dim time ("dim_at") has come: Dim until it ends."""
         dim = self._hm(slot.get("dim_at"))
         part = self._slot_part(slot, now, phase) if dim is not None else None
-        if part is None:
+        if part is None or dim is None:
             return False
         start = slot.get("start") or {}
         s_ref = (self._hm(start.get("time")) or 0) if start.get("type", "time") == "time" else 12 * 60
@@ -919,7 +918,8 @@ class RoomControlLight(RoomControlEntity, LightEntity):
             self._on_by_motion = False
             self._auto_on("own times", lamps=started, levels=self._phase_levels(started))
             acted = True
-        is_on = lambda e: (st := self.hass.states.get(e)) is not None and st.state == STATE_ON  # noqa: E731
+        def is_on(e: str) -> bool:
+            return (st := self.hass.states.get(e)) is not None and st.state == STATE_ON
         ended = [e for e in previous - active if is_on(e)]
         if ended:
             if self._any_motion() and (self._sun_down() or self._is_dark()):
@@ -1138,7 +1138,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         }
 
     @callback
-    def _on_member_change(self, event: Event) -> None:
+    def _on_member_change(self, event: Event[EventStateChangedData]) -> None:
         # A lamp switched on by anyone gets the daylight colour right away.
         old: State | None = event.data.get("old_state")
         new: State | None = event.data.get("new_state")
@@ -1172,7 +1172,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
             brightness = new.attributes.get(ATTR_BRIGHTNESS)
             if not isinstance(brightness, (int, float)) or brightness / 255 * 100 > 1.5:
                 if new.entity_id not in self._dim_saved:
-                    self._dim_remember(new.entity_id, brightness if isinstance(brightness, (int, float)) else 255)
+                    self._dim_remember(new.entity_id, int(brightness) if isinstance(brightness, (int, float)) else 255)
                 kelvin = self._kelvin_for(new.entity_id) if new.entity_id in self._daylight_members() else None
                 self.hass.async_create_task(self._async_adjust(new.entity_id, kelvin, 1))
         elif new is not None and new.state == STATE_ON and (old is None or old.state != STATE_ON):
@@ -1180,7 +1180,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
             if kelvin is not None:
                 wanted = self._colour_data(new.entity_id, kelvin)
                 if all(
-                    tuple(new.attributes.get(k)) == tuple(v) if isinstance(v, tuple) else new.attributes.get(k) == v
+                    tuple(new.attributes.get(k) or ()) == tuple(v) if isinstance(v, tuple) else new.attributes.get(k) == v
                     for k, v in wanted.items()
                     if new.attributes.get(k) is not None
                 ) and any(new.attributes.get(k) is not None for k in wanted):
@@ -1257,7 +1257,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         the right brightness and colour)."""
         wanted = rc_data(self.hass).get("wanted", {}).get(entity_id) or {}
         at = wanted.get("at")
-        return bool(at) and (dt_util.utcnow() - at).total_seconds() < seconds
+        return at is not None and (dt_util.utcnow() - at).total_seconds() < seconds
 
     @callback
     def _on_config_updated(self) -> None:
@@ -1297,7 +1297,8 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         if prev is None:
             return
         members = set(self._members)
-        is_on = lambda e: (st := self.hass.states.get(e)) is not None and st.state == STATE_ON  # noqa: E731
+        def is_on(e: str) -> bool:
+            return (st := self.hass.states.get(e)) is not None and st.state == STATE_ON
 
         removed = (prev - now) & members
         if removed:
@@ -1374,7 +1375,8 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         levels = self._phase_levels(lamps)
         changed: dict[str, int] = {}
         for e, pct in levels.items():
-            have = self.hass.states.get(e).attributes.get(ATTR_BRIGHTNESS)
+            st = self.hass.states.get(e)
+            have = st.attributes.get(ATTR_BRIGHTNESS) if st is not None else None
             have_pct = round(have * 100 / 255) if isinstance(have, (int, float)) else None
             if have_pct is None or abs(have_pct - pct) >= 2:
                 changed[e] = pct
@@ -1661,7 +1663,10 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         from .room_switches import room_switches  # noqa: PLC0415
 
         room = self._room
-        name_of = lambda e: ((st := self.hass.states.get(e)) and st.attributes.get("friendly_name")) or e  # noqa: E731
+        def name_of(e: str) -> str:
+            st = self.hass.states.get(e)
+            return str((st.attributes.get("friendly_name") if st else None) or e)
+
         out: list[dict[str, Any]] = []
         grouped: set[str] = set()
         for index, group in enumerate(room.get(CONF_GROUPS, []) or []):
@@ -1758,7 +1763,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
             open_at = self._covers_open_at()
             if open_at is not None and open_at[0] == "time":
                 for offset in (0, 1):
-                    add(at_time("%02d:%02d" % divmod(open_at[1], 60), now + timedelta(days=offset)), "covers_open", [])
+                    add(at_time("%02d:%02d" % divmod(open_at[1] or 0, 60), now + timedelta(days=offset)), "covers_open", [])
             elif open_at is not None:
                 add(sun_at("next_rising"), "covers_open", [])
             close_at = self._room.get(CONF_COVERS_CLOSE_AT)
@@ -1825,7 +1830,8 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         blocked = self._alarm_blocked()
         lux_ctrl = set(self._lux_control_lamps())
         motion_lamps = set(self._motion_lamps())
-        is_on = lambda e: (st := self.hass.states.get(e)) is not None and st.state == STATE_ON  # noqa: E731
+        def is_on(e: str) -> bool:
+            return (st := self.hass.states.get(e)) is not None and st.state == STATE_ON
         bundles = []
         for index, group in enumerate(room.get(CONF_GROUPS, []) or []):
             lamps = [e for e in group.get("lights", []) or [] if e in self._members]
@@ -2042,7 +2048,8 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         ]
         if not lamps:
             return False
-        is_on = lambda e: (st := self.hass.states.get(e)) is not None and st.state == STATE_ON  # noqa: E731
+        def is_on(e: str) -> bool:
+            return (st := self.hass.states.get(e)) is not None and st.state == STATE_ON
         off = [
             e for e in lamps
             if not is_on(e) and (st := self.hass.states.get(e)) is not None and st.state not in ("unavailable", "unknown")
@@ -2096,7 +2103,8 @@ class RoomControlLight(RoomControlEntity, LightEntity):
             if self._phase() != "light" and self._keep_evening_on():
                 return True
             lamps = self._evening_lamps()
-            is_on = lambda e: (st := self.hass.states.get(e)) is not None and st.state == STATE_ON  # noqa: E731
+            def is_on(e: str) -> bool:
+                return (st := self.hass.states.get(e)) is not None and st.state == STATE_ON
             if lamps and not any(is_on(e) for e in lamps):
                 self._auto_on("time slot", lamps=lamps, levels=self._phase_levels(lamps))
                 return True
@@ -2114,7 +2122,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         return False
 
     @callback
-    def _on_presence_change(self, _event: Event) -> None:
+    def _on_presence_change(self, _event: Event[EventStateChangedData]) -> None:
         self._evaluate_covers()
         self._evaluate_conditions()
         if self._lux_cancel_ok():
@@ -2141,7 +2149,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         return lamps
 
     @callback
-    def _on_door_change(self, event: Event) -> None:
+    def _on_door_change(self, event: Event[EventStateChangedData]) -> None:
         """A door opened: switch on the chosen groups if it is dark enough."""
         old: State | None = event.data.get("old_state")
         new: State | None = event.data.get("new_state")
@@ -2166,7 +2174,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         self.hass.async_create_task(self._async_call("turn_on", lamps=off))
 
     @callback
-    def _on_lock_change(self, event: Event) -> None:
+    def _on_lock_change(self, event: Event[EventStateChangedData]) -> None:
         """A lock of the room changed: into the debug log (who did it is not known)."""
         old: State | None = event.data.get("old_state")
         new: State | None = event.data.get("new_state")
@@ -2226,7 +2234,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         open_at = self._covers_open_at()
         if open_at is not None and open_at[0] == "time":
             now = dt_util.now()
-            if now.hour * 60 + now.minute < open_at[1]:
+            if now.hour * 60 + now.minute < (open_at[1] or 0):
                 return True  # not yet the opening time
             if self._sun_rising():
                 return False  # morning, opening time passed: open (even if still dark)
@@ -2259,7 +2267,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         def _at_time(_now: Any) -> None:
             self._evaluate_covers()
 
-        hour, minute = divmod(open_at[1], 60)
+        hour, minute = divmod(open_at[1] or 0, 60)
         self._cancel_cover_time = async_track_time_change(self.hass, _at_time, hour=hour, minute=minute, second=1)
 
     @callback
@@ -2335,7 +2343,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
             self._cancel_lux_interval = None
 
     @callback
-    def _on_lux_change(self, _event: Event) -> None:
+    def _on_lux_change(self, _event: Event[EventStateChangedData]) -> None:
         self._lux_response()
         self._regulate_lux()
 
@@ -2469,7 +2477,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         pairs = [(x[3], x[4]) for x in samples if x[3] is not None and x[4] is not None]
         if len(pairs) >= 5:
             hits = sum(1 for p, m in pairs if abs(p - m) <= max(5.0, 0.3 * abs(m)))
-            certainty = round(hits / len(pairs) * 100)
+            certainty: int | None = round(hits / len(pairs) * 100)
         else:
             certainty = round(len(lat_all) / len(samples) * 100) if samples else None
         sure = len(lat_all) >= LUX_MODEL_MIN and certainty is not None and certainty >= LUX_MODEL_SURE
@@ -2524,7 +2532,8 @@ class RoomControlLight(RoomControlEntity, LightEntity):
             return
         if abs(lux - target) <= target * LUX_CONTROL_DEADBAND:
             return
-        is_on = lambda e: (st := self.hass.states.get(e)) is not None and st.state == STATE_ON  # noqa: E731
+        def is_on(e: str) -> bool:
+            return (st := self.hass.states.get(e)) is not None and st.state == STATE_ON
         on = [e for e in lamps if is_on(e)]
         off = [e for e in lamps if not is_on(e)]
         fixed = self._fixed_levels()
@@ -2533,7 +2542,8 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         adjustable = [e for e in on if e not in fixed and not self._lamp_dimmed(e)]
         levels = [
             b for e in adjustable
-            if isinstance(b := self.hass.states.get(e).attributes.get(ATTR_BRIGHTNESS), (int, float))
+            if (st_e := self.hass.states.get(e)) is not None
+            and isinstance(b := st_e.attributes.get(ATTR_BRIGHTNESS), (int, float))
         ]
         current = sum(levels) / len(levels) if levels else 255
         # Lux control never makes lamps brighter than their bundle's maximum.
@@ -2649,7 +2659,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         return any(self._slot_part(slot, now, phase) is not None for slot in slots)
 
     @callback
-    def _on_motion_change(self, event: Event) -> None:
+    def _on_motion_change(self, event: Event[EventStateChangedData]) -> None:
         """Any sensor on → lights on; only when all are off does the timer start."""
         new: State | None = event.data.get("new_state")
         if new is None:
@@ -2796,7 +2806,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         )
 
     @callback
-    def _on_media_change(self, _event: Event) -> None:
+    def _on_media_change(self, _event: Event[EventStateChangedData]) -> None:
         self._check_idle()
         self._recompute()
         self.async_write_ha_state()
@@ -3204,7 +3214,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
                 # the rest of the run-on time and then off.
                 now_pct = next((int(p) for st in on if isinstance(p := st.attributes.get("percentage"), (int, float))), 1)
                 since = dt_util.parse_datetime(info.get("since") or "") or dt_util.utcnow()
-                steps = next((st for r in rooms if r._fan_motion_enabled() and (st := r._fan_steps())), [])
+                steps = next((fs for r in rooms if r._fan_motion_enabled() and (fs := r._fan_steps())), [])
                 step = int(info["step"]) if isinstance(info.get("step"), int) else 0
                 pct = int(info["pct"]) if isinstance(info.get("pct"), (int, float)) else now_pct
                 act = acts[key] = FanActivity(since=since, steps=steps, pct=pct, step=min(step, len(steps)))
@@ -3214,7 +3224,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
                 _LOGGER.debug("%s: fans %s still on after a restart, activity resumed at step %s", self.entity_id, key, act.step)
         if motion:
             if act is None:
-                steps = next((st for r in rooms if r._fan_motion_enabled() and (st := r._fan_steps())), [])
+                steps = next((fs for r in rooms if r._fan_motion_enabled() and (fs := r._fan_steps())), [])
                 act = acts[key] = FanActivity(since=dt_util.utcnow(), steps=steps)
                 _LOGGER.debug("%s: fan activity started for %s", self.entity_id, key)
             elif not act.cancel_end and act.stepping:
@@ -3301,7 +3311,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         lo, speed = room.get(CONF_FAN_TEMP_MIN), room.get(CONF_FAN_TEMP_SPEED)
         if not sensor or not self._fans():
             return None
-        if not all(isinstance(v, (int, float)) for v in (lo, speed)) or speed <= 0:
+        if not isinstance(lo, (int, float)) or not isinstance(speed, (int, float)) or speed <= 0:
             return None
         return sensor, float(lo), int(min(100, speed))
 
@@ -3323,7 +3333,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         self._fan_temp_eval(write=False)
 
     @callback
-    def _on_fan_presence_change(self, _event: Event) -> None:
+    def _on_fan_presence_change(self, _event: Event[EventStateChangedData]) -> None:
         if not anyone_home(self.hass) and self._activity_since is not None:
             self._fan_stop_activity()
         self._fan_temp_eval(write=False)
@@ -3332,7 +3342,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
             self.async_write_ha_state()
 
     @callback
-    def _on_fan_temp_change(self, _event: Event) -> None:
+    def _on_fan_temp_change(self, _event: Event[EventStateChangedData]) -> None:
         self._fan_temp_eval()
 
     @callback
@@ -3381,7 +3391,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
                 return
             applied[key] = target
             _LOGGER.debug("%s: fans %s to %s%%", self.entity_id, fans, target)
-            call = ("set_percentage", {ATTR_ENTITY_ID: fans, "percentage": target})
+            call: tuple[str, dict[str, Any]] = ("set_percentage", {ATTR_ENTITY_ID: fans, "percentage": target})
         else:
             was_applied = applied.pop(key, None) is not None
             if not force_off and (not was_applied or self._manual):
@@ -3429,7 +3439,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
             del self._tracks["fan_control_tick"]
 
     @callback
-    def _on_fan_state(self, _event: Event) -> None:
+    def _on_fan_state(self, _event: Event[EventStateChangedData]) -> None:
         # Give a command of RoomControl a moment to arrive before checking.
         async_call_later(self.hass, FAN_CONTROL_GRACE, self._fan_enforce_cb)
 
@@ -3478,7 +3488,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         applied = data.setdefault("fan_applied", {})
         if target is None:
             applied.pop(fan_key(fans), None)
-            call = ("turn_off", {ATTR_ENTITY_ID: wrong})
+            call: tuple[str, dict[str, Any]] = ("turn_off", {ATTR_ENTITY_ID: wrong})
         else:
             if want is not None:
                 applied[fan_key(fans)] = want
@@ -3632,7 +3642,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
                 self._idle_off_at = dt_util.utcnow()
 
     @callback
-    def _on_sun_change(self, event: Event) -> None:
+    def _on_sun_change(self, event: Event[EventStateChangedData]) -> None:
         self._evaluate_covers()
         own = self._evaluate_own_times()  # slots that start at schemer/donker or end at sunrise
         if not self._evaluate_conditions() and not own:
@@ -3648,7 +3658,8 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         """The vacuum's alarm hold started or ended: apply the alarm state as it counts now."""
         alarm = self._alarm_entity()
         if alarm and self._alarm_started:
-            self._on_alarm_change(types.SimpleNamespace(data={"new_state": self.hass.states.get(alarm)}))
+            self._on_alarm_change(cast("Event[EventStateChangedData]", types.SimpleNamespace(
+                data={"new_state": self.hass.states.get(alarm)})))
 
     @staticmethod
     def _settled(state: State | None) -> str | None:
@@ -3657,7 +3668,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         return state.state
 
     @callback
-    def _on_alarm_change(self, event: Event) -> None:
+    def _on_alarm_change(self, event: Event[EventStateChangedData]) -> None:
         new = self._settled(event.data.get("new_state"))
         if new is None:
             return  # arming/pending/unavailable: wait for the settled state
@@ -3920,7 +3931,8 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         to_dim: dict[int, list[str]] = {}
         for e in entering:
             if is_on(e):
-                b = self.hass.states.get(e).attributes.get(ATTR_BRIGHTNESS)
+                st_e = self.hass.states.get(e)
+                b = st_e.attributes.get(ATTR_BRIGHTNESS) if st_e is not None else None
                 self._dim_saved.setdefault(e, int(b) if isinstance(b, (int, float)) else 255)
                 to_dim.setdefault(self._dim_pct(e), []).append(e)
         for pct, ids in to_dim.items():
@@ -3970,7 +3982,9 @@ class RoomControlLight(RoomControlEntity, LightEntity):
 
     def _memory_data(self) -> dict[str, Any]:
         """What this room keeps across a restart (see memory.py)."""
-        iso = lambda t: t.isoformat() if t else None  # noqa: E731
+        def iso(t: datetime | None) -> str | None:
+            return t.isoformat() if t else None
+
         return {
             "dim_room": self._dim_room,
             "dim_by_alarm": self._dim_by_alarm,
@@ -3998,7 +4012,9 @@ class RoomControlLight(RoomControlEntity, LightEntity):
             self.async_on_remove(mem.register(self._memory_key(), self._memory_data))
         if not isinstance(data, dict):
             return
-        when = lambda k: dt_util.parse_datetime(data[k]) if isinstance(data.get(k), str) else None  # noqa: E731
+        def when(k: str) -> datetime | None:
+            return dt_util.parse_datetime(data[k]) if isinstance(data.get(k), str) else None
+
         now = dt_util.utcnow()
         self._dim_room = bool(data.get("dim_room"))
         self._dim_by_alarm = bool(data.get("dim_by_alarm")) and self._dim_room

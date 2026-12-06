@@ -126,8 +126,7 @@ class RoomCover(RoomEntity, CoverEntity):
             return self.group_id
         return (found[1].get("name") or "").strip() or f"Groep {found[0] + 1}"
 
-    @property
-    def translation_placeholders(self) -> dict[str, str]:
+    def _placeholders(self) -> dict[str, str]:
         found = self._group() if self.group_id != ALL else None
         return {"number": str(found[0] + 1) if found else ""}
 

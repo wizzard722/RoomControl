@@ -28,7 +28,7 @@ from datetime import timedelta
 import logging
 from typing import Any
 
-from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.helpers.storage import Store
@@ -376,7 +376,7 @@ class DeviceLearning:
         self._booting.discard(key)
 
     @callback
-    def _on_change(self, event: Event) -> None:
+    def _on_change(self, event: Event[EventStateChangedData]) -> None:
         from .const import energy_enabled  # noqa: PLC0415
 
         if not energy_enabled(self.hass):

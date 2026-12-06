@@ -8,6 +8,8 @@ from typing import Any
 import voluptuous as vol
 
 from homeassistant.components import panel_custom, websocket_api
+from homeassistant.components.websocket_api.connection import ActiveConnection
+from homeassistant.components.websocket_api.decorators import async_response, websocket_command
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
@@ -102,7 +104,7 @@ def _without_motion(hass: HomeAssistant, old: list[dict[str, Any]], new: list[di
         _LOGGER.info("RoomControl: %s has no motion sensors any more: learned grace period forgotten", area)
 
 
-def _split_both_slots(data: dict[str, Any]) -> bool:
+def _split_both_slots(data: RoomControlData) -> bool:
     """Time slots for "both" (verlof and vakantie) became two slots, one for
     each (2.2.0: the choice "both" is gone). True when something changed."""
     from .slots import split_both  # noqa: PLC0415
@@ -149,7 +151,8 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     stored = await store.async_load()
     if stored is None:
         # First start under the new name: take over rooms saved as LightRoom.
-        legacy = await Store(hass, STORAGE_VERSION, LEGACY_STORAGE_KEY).async_load()
+        legacy_store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, LEGACY_STORAGE_KEY)
+        legacy = await legacy_store.async_load()
         if legacy:
             _LOGGER.info(
                 "Copied %d room(s) from the old LightRoom storage", len(legacy.get("rooms", []))
@@ -196,7 +199,7 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
                 translation_domain=DOMAIN, translation_key="nspanel_failed",
                 translation_placeholders={"panels": ", ".join(targets)},
             )
-        return {"panels": panels}
+        return {"panels": list(panels)}
 
     hass.services.async_register(
         DOMAIN, "nspanel_message", _nspanel_service,
@@ -249,7 +252,7 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_tts")
         players = await async_announce(hass, call.data["message"], areas or None)
         nspanel_message(hass, "announce", call.data["message"])
-        return {"players": players}
+        return {"players": list(players)}
 
     hass.services.async_register(
         DOMAIN, "announce", _announce_service,
@@ -599,18 +602,18 @@ async def async_unload_entry(hass: HomeAssistant, entry: RoomControlConfigEntry)
 def _history_days(hass: HomeAssistant) -> int:
     """Days of history the recorder keeps (10 when unknown)."""
     try:
-        from homeassistant.components.recorder import get_instance
+        from homeassistant.helpers.recorder import get_instance
 
         return int(get_instance(hass).keep_days)
     except Exception:  # noqa: BLE001 - recorder not loaded / older HA
         return 10
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/get_config"})
+@websocket_command({vol.Required("type"): f"{DOMAIN}/get_config"})
 @callback
 def ws_get_config(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Return the rooms, the global settings, and whether automation is running."""
@@ -632,7 +635,7 @@ def ws_get_config(
     )
 
 
-@websocket_api.websocket_command(
+@websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/set_config",
         vol.Required("config"): vol.Schema(
@@ -641,10 +644,10 @@ def ws_get_config(
         ),
     }
 )
-@websocket_api.async_response
+@async_response
 async def ws_set_config(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Persist rooms and/or settings to .storage (what is left out is kept)."""
@@ -658,17 +661,17 @@ async def ws_set_config(
     connection.send_result(msg["id"], {"success": True})
 
 
-@websocket_api.websocket_command(
+@websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/set_dim",
         vol.Required("dim"): bool,
         vol.Optional("area_id"): str,
     }
 )
-@websocket_api.async_response
+@async_response
 async def ws_set_dim(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Dim one room (area_id) or all configured, visible rooms to 1%, or restore."""
@@ -683,7 +686,7 @@ async def ws_set_dim(
     connection.send_result(msg["id"], {"rooms": [e._area_id for e in targets]})
 
 
-@websocket_api.websocket_command(
+@websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/set_manual",
         vol.Required("area_id"): str,
@@ -694,7 +697,7 @@ async def ws_set_dim(
 @callback
 def ws_set_manual(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Start or stop manual control of a room (RoomControl does nothing meanwhile)."""
@@ -719,7 +722,7 @@ PANEL_SERVICES = {
 }
 
 
-@websocket_api.websocket_command(
+@websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/call_service",
         vol.Required("domain"): vol.In(list(PANEL_SERVICES)),
@@ -728,10 +731,10 @@ PANEL_SERVICES = {
         vol.Optional("data", default={}): dict,
     }
 )
-@websocket_api.async_response
+@async_response
 async def ws_call_service(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Switch lamps / move curtains from the panel as RoomControl (full control allows it)."""
@@ -742,11 +745,12 @@ async def ws_call_service(
     ids = [msg["entity_id"]] if isinstance(msg["entity_id"], str) else list(msg["entity_id"])
     known: set[str] = set()
     for room in _data(hass)["rooms"]:
-        known.update(l.get("entity_id") for l in room.get("lights", []) or [] if isinstance(l, dict))
+        known.update(str(l["entity_id"]) for l in room.get("lights", []) or [] if isinstance(l, dict) and l.get("entity_id"))
         known.update(c for c in room.get("covers", []) or [] if c)
-        known.update(l.get("entity_id") for l in room.get("locks", []) or [] if isinstance(l, dict))
-        known.update(sw.get("entity_id") for sw in room.get("switches", []) or [] if isinstance(sw, dict))
-        heat = room.get("heating") if isinstance(room.get("heating"), dict) else {}
+        known.update(str(l["entity_id"]) for l in room.get("locks", []) or [] if isinstance(l, dict) and l.get("entity_id"))
+        known.update(str(sw["entity_id"]) for sw in room.get("switches", []) or [] if isinstance(sw, dict) and sw.get("entity_id"))
+        heating = room.get("heating")
+        heat: dict[str, Any] = heating if isinstance(heating, dict) else {}
         known.add(heat.get("climate") or f"climate.roommind_{room.get('area_id')}")
         from .heating import room_devices, sleep_timer  # noqa: PLC0415
 
@@ -772,7 +776,7 @@ async def ws_call_service(
     connection.send_result(msg["id"], {"success": True})
 
 
-@websocket_api.websocket_command(
+@websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/restore_auto",
         vol.Required("area_id"): str,
@@ -782,7 +786,7 @@ async def ws_call_service(
 @callback
 def ws_restore_auto(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Brightness set by hand back to what RoomControl wants (panel "herstel")."""
@@ -792,7 +796,7 @@ def ws_restore_auto(
     connection.send_result(msg["id"], {"success": True})
 
 
-@websocket_api.websocket_command(
+@websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/bundle_level",
         vol.Required("area_id"): str,
@@ -800,10 +804,10 @@ def ws_restore_auto(
         vol.Required("pct"): vol.All(vol.Coerce(int), vol.Range(min=0, max=100)),
     }
 )
-@websocket_api.async_response
+@async_response
 async def ws_bundle_level(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Light bundle tile dragged on the panel: its lamps to a level by hand."""
@@ -817,17 +821,17 @@ async def ws_bundle_level(
     connection.send_result(msg["id"], {"success": True})
 
 
-@websocket_api.websocket_command(
+@websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/announce",
         vol.Required("message"): str,
         vol.Optional("areas"): [str],
     }
 )
-@websocket_api.async_response
+@async_response
 async def ws_announce(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Panel test message: speak it on the speakers that take part now."""
@@ -836,7 +840,7 @@ async def ws_announce(
     connection.send_result(msg["id"], {"players": players})
 
 
-@websocket_api.websocket_command(
+@websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/test_text",
         vol.Required("message"): str,
@@ -844,10 +848,10 @@ async def ws_announce(
         vol.Optional("kind", default="announce"): str,
     }
 )
-@websocket_api.async_response
+@async_response
 async def ws_test_text(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Panel "Teksten": try a text the way it really goes out — spoken on the
@@ -864,11 +868,11 @@ async def ws_test_text(
     connection.send_result(msg["id"], {"sent": True})
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/alarm_status"})
+@websocket_command({vol.Required("type"): f"{DOMAIN}/alarm_status"})
 @callback
 def ws_alarm_status(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """The Alarm page: state, time slot now, distance, persons and what happened."""
@@ -876,11 +880,11 @@ def ws_alarm_status(
     connection.send_result(msg["id"], alarm.status() if alarm else {})
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/energy_status"})
+@websocket_command({vol.Required("type"): f"{DOMAIN}/energy_status"})
 @callback
 def ws_energy_status(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Power per room and phase, and whether the car is charging."""
@@ -888,14 +892,14 @@ def ws_energy_status(
     connection.send_result(msg["id"], energy.status() if energy else {})
 
 
-@websocket_api.websocket_command(
+@websocket_command(
     {vol.Required("type"): f"{DOMAIN}/devices", vol.Required("area_id"): str, vol.Optional("forget"): str,
      vol.Optional("trial"): vol.In(["start", "stop"]), vol.Optional("key"): str}
 )
 @callback
 def ws_devices(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Panel: what RoomControl learned about the room's metered devices; "forget": learn one again."""
@@ -924,13 +928,13 @@ def ws_devices(
     connection.send_result(msg["id"], {"devices": devices})
 
 
-@websocket_api.websocket_command(
+@websocket_command(
     {vol.Required("type"): f"{DOMAIN}/tags", vol.Optional("test"): int}
 )
-@websocket_api.async_response
+@async_response
 async def ws_tags(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Panel: Home Assistant's tags and the last scan; "test": run rule n as if scanned."""
@@ -953,14 +957,14 @@ async def ws_tags(
     connection.send_result(msg["id"], {**result, "tags": tags, "last": tracker.last if tracker else None})
 
 
-@websocket_api.websocket_command(
+@websocket_command(
     {vol.Required("type"): f"{DOMAIN}/nspanel", vol.Optional("action", default="list"): vol.In(["list", "test", "clear"]),
      vol.Optional("message"): str, vol.Optional("target"): str}
 )
-@websocket_api.async_response
+@async_response
 async def ws_nspanel(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Panel: the NSPanels found; "test" shows a message on the chosen ones."""
@@ -974,11 +978,11 @@ async def ws_nspanel(
     connection.send_result(msg["id"], {"found": found_panels(hass), "chosen": chosen_panels(hass)})
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/solar_forecasts"})
-@websocket_api.async_response
+@websocket_command({vol.Required("type"): f"{DOMAIN}/solar_forecasts"})
+@async_response
 async def ws_solar_forecasts(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Panel: the solar forecast integrations this Home Assistant has."""
@@ -991,13 +995,13 @@ async def ws_solar_forecasts(
                                        "periods": len(energy.sun) if energy is not None else 0})
 
 
-@websocket_api.websocket_command(
+@websocket_command(
     {vol.Required("type"): f"{DOMAIN}/ev_test", vol.Required("event"): vol.In(["started", "stopped", "full", "cheap"])}
 )
-@websocket_api.async_response
+@async_response
 async def ws_ev_test(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Panel "Test": one car message, sent on the chosen channels."""
@@ -1011,13 +1015,13 @@ async def ws_ev_test(
     connection.send_result(msg["id"], {"done": True, **result})
 
 
-@websocket_api.websocket_command(
+@websocket_command(
     {vol.Required("type"): f"{DOMAIN}/alarm_test", vol.Required("state"): str}
 )
-@websocket_api.async_response
+@async_response
 async def ws_alarm_test(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Panel "Test": the text of a state, spoken and/or sent as a message."""
@@ -1026,11 +1030,11 @@ async def ws_alarm_test(
     connection.send_result(msg["id"], {"done": alarm is not None, **result})
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/smoke_clear"})
+@websocket_command({vol.Required("type"): f"{DOMAIN}/smoke_clear"})
 @callback
 def ws_smoke_clear(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """"Alles veilig": end the smoke state, RoomControl takes over again."""
@@ -1040,7 +1044,7 @@ def ws_smoke_clear(
     connection.send_result(msg["id"], {"success": True, "status": smoke.status() if smoke else None})
 
 
-@websocket_api.websocket_command(
+@websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/forget_learned",
         vol.Required("area_id"): str,
@@ -1050,7 +1054,7 @@ def ws_smoke_clear(
 @callback
 def ws_forget_learned(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Forget what a room learned (one kind), so it starts over."""
@@ -1066,7 +1070,7 @@ def ws_forget_learned(
     connection.send_result(msg["id"], {"success": True})
 
 
-@websocket_api.websocket_command(
+@websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/get_debug",
         vol.Required("area_id"): str,
@@ -1079,7 +1083,7 @@ def ws_forget_learned(
 @callback
 def ws_get_debug(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """A room's debug log, newest first. With "day" (0 = today): that day's
@@ -1105,11 +1109,11 @@ def ws_get_debug(
     connection.send_result(msg["id"], result)
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/energy_overview"})
+@websocket_command({vol.Required("type"): f"{DOMAIN}/energy_overview"})
 @callback
 def ws_energy_overview(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Energy → Overzicht: the house now and today, rooms, phases, base load."""
@@ -1117,15 +1121,15 @@ def ws_energy_overview(
     connection.send_result(msg["id"], meter.overview() if meter is not None else {})
 
 
-@websocket_api.websocket_command(
+@websocket_command(
     {vol.Required("type"): f"{DOMAIN}/heating", vol.Optional("area_id"): str,
      vol.Optional("set"): vol.All(int, vol.Range(min=0, max=99)), vol.Optional("schedule_id"): str,
      vol.Optional("selector_id"): str, vol.Optional("selector_entity"): str}
 )
-@websocket_api.async_response
+@async_response
 async def ws_heating(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Heating (RoomMind): a room's thermostat, schedule and heaters, or the
@@ -1158,11 +1162,11 @@ async def ws_heating(
     connection.send_result(msg["id"], room_status(hass, area) if area else house_status(hass))
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/energy_overview2"})
-@websocket_api.async_response
+@websocket_command({vol.Required("type"): f"{DOMAIN}/energy_overview2"})
+@async_response
 async def ws_energy_overview2(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Energy → Overzicht 2: the overview plus today per hour, yesterday, parts and tips."""
@@ -1174,17 +1178,17 @@ async def ws_energy_overview2(
     connection.send_result(msg["id"], {**meter.overview(), **meter.overview2()})
 
 
-@websocket_api.websocket_command(
+@websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/energy_usage",
         vol.Optional("period", default="week"): vol.In(["day", "week", "month", "year"]),
         vol.Optional("offset", default=0): vol.All(int, vol.Range(min=0, max=400)),
     }
 )
-@websocket_api.async_response
+@async_response
 async def ws_energy_usage(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Energy → Verbruik: a period per room and device, against the period before."""
@@ -1192,13 +1196,13 @@ async def ws_energy_usage(
     connection.send_result(msg["id"], meter.usage(msg["period"], msg["offset"]) if meter is not None else {})
 
 
-@websocket_api.websocket_command(
+@websocket_command(
     {vol.Required("type"): f"{DOMAIN}/energy_bill", vol.Optional("month"): vol.Match(r"^\d{4}-\d{2}$")}
 )
-@websocket_api.async_response
+@async_response
 async def ws_energy_bill(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Energy → Rekening: a month so far, the forecast and the advance payment."""
@@ -1206,7 +1210,7 @@ async def ws_energy_bill(
     connection.send_result(msg["id"], await meter.async_bill(msg.get("month")) if meter is not None else {})
 
 
-@websocket_api.websocket_command(
+@websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/energy_coach",
         vol.Optional("apply"): str,
@@ -1214,10 +1218,10 @@ async def ws_energy_bill(
         vol.Optional("reset"): bool,
     }
 )
-@websocket_api.async_response
+@async_response
 async def ws_energy_coach(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Energy → Besparen: this week's tips; apply or dismiss one."""
@@ -1236,17 +1240,17 @@ async def ws_energy_coach(
     connection.send_result(msg["id"], {**meter.coach(), **result})
 
 
-@websocket_api.websocket_command(
+@websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/departure",
         vol.Optional("test"): bool,
         vol.Optional("off"): bool,
     }
 )
-@websocket_api.async_response
+@async_response
 async def ws_departure(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Departure check: what is on or open now; send a test message; "All off"."""
@@ -1265,7 +1269,7 @@ async def ws_departure(
     connection.send_result(msg["id"], {**departure.status(), **result})
 
 
-@websocket_api.websocket_command(
+@websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/walk",
         vol.Required("area_id"): str,
@@ -1275,7 +1279,7 @@ async def ws_departure(
 @callback
 def ws_walk(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Walk-ahead light: the routes learned into and out of a room."""
@@ -1288,7 +1292,7 @@ def ws_walk(
     connection.send_result(msg["id"], walk.status(msg["area_id"]))
 
 
-@websocket_api.websocket_command(
+@websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/profiles",
         vol.Required("area_id"): str,
@@ -1298,7 +1302,7 @@ def ws_walk(
 @callback
 def ws_profiles(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Comfort profiles: per person what was learned in a room, and who counts now."""
@@ -1321,11 +1325,11 @@ def ws_profiles(
                                        "persons": persons})
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/battery"})
+@websocket_command({vol.Required("type"): f"{DOMAIN}/battery"})
 @callback
 def ws_battery(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Energy → Thuisbatterij: live values, the plan and the last simulation."""
@@ -1333,7 +1337,7 @@ def ws_battery(
     connection.send_result(msg["id"], battery.status() if battery is not None else {})
 
 
-@websocket_api.websocket_command(
+@websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/battery_sim",
         vol.Optional("days", default=90): vol.All(int, vol.Range(min=7, max=365)),
@@ -1343,10 +1347,10 @@ def ws_battery(
         ],
     }
 )
-@websocket_api.async_response
+@async_response
 async def ws_battery_sim(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Run the simulation: what would these batteries have brought?"""
@@ -1357,17 +1361,17 @@ async def ws_battery_sim(
     connection.send_result(msg["id"], await battery.async_simulate(msg["days"], msg.get("sizes")))
 
 
-@websocket_api.websocket_command(
+@websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/battery_test",
         vol.Required("action"): vol.In(["charge", "discharge", "self", "idle"]),
         vol.Optional("power", default=500): vol.All(int, vol.Range(min=0, max=20000)),
     }
 )
-@websocket_api.async_response
+@async_response
 async def ws_battery_test(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Test the battery's steering for one minute, then back to its own mode."""
@@ -1379,10 +1383,10 @@ async def ws_battery_test(
     connection.send_result(msg["id"], {"success": True})
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/predict", vol.Required("area_id"): str})
+@websocket_command({vol.Required("type"): f"{DOMAIN}/predict", vol.Required("area_id"): str})
 @callback
 def ws_predict(
-    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> None:
     """The room's prediction model (predict.py), for its Analyse tab."""
     predictor = _data(hass).get("predict")
@@ -1392,11 +1396,11 @@ def ws_predict(
     connection.send_result(msg["id"], predictor.status(msg["area_id"]))
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/plan"})
+@websocket_command({vol.Required("type"): f"{DOMAIN}/plan"})
 @callback
 def ws_plan(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Energy → Plannen: the next 24 hours and the plan per flexible device."""
@@ -1404,11 +1408,11 @@ def ws_plan(
     connection.send_result(msg["id"], planner.status() if planner is not None else {"devices": [], "rows": []})
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/energy_rules"})
+@websocket_command({vol.Required("type"): f"{DOMAIN}/energy_rules"})
 @callback
 def ws_energy_rules(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Energy → Regels: every rule, what it wants, who decides per device, and advice."""
@@ -1419,13 +1423,13 @@ def ws_energy_rules(
     connection.send_result(msg["id"], rules.status())
 
 
-@websocket_api.websocket_command(
+@websocket_command(
     {vol.Required("type"): f"{DOMAIN}/energy_rules_preview", vol.Required("rule"): dict}
 )
 @callback
 def ws_energy_rules_preview(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """Energy → Regels → new rule: what the rule would do over the next 24 hours."""
@@ -1436,13 +1440,13 @@ def ws_energy_rules_preview(
     connection.send_result(msg["id"], rules.preview(msg["rule"]))
 
 
-@websocket_api.websocket_command(
+@websocket_command(
     {vol.Required("type"): f"{DOMAIN}/vacuum_start", vol.Required("area_id"): str}
 )
-@websocket_api.async_response
+@async_response
 async def ws_vacuum_start(
     hass: HomeAssistant,
-    connection: websocket_api.ActiveConnection,
+    connection: ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
     """"Clean now" from the panel: the room's vacuum, with the alarm handling."""

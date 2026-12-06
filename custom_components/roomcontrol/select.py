@@ -118,7 +118,7 @@ class ScheduleSelect(RoomControlEntity, SelectEntity):
             self._unsub = async_track_state_change_event(self.hass, list(watch), self._refresh) if watch else None
         self._options = schedule_options(self.hass, self._area, sel) if sel else []
         value = selector_value(self.hass, sel)
-        self._attr_available = bool(sel) and self.hass.states.get(sel) is not None
+        self._attr_available = sel is not None and self.hass.states.get(sel) is not None
         self._attr_options = [n for _, n in self._options]
         self._attr_current_option = next((n for v, n in self._options if v == value), None)
         self._attr_extra_state_attributes = {"selector": sel, "value": value}

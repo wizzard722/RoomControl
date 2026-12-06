@@ -55,7 +55,7 @@ class LampSync:
             self._pending = None
 
     @callback
-    def _on_entity(self, event: Event) -> None:
+    def _on_entity(self, event: Event[Any]) -> None:
         entity_id = event.data.get("entity_id") or ""
         if not entity_id.startswith("light."):
             return
@@ -73,7 +73,7 @@ class LampSync:
         self._schedule()
 
     @callback
-    def _on_device(self, event: Event) -> None:
+    def _on_device(self, event: Event[Any]) -> None:
         if event.data.get("action") == "update" and "area_id" in (event.data.get("changes") or {}):
             self._schedule()
 

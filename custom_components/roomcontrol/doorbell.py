@@ -25,7 +25,7 @@ from typing import Any
 
 from homeassistant.components import persistent_notification
 from homeassistant.const import ATTR_ENTITY_ID
-from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_state_change_event
@@ -149,7 +149,7 @@ class DoorbellManager:
         return new.state == "on" and (old is None or old.state != "on")
 
     @callback
-    def _on_bell(self, event: Event) -> None:
+    def _on_bell(self, event: Event[EventStateChangedData]) -> None:
         new, old = event.data.get("new_state"), event.data.get("old_state")
         if not self._is_ring(old, new):
             return

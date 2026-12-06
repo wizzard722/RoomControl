@@ -47,8 +47,9 @@ class FanActivity:
         self.cancel_end_timer()
 
 
-def fan_key(fans: list[str]) -> FanKey | None:
-    return tuple(sorted(fans)) if fans else None
+def fan_key(fans: list[str]) -> FanKey:
+    """The fans as one key (empty when there are none)."""
+    return tuple(sorted(fans))
 
 
 def fan_activities(hass: HomeAssistant) -> dict[FanKey, FanActivity]:

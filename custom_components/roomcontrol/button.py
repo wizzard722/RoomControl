@@ -134,7 +134,7 @@ class LockAllButton(RoomEntity, ButtonEntity):
 
         unsub: list[Any] = []
         _follow()
-        self.async_on_remove(lambda: [u() for u in unsub])
+        self.async_on_remove(lambda: [u() for u in unsub] and None)
         self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CONFIG_UPDATED, _follow))
 
     async def async_press(self) -> None:
@@ -166,10 +166,9 @@ class ClockButton(RoomControlEntity, ButtonEntity):
 
     @property
     def _rc_id_name(self) -> str:  # for the entity ID (entity_ids.py)
-        return " ".join(p for p in ("Wekker", self.translation_placeholders["name"], ACTION_NAMES[self.action]) if p)
+        return " ".join(p for p in ("Wekker", self._placeholders()["name"], ACTION_NAMES[self.action]) if p)
 
-    @property
-    def translation_placeholders(self) -> dict[str, str]:
+    def _placeholders(self) -> dict[str, str]:
         manager = self._manager()
         found = manager.find(self.key) if manager else None
         return {"name": ((found[2].get("name") or "").strip() or found[2].get("time", "")) if found else ""}

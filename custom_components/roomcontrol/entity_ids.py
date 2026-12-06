@@ -87,11 +87,11 @@ def with_roomcontrol_ids(
     """async_add_entities that first gives every entity its roomcontrol_ ID."""
 
     @callback
-    def _add(entities: Iterable[Entity], update_before_add: bool = False, **kwargs: Any) -> None:
-        entities = list(entities)
+    def _add(new_entities: Iterable[Entity], update_before_add: bool = False) -> None:
+        entities = list(new_entities)
         for entity in entities:
             _suggest(hass, domain, entity)
-        add(entities, update_before_add, **kwargs)
+        add(entities, update_before_add)
 
     return _add
 

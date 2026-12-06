@@ -36,7 +36,7 @@ import logging
 from typing import Any
 
 from homeassistant.const import ATTR_ENTITY_ID
-from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.helpers.event import async_track_point_in_time, async_track_state_change_event
 from homeassistant.helpers.storage import Store
@@ -343,7 +343,7 @@ class VacuumManager:
     # ── state changes: schedules, persons, vacuums ─────────────────────────
 
     @callback
-    def _on_change(self, event: Event) -> None:
+    def _on_change(self, event: Event[EventStateChangedData]) -> None:
         entity_id = event.data.get("entity_id", "")
         old, new = event.data.get("old_state"), event.data.get("new_state")
         if new is None:

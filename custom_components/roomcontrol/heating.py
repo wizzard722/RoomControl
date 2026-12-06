@@ -78,7 +78,7 @@ from datetime import datetime, timedelta
 import logging
 from typing import Any
 
-from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.helpers.storage import Store
@@ -466,7 +466,7 @@ class Heating:
         self._tick()
 
     @callback
-    def _on_state(self, _event: Event) -> None:
+    def _on_state(self, _event: Event[EventStateChangedData]) -> None:
         self._tick()
 
     # ── what applies now ──────────────────────────────────────────────────

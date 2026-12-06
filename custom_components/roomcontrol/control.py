@@ -20,7 +20,7 @@ import logging
 from typing import Any
 
 from homeassistant.const import ATTR_ENTITY_ID, STATE_UNAVAILABLE, STATE_UNKNOWN
-from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, State, callback
+from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, State, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 from homeassistant.util import dt as dt_util
@@ -257,7 +257,7 @@ class FullControl:
         return FULL_CONTROL_LAMP_GRACE if entity_id.startswith("light.") else FULL_CONTROL_COVER_GRACE
 
     @callback
-    def _on_change(self, event: Event) -> None:
+    def _on_change(self, event: Event[EventStateChangedData]) -> None:
         entity_id: str = event.data["entity_id"]
         old: State | None = event.data.get("old_state")
         new: State | None = event.data.get("new_state")

@@ -98,12 +98,12 @@ async def async_setup_entry(
     async_add_entities([EvChargingSensor()])
 
     # An estimated meter (W + kWh) per air conditioner and car charger without a meter.
-    meters: dict[str, list[SensorEntity]] = {}
+    meters: dict[str, list[_EstimatedMeter]] = {}
 
     @callback
     def _sync_meters(*_: Any) -> None:
         wanted = {m["key"]: m for m in estimated_meters(hass)}
-        new: list[SensorEntity] = []
+        new: list[_EstimatedMeter] = []
         for key in wanted.keys() - meters.keys():
             meters[key] = [EstimatedPowerSensor(wanted[key]), EstimatedEnergySensor(wanted[key])]
             new += meters[key]
@@ -116,7 +116,7 @@ async def async_setup_entry(
         ent_reg, dev_reg = er.async_get(hass), dr.async_get(hass)
         for key in list(meters.keys() - wanted.keys()):
             for ent in meters.pop(key):
-                if entity_id := ent_reg.async_get_entity_id("sensor", DOMAIN, ent.unique_id):
+                if entity_id := ent_reg.async_get_entity_id("sensor", DOMAIN, ent.unique_id or ""):
                     ent_reg.async_remove(entity_id)
         # Devices of meters no longer wanted (also from before a restart) leave.
         for device in dr.async_entries_for_config_entry(dev_reg, entry.entry_id):
@@ -421,7 +421,7 @@ class EstimatedEnergySensor(_EstimatedMeter, RestoreSensor):
     async def async_added_to_hass(self) -> None:
         last = await self.async_get_last_sensor_data()
         try:
-            value = float(last.native_value) if last is not None and last.native_value is not None else None
+            value = float(last.native_value) if last is not None and isinstance(last.native_value, (int, float, str)) else None
         except (TypeError, ValueError):
             value = None
         self._restored = value if value is not None and value >= 0 else None
@@ -438,8 +438,9 @@ class EstimatedEnergySensor(_EstimatedMeter, RestoreSensor):
             if self._restored is not None:
                 meter.restore_device_total(self.key, self._restored)
         total = meter.device_totals.get(self.key, 0.0)
-        new = round(max(total, self._attr_native_value or 0.0), 3)
-        if new != self._attr_native_value or self._attr_native_value is None:
+        current = self._attr_native_value if isinstance(self._attr_native_value, (int, float)) else None
+        new = round(max(total, current or 0.0), 3)
+        if new != current or current is None:
             self._attr_native_value = new
             if self.entity_id:
                 self.async_write_ha_state()

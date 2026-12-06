@@ -304,6 +304,8 @@ class AllDimSwitch(GeneralEntity, RestoreEntity, SwitchEntity):
     by hand. "Follows the alarm": Armed Home → all dim, Disarmed → all back
     (also at startup: the alarm's state then decides)."""
 
+    _last_alarm: str | None = None
+
     _attr_device_class = SwitchDeviceClass.SWITCH
 
     _attr_translation_key = "all_dim"
@@ -529,10 +531,9 @@ class ClockSwitch(RoomControlEntity, SwitchEntity):
 
     @property
     def _rc_id_name(self) -> str:  # for the entity ID (entity_ids.py)
-        return f"Wekker {self.translation_placeholders['name']}".strip()
+        return f"Wekker {self._placeholders()['name']}".strip()
 
-    @property
-    def translation_placeholders(self) -> dict[str, str]:
+    def _placeholders(self) -> dict[str, str]:
         clock = self._clock() or {}
         return {"name": (clock.get("name") or "").strip() or clock.get("time", "")}
 
@@ -802,10 +803,9 @@ class LateHomeSwitch(GeneralEntity, RestoreEntity, SwitchEntity):
 
     @property
     def _rc_id_name(self) -> str:  # for the entity ID (entity_ids.py)
-        return f"Later thuis {self.translation_placeholders['person']}"
+        return f"Later thuis {self._placeholders()['person']}"
 
-    @property
-    def translation_placeholders(self) -> dict[str, str]:
+    def _placeholders(self) -> dict[str, str]:
         st = self.hass.states.get(self.person) if self.hass else None
         return {"person": (st.attributes.get("friendly_name") if st else None) or self.person.split(".", 1)[-1]}
 
@@ -901,10 +901,9 @@ class LockOptionSwitch(RoomEntity, SwitchEntity):
 
     @property
     def _rc_id_name(self) -> str:  # for the entity ID (entity_ids.py)
-        return f"{self.translation_placeholders['lock']} – {LOCK_OPTIONS[self.option][0]}"
+        return f"{self._placeholders()['lock']} – {LOCK_OPTIONS[self.option][0]}"
 
-    @property
-    def translation_placeholders(self) -> dict[str, str]:
+    def _placeholders(self) -> dict[str, str]:
         state = self.hass.states.get(self.target) if self.hass else None
         return {"lock": (state.attributes.get("friendly_name") if state else None) or self.target}
 

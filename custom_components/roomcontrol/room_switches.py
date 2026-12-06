@@ -47,7 +47,7 @@ import logging
 from typing import Any
 
 from homeassistant.const import ATTR_ENTITY_ID
-from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_time_interval
 from homeassistant.helpers.storage import Store
@@ -315,7 +315,7 @@ class RoomSwitches:
             self._sb_track = async_track_state_change_event(self.hass, sorted(self._sb_until), self._on_wake)
 
     @callback
-    def _on_wake(self, event: Event) -> None:
+    def _on_wake(self, event: Event[EventStateChangedData]) -> None:
         entity = event.data.get("entity_id")
         new, old = event.data.get("new_state"), event.data.get("old_state")
         until = self._sb_until.get(entity)
@@ -360,7 +360,7 @@ class RoomSwitches:
         return out
 
     @callback
-    def _on_room_person(self, event: Event) -> None:
+    def _on_room_person(self, event: Event[EventStateChangedData]) -> None:
         new, old = event.data.get("new_state"), event.data.get("old_state")
         if new is None or old is None or (new.state == "home") == (old.state == "home"):
             return
@@ -577,7 +577,7 @@ class RoomSwitches:
             self.standby_watch(todo)
 
     @callback
-    def _on_change(self, event: Event) -> None:
+    def _on_change(self, event: Event[EventStateChangedData]) -> None:
         new, old = event.data.get("new_state"), event.data.get("old_state")
         if new is None or old is None or new.state == old.state:
             return

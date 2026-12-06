@@ -8,11 +8,13 @@ device, or an estimated meter.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from typing import Any
 
 from homeassistant.const import STATE_UNAVAILABLE
-from homeassistant.core import State
+from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity
+from homeassistant.helpers.entity_platform import EntityPlatform
 from homeassistant.helpers.typing import UndefinedType
 
 from .const import DOMAIN, GENERAL_DEVICE
@@ -45,6 +47,25 @@ class RoomControlEntity(Entity):
 
     _attr_has_entity_name = True
     _attr_should_poll = False
+
+    def _placeholders(self) -> dict[str, str] | None:
+        """The name's placeholders (translation_placeholders is read-only in
+        Home Assistant): None when the entity's name has none."""
+        return None
+
+    def _refresh_placeholders(self) -> None:
+        if (placeholders := self._placeholders()) is not None:
+            self._attr_translation_placeholders = placeholders
+
+    @callback
+    def add_to_platform_start(self, hass: HomeAssistant, platform: EntityPlatform, parallel_updates: Any) -> None:
+        super().add_to_platform_start(hass, platform, parallel_updates)
+        self._refresh_placeholders()  # before the registry entry takes its name
+
+    @callback
+    def _async_write_ha_state(self) -> None:
+        self._refresh_placeholders()  # the people, locks or clocks it names may have been renamed
+        super()._async_write_ha_state()
 
     @property
     def name(self) -> str | UndefinedType | None:

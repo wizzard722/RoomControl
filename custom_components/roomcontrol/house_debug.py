@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_state_change_event
@@ -91,7 +91,7 @@ def _name(hass: HomeAssistant, entity_id: str) -> str:
     return (st.attributes.get("friendly_name") if st else None) or entity_id
 
 
-def _who(event: Event) -> str:
+def _who(event: Event[EventStateChangedData]) -> str:
     """By a person (a user in Home Assistant) or automatically."""
     ctx = getattr(event, "context", None)
     return "user" if ctx is not None and ctx.user_id else "auto"
@@ -146,7 +146,7 @@ class HouseWatch:
         self._track = async_track_state_change_event(self.hass, watch, self._on_change) if watch else None
 
     @callback
-    def _on_change(self, event: Event) -> None:
+    def _on_change(self, event: Event[EventStateChangedData]) -> None:
         from .rooms import anyone_home  # noqa: PLC0415
 
         old, new = event.data.get("old_state"), event.data.get("new_state")

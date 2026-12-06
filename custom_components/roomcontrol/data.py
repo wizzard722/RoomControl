@@ -62,7 +62,7 @@ class RoomControlData(TypedDict, total=False):
     settings: dict[str, Any]
     # Entry level (async_setup_entry … async_unload_entry).
     loaded: bool
-    entities: dict[str, Any]  # area id → the room's RoomControlLight
+    entities: dict[Any, Any]  # area id → the room's RoomControlLight
     memory: Memory
     clocks: ClockManager
     vacuums: VacuumManager
@@ -103,6 +103,10 @@ class RoomControlData(TypedDict, total=False):
     fan_restored: dict[FanKey, dict[str, Any]]
     fan_applied: dict[FanKey, int]
     fan_cmd_at: dict[FanKey, datetime]
+    fan_reverts: dict[FanKey, list[datetime]]
+    fan_activity: dict[FanKey, Any]
+    arrive_active: set[str]
+    vacation_switch: Any
     nspanel_timers: dict[str, CALLBACK_TYPE]
     entity_objects: dict[str, Entity]
 
