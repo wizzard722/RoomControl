@@ -1,11 +1,17 @@
 # Release notes
 
-## 4.8.1 – WashData in the room overview
+## 4.8.2 – WashData in the room overview
 
 ### WashData in the room overview
 
 - **Coming up**: the room shows when a running WashData program is done, e.g. "18:43 Dishwasher (Eco 50) done".
 - **What happened**: "Program started (WashData)" and "Program done (WashData)" with the device and program now show in the room overview too, not only on the Debug tab.
+
+## 4.8.1 – Home later in the header
+
+### Home later buttons in the header
+
+- The **Home later** person buttons moved from the top of the home page to the page header, next to **All dim** and **Hidden**. On phones they sit on their own row under the header, with only the icon in front of the person buttons.
 
 ## 4.8.0 – WashData status and planning
 

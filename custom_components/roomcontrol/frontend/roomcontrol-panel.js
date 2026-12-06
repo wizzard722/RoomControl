@@ -5218,7 +5218,7 @@ return F`
       ${this._enPick(V(`en.plug`,e),t.plug_sensor,s,e=>this._enSet({plug_sensor:e}))}
       <p class="hint">${V(`en.audi_hint`,e)}</p>
       <div class="al-goes"><span class="al-label">${V(`en.how`,e)}</span><span class="toggle-hint">${V(`en.how_text`,e).replace(/\{phase\}/g,n?t.charger_phase||`L1`:`L1`).replace(`{kw}`,String(t.charge_from_kw??1.2).replace(`.`,`,`))}${t.has_solar?` ${V(`en.how_gen`,e)}`:``}</span></div>`}
-_vacuumPerson(e){return(this.settings.vacuum_persons??this.settings.persons).includes(e)}_toggleVacuumPerson(e){let t=(this.settings.vacuum_persons??this.settings.persons).filter(e=>this.settings.persons.includes(e)),n=t.includes(e)?t.filter(t=>t!==e):[...t,e];this._emit({...this.settings,vacuum_persons:n})}_clockPerson(e){return(this.settings.clock_persons??this.settings.persons).includes(e)}_toggleClockPerson(e){let t=(this.settings.clock_persons??this.settings.persons).filter(e=>this.settings.persons.includes(e)),n=t.includes(e)?t.filter(t=>t!==e):[...t,e];this._emit({...this.settings,clock_persons:n})}_toggleLateHome(e){let t=this.settings.late_home_persons??[],n=t.includes(e)?t.filter(t=>t!==e):[...t,e];this._emit({...this.settings,late_home_persons:n})}_name(e){return this.hass.states[e]?.attributes.friendly_name??e}_togglePerson(e){let t=this.settings.persons.includes(e)?this.settings.persons.filter(t=>t!==e):[...this.settings.persons,e];this._emit({...this.settings,persons:t})}_emit(e){this.dispatchEvent(new CustomEvent(`settings-changed`,{detail:{settings:e},bubbles:!0,composed:!0}))}};q([z({attribute:!1})],J.prototype,`hass`,void 0),q([z({attribute:!1})],J.prototype,`narrow`,void 0),q([z({attribute:!1})],J.prototype,`settings`,void 0),q([z({attribute:!1})],J.prototype,`saveState`,void 0),q([z({attribute:!1})],J.prototype,`rooms`,void 0),q([z({attribute:!1})],J.prototype,`textDefaults`,void 0),q([z({attribute:!1})],J.prototype,`page`,void 0),q([B()],J.prototype,`_alTab`,void 0),q([B()],J.prototype,`_alStatus`,void 0),q([B()],J.prototype,`_alTested`,void 0),q([B()],J.prototype,`_announceText`,void 0),q([B()],J.prototype,`_txtOpen`,void 0),q([B()],J.prototype,`_grpOpen`,void 0),q([B()],J.prototype,`_openSlots`,void 0),q([B()],J.prototype,`_grpQ`,void 0),q([B()],J.prototype,`_txtPh`,void 0),q([B()],J.prototype,`_txtTesting`,void 0),q([B()],J.prototype,`_txtResult`,void 0),q([B()],J.prototype,`_announceResult`,void 0),J=q([ke(`vr-settings`)],J);var Dm=e=>{let t=!!e?.alarm_entity,n=e?.all_dim_mode;return n===`alarm`||n===`slots`?n===`slots`||t?n:`slots`:t&&e?.all_dim_follows_alarm!==!1?`alarm`:`slots`},Hv=e=>[`vacation`,`only`,`vacation_home`,`vacation_away`].includes(e),Hk=e=>e===`only`?`vacation`:e,Kt=`4.8.1`,Kv=e=>{let t=/^(\d+)\.(\d+)\.(\d+)(?:b(\d+))?/.exec(e??``);return t?[+t[1],+t[2],+t[3],t[4]===void 0?1/0:+t[4]]:[0,0,0,0]},Kc=(e,t)=>{let n=Kv(e),r=Kv(t);for(let e=0;e<4;e++)if(n[e]!==r[e])return n[e]<r[e]?-1:1;return 0},qt=class extends R{constructor(...e){super(...e),this.enabledPersons=[],this.links=[],this.phase=null}static{this.styles=[Me,o`
+_vacuumPerson(e){return(this.settings.vacuum_persons??this.settings.persons).includes(e)}_toggleVacuumPerson(e){let t=(this.settings.vacuum_persons??this.settings.persons).filter(e=>this.settings.persons.includes(e)),n=t.includes(e)?t.filter(t=>t!==e):[...t,e];this._emit({...this.settings,vacuum_persons:n})}_clockPerson(e){return(this.settings.clock_persons??this.settings.persons).includes(e)}_toggleClockPerson(e){let t=(this.settings.clock_persons??this.settings.persons).filter(e=>this.settings.persons.includes(e)),n=t.includes(e)?t.filter(t=>t!==e):[...t,e];this._emit({...this.settings,clock_persons:n})}_toggleLateHome(e){let t=this.settings.late_home_persons??[],n=t.includes(e)?t.filter(t=>t!==e):[...t,e];this._emit({...this.settings,late_home_persons:n})}_name(e){return this.hass.states[e]?.attributes.friendly_name??e}_togglePerson(e){let t=this.settings.persons.includes(e)?this.settings.persons.filter(t=>t!==e):[...this.settings.persons,e];this._emit({...this.settings,persons:t})}_emit(e){this.dispatchEvent(new CustomEvent(`settings-changed`,{detail:{settings:e},bubbles:!0,composed:!0}))}};q([z({attribute:!1})],J.prototype,`hass`,void 0),q([z({attribute:!1})],J.prototype,`narrow`,void 0),q([z({attribute:!1})],J.prototype,`settings`,void 0),q([z({attribute:!1})],J.prototype,`saveState`,void 0),q([z({attribute:!1})],J.prototype,`rooms`,void 0),q([z({attribute:!1})],J.prototype,`textDefaults`,void 0),q([z({attribute:!1})],J.prototype,`page`,void 0),q([B()],J.prototype,`_alTab`,void 0),q([B()],J.prototype,`_alStatus`,void 0),q([B()],J.prototype,`_alTested`,void 0),q([B()],J.prototype,`_announceText`,void 0),q([B()],J.prototype,`_txtOpen`,void 0),q([B()],J.prototype,`_grpOpen`,void 0),q([B()],J.prototype,`_openSlots`,void 0),q([B()],J.prototype,`_grpQ`,void 0),q([B()],J.prototype,`_txtPh`,void 0),q([B()],J.prototype,`_txtTesting`,void 0),q([B()],J.prototype,`_txtResult`,void 0),q([B()],J.prototype,`_announceResult`,void 0),J=q([ke(`vr-settings`)],J);var Dm=e=>{let t=!!e?.alarm_entity,n=e?.all_dim_mode;return n===`alarm`||n===`slots`?n===`slots`||t?n:`slots`:t&&e?.all_dim_follows_alarm!==!1?`alarm`:`slots`},Hv=e=>[`vacation`,`only`,`vacation_home`,`vacation_away`].includes(e),Hk=e=>e===`only`?`vacation`:e,Kt=`4.8.2`,Kv=e=>{let t=/^(\d+)\.(\d+)\.(\d+)(?:b(\d+))?/.exec(e??``);return t?[+t[1],+t[2],+t[3],t[4]===void 0?1/0:+t[4]]:[0,0,0,0]},Kc=(e,t)=>{let n=Kv(e),r=Kv(t);for(let e=0;e<4;e++)if(n[e]!==r[e])return n[e]<r[e]?-1:1;return 0},qt=class extends R{constructor(...e){super(...e),this.enabledPersons=[],this.links=[],this.phase=null}static{this.styles=[Me,o`
       :host {
         display: block;
         min-width: 0;
@@ -13469,7 +13469,11 @@ static{this.styles=[Me,o`
         align-items: center;
         flex-wrap: wrap;
         gap: var(--vr-space-2);
-        margin-bottom: var(--vr-space-4);
+        margin: 0 var(--vr-space-2) 0 0;
+      }
+      @media (max-width: 600px) {
+        .late-home { order: 5; flex-basis: 100%; }
+        .late-tt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
       }
 
       .late-title {
@@ -14264,6 +14268,7 @@ static{this.styles=[Me,o`
           ${V(`panel.title`,e)}
           <span class="version" title=${V(`panel.version`,e)}>v${this._config?.version??Kt}</span>
         </h1>
+        ${this._config?.rooms?.length?this._renderLateHome():L}
         ${s.length>0?F`
           <button
             class="hidden-btn ${c?`active`:``}"
@@ -14343,7 +14348,6 @@ static{this.styles=[Me,o`
             <small>${V(`panel.no_rooms_hint`,e)}</small>
           </div>
         `:F`
-          ${this._renderLateHome()}
           ${n.length>0?this._settings?.energy_enabled===!1?this._renderOverview(n):F`<vr-settings class="home-c" style="display:block;padding:0;margin-bottom:var(--vr-space-4, 16px)" .page=${`home`} .hass=${this.hass} .narrow=${this.narrow} .settings=${this._settings} .rooms=${n} .textDefaults=${this._config?.text_defaults??{}} @open-room=${e=>this._openRoom(e.detail.areaId)} @open-view=${e=>{this._planTab=e.detail.tab,this._view=e.detail.view}} @settings-changed=${e=>this._saveSettings(e.detail.settings)}></vr-settings>${this._renderOverview(n,!0)}`:L}
           ${n.length>0?this._renderHomeTabs(n,o):F`
             <div class="placeholder">
@@ -14611,7 +14615,7 @@ static{this.styles=[Me,o`
         </g>`})}
     </svg>`}_renderLateHome(){let e=this.hass.language,t=this._settings.late_home_persons??[];if(t.length===0)return L;let n=e=>Object.values(this.hass.states).find(t=>t.entity_id.startsWith(`switch.`)&&t.attributes.person===e);return F`
       <section class="late-home" aria-label=${V(`late.title`,e)}>
-        <span class="late-title"><ha-icon icon="mdi:home-clock-outline"></ha-icon>${V(`late.title`,e)}</span>
+        <span class="late-title" title=${V(`late.title`,e)}><ha-icon icon="mdi:home-clock-outline"></ha-icon><span class="late-tt">${V(`late.title`,e)}</span></span>
         ${t.map(t=>{let r=n(t),i=this.hass.states[t]?.attributes.friendly_name??t,a=this.hass.states[t]?.state===`home`,o=r?.state===`on`;return F`<button
             class="late-btn ${o?`on`:``}"
             aria-pressed=${o?`true`:`false`}
