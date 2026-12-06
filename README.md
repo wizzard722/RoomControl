@@ -277,20 +277,17 @@ With energy management on, the home page shows the house, energy and the car in 
 
 - **Home now**: a compact overview.
   - A strip of small meters: **Sun** (power now and kWh today, only with solar panels), **Grid** (import ↓ or export ↑ now and today's kWh; the ring shows the split, export in the sun's colour), **House** (use now and how much comes from the sun and the grid) and **Phases** (the use per phase; each part of the ring fills up against the main fuse and turns amber from 70 % and red from 90 %).
-  - **Active**: a tile per room with the light on or using power, with its use, light level and small switch icons for its light bundles and switches. Tap a tile for the biggest users, today's kWh and cost, and a button to open the room.
+  - **Rooms**: a tile for every room, with its use, light level and small switch icons for its light bundles and switches (rooms with the light on come first). **Per floor** sorts the tiles into a section per floor. Tap any tile for all its switches, the biggest users, today's kWh and cost, and a button to open the room.
   - **Energy rules**: each rule with what it does now, Auto or Advice and an on/off switch. Tap a rule for the details and the mode; Edit opens the Rules tab.
 - **EV charging**: battery level, charging now or the planned start, and when it will be full.
 - **Today**: kWh used, cost and the share from the sun. The arrow folds out the cost per day for this month.
 - **Next 24 hours**: the Planning chart with price, expected sun and expected use.
-- **Rooms · Devices** tabs below:
-  - **Rooms** has the room cards, where you control the light.
-  - **Devices** lists the switches and meters per floor with their room, power now and state. Switches have an On/Off button.
 
 ![Home page, wide, light](docs/images/home-wide-light.png)
 
-| Phone, dark | Devices tab, dark |
-| --- | --- |
-| ![Home page on a phone](docs/images/home-phone-dark.png) | ![Devices tab](docs/images/home-devices-dark.png) |
+| Phone, dark |
+| --- |
+| ![Home page on a phone](docs/images/home-phone-dark.png) |
 
 *Mockups of the home page; the panel follows them.*
 

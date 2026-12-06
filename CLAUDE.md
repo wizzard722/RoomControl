@@ -56,15 +56,16 @@ The user approved this layout; new screens and settings follow it.
    The panel home page (mockup C, Dec 2026) is `vr-settings` with
    `page="home"` (`_renderHomeC`): "Huis nu" (Dec 2026 compact, mockup B:
    meter strip Zon · Net · Huis · Fasen with small split rings, export in
-   the sun colour; group "Actief" = rooms with light on or ≥ 1 W, tiles with
-   switch icons (bundles amber, switches blue) and tap to fold out details
-   + "Ruimte openen"; energy rules with on/off switch, fold out, Bewerken →
+   the sun colour; "Ruimten" = a tile for every room (light on first, then
+   by W), optional "Per etage" sections (setting `group_by_floor`), tiles
+   with switch icons (bundles amber, switches blue; max 4, else "+n") and
+   tap to fold out details + "Ruimte openen" (an open tile spans 2 columns
+   when there is room); energy rules with on/off switch, fold out, Bewerken →
    Rules tab via `open-view` detail `tab`; styles `.hb-*`), EV card,
    Today (folds out cost per day) and the Planning 24-hour chart
-   (`_renderPlanChart`); events `open-room` / `open-view`. Below it the
-   panel shows tabs Ruimten (room cards, light control) · Apparaten
-   (`vr-settings` `page="home-dev"`, `_renderHomeDev`: switches/meters/AC
-   per floor from `roomcontrol/energy_status`).
+   (`_renderPlanChart`); events `open-room` / `open-view`. With energy on
+   there are no tabs below it any more (`_renderHomeTabs` returns nothing);
+   without energy the panel keeps the room cards.
 7. **Entity pickers**: always Home Assistant's own `ha-entity-picker`
    (helper `Hpk(hass, {value, include, label, onChange, add})`, which
    falls back to a plain `<select>` only when the element isn't loaded).
