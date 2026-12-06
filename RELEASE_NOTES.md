@@ -1,5 +1,11 @@
 # Release notes
 
+## 4.11.3 – Use your own sun folded
+
+### Use your own sun card starts folded
+
+- The home page card **Use your own sun** is now folded in by default: it shows the good moment (or the next sun stretch) and how many start tips there are. Tap the line or the chevron to see the advice.
+
 ## 4.11.2 – Linked card under Home now
 
 ### Linked card higher on the home page
