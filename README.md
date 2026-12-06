@@ -26,6 +26,12 @@ RoomControl works with the areas and floors you already have in Home Assistant. 
 - [Entities RoomControl creates](#entities-roomcontrol-creates)
 - [The panel](#the-panel)
 - [Dashboard cards](#dashboard-cards)
+- [How RoomControl works](#how-roomcontrol-works)
+- [Use cases](#use-cases)
+- [Examples](#examples)
+- [Supported devices](#supported-devices)
+- [Known limitations](#known-limitations)
+- [Troubleshooting](#troubleshooting)
 - [Service actions](#service-actions)
 - [Installation](#installation)
 - [Usage](#usage)
@@ -198,19 +204,42 @@ The layout is an overview only: a link doesn't switch anything.
 
 ## Entities RoomControl creates
 
+Names follow Home Assistant's language (English or Dutch); entity IDs always start with `roomcontrol_` and keep the same (Dutch) name, whatever the language. Names you give in the panel (a light bundle, curtain group or fan) are used as they are.
+
 Per room, on the room's device:
 
-| Entity | What it does |
-| --- | --- |
-| `light` | The room as one light, plus one light per light bundle |
-| `cover` | All curtains of the room, plus one cover per curtain group |
-| `sensor` | **Curtains status**: open / closed / partly open, as RoomControl knows it |
-| `fan` | The room's fan with its steps |
-| `switch` | Dim, alarm clocks, announcing, lock options |
-| `button` | Alarm clock snooze / stop |
-| `lock` | The room's locks |
+| Platform | Entity | When | What it does |
+| --- | --- | --- | --- |
+| `light` | the room (named after the area) | always | All lamps of the room as one light; its attributes show what RoomControl sees and plans |
+| `light` | one per light bundle (*Group n* or your name) | per bundle | The bundle's lamps as one light |
+| `cover` | **Curtains**, and one per curtain group | room has curtains | All curtains / a group, device class *curtain* |
+| `sensor` | **Curtains status** | room has curtains | Open / closed / partly open, as RoomControl knows it |
+| `sensor` | **Energy** | energy management on | The room's estimated use (kWh) |
+| `binary_sensor` | **Opening** | room has curtains | On while a curtain is open |
+| `binary_sensor` | **Motion** | room has motion sensors | Motion in the room (any of its sensors) |
+| `fan` | **Fan** (or your name) | room has fans | The room's fans together, with their steps |
+| `switch` | **Dim** | always | The room's dim mode (configuration) |
+| `switch` | **Announce** | room has speakers | The room takes part in announcements (configuration) |
+| `switch` | **Alarm clock** *name* | per alarm clock | The alarm clock on or off (configuration) |
+| `switch` | *lock* – **lock when nobody is home** / **lock times** | per lock | The lock's options (configuration) |
+| `button` | **Alarm clock** *name* **stop** | per alarm clock | Stops the alarm clock |
+| `button` | **Lock all** | room has several locks | Locks every lock of the room |
+| `lock` | one per lock | per lock | The lock, through RoomControl |
+| `select` | **Schedule choice** | room has its own heating selector | The heating schedule (RoomMind selector) |
 
-On the **General** device: All dim, Vacation, Home later (per person), Announce (switch and notify entity), All locked and the **Car charging** sensor (*Auto laden* in Dutch: the car's charging power, with its charging details as attributes).
+On the **General** device:
+
+| Platform | Entity | What it does |
+| --- | --- | --- |
+| `switch` | **All dim** | Every room in dim mode |
+| `switch` | **Vacation** | Vacation mode (follows the alarm's Armed Vacation) |
+| `switch` | **Leave** | Days off at home |
+| `switch` | **Home later** *person* | Keeps the chosen lamps on until that person is home |
+| `notify` | **Announce** | Speaks a message on the house's speakers |
+| `sensor` | **Car charging** | The car's charging power, with its charging details as attributes |
+| `select` | **Schedule choice** | The house's heating schedule (RoomMind selector) |
+
+With energy management, every air conditioner and car charger without a meter of its own gets a device with an estimated **Power** (W) and **Energy** (kWh) sensor, for Home Assistant's Energy dashboard.
 
 ---
 
@@ -269,6 +298,126 @@ show_pct: true
 ```
 
 A link `/roomcontrol?room=<area id>` opens that room in the panel.
+
+---
+
+## How RoomControl works
+
+RoomControl doesn't poll devices. It reacts to Home Assistant itself:
+
+- **State changes** of the entities you chose (motion, lux, doors, persons, the alarm, the sun, lamps you switch by hand) are handled at once.
+- **Time** is checked every 30 to 60 seconds for time slots, dusk and dark, alarm clocks, grace periods and fan run-on.
+- **Changes in the panel** take effect right away: entities for new rooms, bundles or curtains appear without a restart, and entities you remove disappear.
+- What RoomControl learns (grace periods, brightness per hour, curtain states, energy use) is saved in Home Assistant's storage and kept across restarts.
+
+If a device is slow or offline, RoomControl's entity for it goes unavailable with it, and RoomControl carries on with the rest of the room.
+
+## Use cases
+
+- **Hall and landing light at night.** Motion sensors in hall and landing, linked rooms so both stay on while you walk, a time slot from dark to 23:00 at full brightness and All dim from 23:00 to 07:00, so a night walk only gives a faint light.
+- **Living room that follows daylight.** A lux sensor and a target lux: the lamps fade in as it gets darker and back down when the sun comes out, and the curtains close at dusk.
+- **Bathroom fan.** The fan goes up a step with motion and humidity/temperature, runs on for ten minutes and switches off; two toilets can share one fan.
+- **Away and back.** When the last person leaves, RoomControl locks up, arms the alarm and switches off devices that may go off; the house looks lived-in in the evening. When someone comes home, the alarm is disarmed and the lamps chosen for *Home later* are on.
+- **Waking up.** An alarm clock raises the bedroom light and the music in steps and opens the curtains in steps; snooze and stop are buttons you can put on a dashboard or an NFC tag.
+- **Energy.** With a smart meter, RoomControl shows use per room, plans the car and devices on cheap or sunny hours, and warns before the main fuse is overloaded.
+
+## Examples
+
+Announce something when the washing machine is done:
+
+```yaml
+automation:
+  - alias: "Washing machine done"
+    triggers:
+      - trigger: state
+        entity_id: sensor.washing_machine_status
+        to: "done"
+    actions:
+      - action: roomcontrol.announce
+        data:
+          message: "The washing machine is done"
+```
+
+Switch the whole house to dim when the TV goes on in the evening:
+
+```yaml
+automation:
+  - alias: "Movie night"
+    triggers:
+      - trigger: state
+        entity_id: media_player.tv
+        to: "on"
+    conditions:
+      - condition: sun
+        after: sunset
+    actions:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.roomcontrol_generiek_alles_dim
+```
+
+Choose the heating schedule from an automation (*Schedule choice* select):
+
+```yaml
+action: select.select_option
+target:
+  entity_id: select.roomcontrol_generiek_schemakeuze
+data:
+  option: "Normal"  # the name of one of your heating schedules
+```
+
+Turn vacation on from a script, and show a message on the NSPanels:
+
+```yaml
+sequence:
+  - action: switch.turn_on
+    target:
+      entity_id: switch.roomcontrol_generiek_vakantie
+  - action: roomcontrol.nspanel_message
+    data:
+      message: "Vacation mode is on"
+      seconds: 60
+```
+
+## Supported devices
+
+RoomControl works with Home Assistant entities, not with devices directly, so any device that Home Assistant shows as one of these works:
+
+| What | Entities |
+| --- | --- |
+| Lamps | `light` (brightness; colour temperature for *Follow daylight*), WLED presets for the alarm |
+| Motion, doors, windows | `binary_sensor` (motion, occupancy, presence, door, window, opening) |
+| Light level, temperature, power | `sensor` (illuminance in lx, temperature, power in W, energy in kWh) |
+| Curtains, blinds, screens | `cover` (open/close, position when supported) |
+| Fans | `fan` (on/off, percentage) |
+| Locks | `lock` |
+| Speakers | `media_player` and a `tts` service |
+| Alarm | `alarm_control_panel` |
+| Persons | `person` (and a distance sensor for the alarm's distance) |
+| Vacuum | `vacuum` |
+| Switches and plugs | `switch`, `input_boolean` |
+| Heating | `climate`, `input_number` / `input_boolean` schedule selectors, `schedule` |
+
+Used with: WLED, LG ThinQ air conditioners, RoomMind (heating schedules), NSPanel with NSPanel Easy (ESPHome), Bermuda (Bluetooth presence per room), Nord Pool and Zonneplan (electricity prices) and car integrations such as Audi Connect.
+
+## Known limitations
+
+- Rooms must be **areas** in Home Assistant; entities without an area can still be chosen, but the panel is organised by area and floor.
+- RoomControl only knows a curtain's position from commands given in Home Assistant; moving it with a remote or by hand is not seen.
+- Heating schedules work through **RoomMind**-style selectors: only `input_number` and `input_boolean` selectors are read.
+- Without a lux sensor, *Lux control* and dimming on daylight are not available for a room; dusk and dark come from the sun.
+- RoomControl has one configuration for the whole house (one entry); it cannot be added twice.
+- The panel and the cards are in English and Dutch only.
+- RoomControl never unlocks a lock by itself, except on smoke while someone is home.
+
+## Troubleshooting
+
+- **Lights don't do what you expect.** Open the room in the panel and go to the **Debug** tab: it shows per light bundle what RoomControl sees now (motion, lux, time slot, dim, take over) and why a lamp is on or off, and a log of what happened with the reason. **What happened** on the room's overview gives the short version.
+- **Something in the whole house** (alarm, vacation, smoke, energy): **General settings → Debug** shows the house's log.
+- **A room uses an entity that is gone** (renamed or removed): Home Assistant shows it under **Settings → Repairs**. Choose the new entity in the panel.
+- **Entities are unavailable**: RoomControl's entities follow the devices they use; check the devices themselves first.
+- **An action fails**: `roomcontrol.announce` needs a speech service under **General settings → Announcements** and speakers in the room (**Media & announcements**); `roomcontrol.nspanel_message` needs an NSPanel with NSPanel Easy.
+- **Report a problem**: download the diagnostics (**Settings → Devices & services → RoomControl → ⋮ → Download diagnostics**; names and codes are left out) and attach it to an issue on the [issue tracker](https://github.com/wizzard722/RoomControl/issues). For more detail, enable debug logging for RoomControl on the same page.
 
 ---
 

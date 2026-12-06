@@ -37,8 +37,8 @@ rules:
   action-exceptions: done
   config-entry-unloading: done
   docs-configuration-parameters:
-    status: todo
-    comment: "Partly done. README lists the topics, not every option."
+    status: exempt
+    comment: "No options flow; settings live in the panel."
   docs-installation-parameters:
     status: done
     comment: "No installation parameters."
@@ -63,27 +63,13 @@ rules:
   discovery:
     status: exempt
     comment: "Not a network device."
-  docs-data-update:
-    status: todo
-    comment: "Add a short How it works / data update section."
-  docs-examples:
-    status: todo
-    comment: "Add examples (e.g. announce, Schemakeuze in an automation)."
-  docs-known-limitations:
-    status: todo
-    comment: "Add Known limitations."
-  docs-supported-devices:
-    status: todo
-    comment: "Partly done. Add the tested devices (e.g. LG ThinQ air conditioners, RoomMind)."
-  docs-supported-functions:
-    status: todo
-    comment: "Partly done. Bring the entities table up to date."
-  docs-troubleshooting:
-    status: todo
-    comment: "Add Troubleshooting (Debug tab, common causes)."
-  docs-use-cases:
-    status: todo
-    comment: "Partly done. Add a few use cases."
+  docs-data-update: done
+  docs-examples: done
+  docs-known-limitations: done
+  docs-supported-devices: done
+  docs-supported-functions: done
+  docs-troubleshooting: done
+  docs-use-cases: done
   dynamic-devices: done
   entity-category: done
   entity-device-class: done

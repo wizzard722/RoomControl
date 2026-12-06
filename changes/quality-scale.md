@@ -12,3 +12,4 @@
 - Room curtains have device class Curtain; switches device class Switch.
 - Fix: a new entity could get an ID without the room name (e.g. `fan.roomcontrol_ventilator`) when its platform started before the room's light.
 - RoomControl's entities now go unavailable when all the entities they follow are unavailable (room light, light bundles, curtains, fan, locks, Lock all, lock options), and come back with them.
+- README: new sections How RoomControl works, Use cases, Examples, Supported devices, Known limitations and Troubleshooting; the entities table is complete.
