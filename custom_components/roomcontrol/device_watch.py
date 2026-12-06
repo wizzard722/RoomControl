@@ -125,10 +125,10 @@ class DeviceWatch:
 
     # ── sending ────────────────────────────────────────────────────────────
 
-    def _send(self, key: str, kind: str, message: str) -> None:
+    def _send(self, key: str, kind: str, message: str, title: str | None = None, name: str | None = None) -> None:
         cfg = rc_data(self.hass).get("settings", {}).get("device_notify") or {}
         lang = _lang(self.hass)
-        title = _TEXT[lang]["title"]
+        title = title or _TEXT[lang]["title"]
         if cfg.get("ha", True):
             persistent_notification.async_create(self.hass, message, title=title,
                                                  notification_id=f"{DOMAIN}_device_{kind}_{key}".replace("|", "_").replace(":", "_").replace(".", "_"))
@@ -146,12 +146,13 @@ class DeviceWatch:
 
         sent(self.hass, "devices", message, ["ha" if cfg.get("ha", True) else "", *(sorted(services) if cfg.get("phone") else []),
                                              target if target != "none" else ""])
-        hlog(self.hass, "devices", "info", f"device_{kind}", names=[self.learning.names.get(key, key)], text=message)
+        name = name or self.learning.names.get(key, key)
+        hlog(self.hass, "devices", "info", f"device_{kind}", names=[name], text=message)
         found = self._room(key)
         light = rc_data(self.hass).get("entities", {}).get(found[0]) if found else None
         if light is not None and hasattr(light, "_debug"):
             light._debug.append({"at": dt_util.utcnow().isoformat(), "kind": "info", "reason": f"device_{kind}",
-                                 "bundles": [self.learning.names.get(key, key)],
+                                 "bundles": [name],
                                  "items": [key.partition("|")[2] or key]})
         _LOGGER.debug("Device message (%s): %s", kind, message)
 
