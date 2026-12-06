@@ -311,3 +311,65 @@ async def test_prediction_learning_media_and_fan(hass: HomeAssistant, entry, are
     with patch.object(predictor, "replay_want", return_value=True), patch.object(predictor, "upcoming", return_value=[{"at": now + timedelta(hours=1), "kind": "predict_on", "p": 80}]):
         room.upcoming(24)
         room._replay_step()
+
+
+async def test_hand_learning_dusk_ramp_and_room_entity(hass: HomeAssistant, entry, area) -> None:
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    for entity in ("light.a", "light.b", "light.c"):
+        hass.states.async_set(entity, "off", {"supported_color_modes": ["color_temp", "rgb"]})
+    hass.states.async_set("sun.sun", "above_horizon", {"elevation": 8})
+    hass.states.async_set("binary_sensor.m", "off")
+    hass.states.async_set("binary_sensor.d", "off")
+    hass.states.async_set("sensor.lux", "50", {"unit_of_measurement": "lx"})
+    hass.states.async_set("sensor.temp", "20", {"unit_of_measurement": "°C"})
+    hass.states.async_set("fan.f", "off", {"percentage": 0})
+    hass.states.async_set("cover.c", "open", {"current_position": 100})
+    cfg = _room(area.id, learn_brightness=True, adaptive_grace=True, anomaly_alerts=True)
+    await setup_rc(hass, entry, rooms=[cfg], settings={"persons": ["person.a"]})
+    calls = _fake_lights(hass)
+    room = rc_data(hass)["entities"][area.id]
+    entity_id = room.entity_id
+    # the room's own light: on/off by hand, with brightness and colour
+    await hass.services.async_call("light", "turn_on", {"entity_id": entity_id, "brightness": 120, "color_temp_kelvin": 3000}, blocking=True)
+    await hass.services.async_call("light", "turn_on", {"entity_id": entity_id, "rgb_color": [255, 0, 0]}, blocking=True)
+    await hass.services.async_call("light", "turn_off", {"entity_id": entity_id}, blocking=True)
+    await hass.async_block_till_done()
+    # a hand-set lamp: after it settled its brightness is learned
+    hass.states.async_set("light.a", "on", {"brightness": 140, "supported_color_modes": ["color_temp", "rgb"]})
+    await hass.async_block_till_done()
+    hass.states.async_set("light.a", "on", {"brightness": 90, "supported_color_modes": ["color_temp", "rgb"]})
+    await hass.async_block_till_done()
+    with patch.object(room, "_recently_commanded", return_value=False), patch.object(room, "_lamp_dimmed", return_value=False), \
+         patch.object(room, "_fixed_levels", return_value={}), patch.object(room, "_lux_lamps_now", return_value=[]):
+        room._maybe_learn_brightness("light.a")  # noqa: SLF001
+        room._maybe_learn_brightness("light.a")  # noqa: SLF001  (restarts the timer)
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=40))
+        await hass.async_block_till_done()
+    # motion, idle, motion again quickly (grace learning), anomaly when the room is normally quiet
+    for state in ("on", "off", "on", "off"):
+        hass.states.async_set("binary_sensor.m", state)
+        await hass.async_block_till_done()
+    # the sun sinks: schemer ramps the lamps that are on
+    hass.states.async_set("sensor.lux", "5", {"unit_of_measurement": "lx"})
+    for elevation in (4, 2, -1, -4, -8):
+        hass.states.async_set("sun.sun", "below_horizon", {"elevation": elevation})
+        room._dusk_ramp()  # noqa: SLF001
+        await hass.async_block_till_done()
+    hass.states.async_set("binary_sensor.d", "on")
+    await hass.async_block_till_done()
+    hass.states.async_set("binary_sensor.d", "off")
+    await hass.async_block_till_done()
+    # the 1% mode: lamps burn at 1% and come back
+    await room.async_set_dim(True)
+    await hass.services.async_call("light", "turn_on", {"entity_id": entity_id, "brightness": 200}, blocking=True)
+    await room.async_set_dim(False)
+    await hass.services.async_call("light", "turn_off", {"entity_id": entity_id}, blocking=True)
+    # manual mode: no automatic changes, then unload with every timer running
+    room.async_set_manual(5)
+    room._dusk_ramp()  # noqa: SLF001
+    hass.states.async_set("binary_sensor.m", "on")
+    await hass.async_block_till_done()
+    assert calls
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
