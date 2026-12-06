@@ -61,8 +61,8 @@ async def async_setup_entry(
 class AnnounceNotify(RoomControlEntity, NotifyEntity):
     """Speak a message on the house's (or one room's) speakers."""
 
-    _attr_icon = "mdi:bullhorn"
-    _attr_name = "Omroepen"
+    _attr_translation_key = "announce"
+    _rc_id_name = "Omroepen"
 
     def __init__(self, area_id: str | None) -> None:
         self.area_id = area_id

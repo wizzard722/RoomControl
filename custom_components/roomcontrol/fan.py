@@ -62,7 +62,6 @@ async def async_setup_entry(
 class RoomFan(RoomEntity, FanEntity):
     """All fans of a room together: on/off and speed."""
 
-    _attr_icon = "mdi:fan"
     _attr_supported_features = (
         FanEntityFeature.SET_SPEED | FanEntityFeature.TURN_ON | FanEntityFeature.TURN_OFF
     )
@@ -74,10 +73,18 @@ class RoomFan(RoomEntity, FanEntity):
         self._members: list[str] = []
         self._unsub: CALLBACK_TYPE | None = None
 
+    _attr_translation_key = "fans"
+
     @property
-    def name(self) -> str:
+    def _rc_id_name(self) -> str:  # for the entity ID (entity_ids.py)
         room = stored_room(self.hass, self.area_id) or {}
         return (room.get(CONF_FANS_NAME) or "").strip() or DEFAULT_FANS_NAME
+
+    @property
+    def name(self) -> str | None:
+        """The name set in the panel; without one the translated "Fan"."""
+        room = stored_room(self.hass, self.area_id) or {}
+        return (room.get(CONF_FANS_NAME) or "").strip() or super().name  # type: ignore[return-value]
 
     @callback
     def _refresh(self, *_: Any) -> None:

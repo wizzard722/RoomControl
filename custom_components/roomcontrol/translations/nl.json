@@ -203,7 +203,74 @@
         "name": "Energie"
       }
     },
-    "switch": {}
+    "switch": {
+      "dim": {
+        "name": "Dim"
+      },
+      "all_dim": {
+        "name": "Alles dim"
+      },
+      "announce": {
+        "name": "Omroepen"
+      },
+      "vacation": {
+        "name": "Vakantie"
+      },
+      "leave": {
+        "name": "Verlof"
+      },
+      "late_home": {
+        "name": "Later thuis {person}"
+      },
+      "alarm_clock": {
+        "name": "Wekker {name}"
+      },
+      "lock_away_lock": {
+        "name": "{lock} – op slot als niemand thuis"
+      },
+      "lock_slots_enabled": {
+        "name": "{lock} – sluittijden"
+      }
+    },
+    "button": {
+      "lock_all": {
+        "name": "Alles op slot"
+      },
+      "alarm_clock_snooze": {
+        "name": "Wekker {name} sluimeren"
+      },
+      "alarm_clock_stop": {
+        "name": "Wekker {name} stoppen"
+      }
+    },
+    "notify": {
+      "announce": {
+        "name": "Omroepen"
+      }
+    },
+    "select": {
+      "schedule": {
+        "name": "Schemakeuze"
+      }
+    },
+    "light": {
+      "light_bundle": {
+        "name": "Groep {number}"
+      }
+    },
+    "cover": {
+      "covers": {
+        "name": "Gordijnen"
+      },
+      "cover_group": {
+        "name": "Groep {number}"
+      }
+    },
+    "fan": {
+      "fans": {
+        "name": "Ventilator"
+      }
+    }
   },
   "exceptions": {
     "empty_message": {

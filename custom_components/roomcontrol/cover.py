@@ -88,7 +88,6 @@ class RoomCover(RoomEntity, CoverEntity):
         self.area_id = area_id
         self.group_id = group_id
         self._attr_unique_id = _unique_id(area_id, group_id)
-        self._attr_icon = "mdi:curtains"
         self._members: list[str] = []
         self._unsub: CALLBACK_TYPE | None = None
 
@@ -102,15 +101,32 @@ class RoomCover(RoomEntity, CoverEntity):
         return None
 
     @property
-    def name(self) -> str:
-        room = self._room()
+    def translation_key(self) -> str:
+        return "covers" if self.group_id == ALL else "cover_group"
+
+    @property
+    def name(self) -> str | None:
+        """The name set in the panel; without one the translated default."""
         if self.group_id == ALL:
-            return (room.get(CONF_COVERS_NAME) or "").strip() or DEFAULT_COVERS_NAME
+            return (self._room().get(CONF_COVERS_NAME) or "").strip() or super().name  # type: ignore[return-value]
         found = self._group()
         if not found:
             return self.group_id
-        index, group = found
-        return (group.get("name") or "").strip() or f"Groep {index + 1}"
+        return (found[1].get("name") or "").strip() or super().name  # type: ignore[return-value]
+
+    @property
+    def _rc_id_name(self) -> str:  # for the entity ID (entity_ids.py)
+        if self.group_id == ALL:
+            return (self._room().get(CONF_COVERS_NAME) or "").strip() or DEFAULT_COVERS_NAME
+        found = self._group()
+        if not found:
+            return self.group_id
+        return (found[1].get("name") or "").strip() or f"Groep {found[0] + 1}"
+
+    @property
+    def translation_placeholders(self) -> dict[str, str]:
+        found = self._group() if self.group_id != ALL else None
+        return {"number": str(found[0] + 1) if found else ""}
 
     @callback
     def _refresh(self, *_: Any) -> None:

@@ -23,7 +23,6 @@ from .rooms import managed_areas
 
 ACTIONS = ("stop",)
 ACTION_NAMES = {"snooze": "sluimeren", "stop": "stoppen"}
-ACTION_ICONS = {"snooze": "mdi:alarm-snooze", "stop": "mdi:alarm-off"}
 
 
 def _unique_id(key: str, action: str) -> str:
@@ -105,8 +104,9 @@ def _lock_all_unique_id(area_id: str) -> str:
 class LockAllButton(RoomEntity, ButtonEntity):
     """Lock every lock of the room."""
 
-    _attr_name = "Alles op slot"
-    _attr_icon = "mdi:lock-check"
+    _attr_translation_key = "lock_all"
+    _rc_id_name = "Alles op slot"
+    _attr_extra_state_attributes = {"roomcontrol_lock_all": True}  # found by the dashboard cards
 
     def __init__(self, area_id: str) -> None:
         self.area_id = area_id
@@ -126,7 +126,6 @@ class ClockButton(RoomControlEntity, ButtonEntity):
         area_id = key.partition(":")[0]
         self._attr_unique_id = _unique_id(key, action)
         self._area_id = area_id
-        self._attr_icon = ACTION_ICONS[action]
 
     @property
     def device_info(self) -> DeviceInfo:
@@ -137,11 +136,18 @@ class ClockButton(RoomControlEntity, ButtonEntity):
         return rc_data(self.hass).get("clocks")
 
     @property
-    def name(self) -> str:
+    def translation_key(self) -> str:
+        return f"alarm_clock_{self.action}"
+
+    @property
+    def _rc_id_name(self) -> str:  # for the entity ID (entity_ids.py)
+        return " ".join(p for p in ("Wekker", self.translation_placeholders["name"], ACTION_NAMES[self.action]) if p)
+
+    @property
+    def translation_placeholders(self) -> dict[str, str]:
         manager = self._manager()
         found = manager.find(self.key) if manager else None
-        label = ((found[2].get("name") or "").strip() or found[2].get("time", "")) if found else ""
-        return f"Wekker {label} {ACTION_NAMES[self.action]}".strip()
+        return {"name": ((found[2].get("name") or "").strip() or found[2].get("time", "")) if found else ""}
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

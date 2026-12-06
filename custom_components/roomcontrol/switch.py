@@ -184,8 +184,8 @@ async def async_setup_entry(
 class RoomDimSwitch(RoomEntity, SwitchEntity):
     """The room's 1% mode: on = lamps that are on go to 1%, lamps that go on burn at 1%."""
 
-    _attr_icon = "mdi:brightness-4"
-    _attr_name = "Dim"
+    _attr_translation_key = "dim"
+    _rc_id_name = "Dim"  # for the entity ID (entity_ids.py)
     _attr_entity_category = EntityCategory.CONFIG  # "Configuratie" on the device page
 
     def __init__(self, area_id: str) -> None:
@@ -302,8 +302,8 @@ class AllDimSwitch(GeneralEntity, RestoreEntity, SwitchEntity):
     by hand. "Follows the alarm": Armed Home → all dim, Disarmed → all back
     (also at startup: the alarm's state then decides)."""
 
-    _attr_icon = "mdi:brightness-4"
-    _attr_name = "Alles dim"
+    _attr_translation_key = "all_dim"
+    _rc_id_name = "Alles dim"
     _attr_unique_id = f"{DOMAIN}_all_dim"
 
     def __init__(self) -> None:
@@ -500,7 +500,6 @@ def _clock_unique_id(key: str) -> str:
 class ClockSwitch(RoomControlEntity, SwitchEntity):
     """An alarm clock on or off; attributes say when it goes off next."""
 
-    _attr_icon = "mdi:alarm"
     _attr_entity_category = EntityCategory.CONFIG  # "Configuratie" on the device page
 
     def __init__(self, key: str) -> None:
@@ -520,10 +519,16 @@ class ClockSwitch(RoomControlEntity, SwitchEntity):
         found = manager.find(self.key) if manager else None
         return found[2] if found else None
 
+    _attr_translation_key = "alarm_clock"
+
     @property
-    def name(self) -> str:
+    def _rc_id_name(self) -> str:  # for the entity ID (entity_ids.py)
+        return f"Wekker {self.translation_placeholders['name']}".strip()
+
+    @property
+    def translation_placeholders(self) -> dict[str, str]:
         clock = self._clock() or {}
-        return f"Wekker {(clock.get('name') or '').strip() or clock.get('time', '')}".strip()
+        return {"name": (clock.get("name") or "").strip() or clock.get("time", "")}
 
     @property
     def is_on(self) -> bool:
@@ -570,8 +575,8 @@ class AnnounceSwitch(RoomEntity, SwitchEntity):
     """The room's speakers take part in announcements (Omroepen). Off: none
     of them; per speaker it can be set in the panel."""
 
-    _attr_icon = "mdi:bullhorn-outline"
-    _attr_name = "Omroepen"
+    _attr_translation_key = "announce"
+    _rc_id_name = "Omroepen"
     _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(self, area_id: str) -> None:
@@ -625,8 +630,8 @@ class VacationSwitch(GeneralEntity, RestoreEntity, SwitchEntity):
     Vakantie goes above Verlof: switching on, it switches Verlof off.
     hass.data "vacation" holds False, "home" (verlof) or "away" (vakantie)."""
 
-    _attr_icon = "mdi:palm-tree"
-    _attr_name = "Vakantie"
+    _attr_translation_key = "vacation"
+    _rc_id_name = "Vakantie"
     _attr_unique_id = f"{DOMAIN}_vacation"
 
     def __init__(self) -> None:
@@ -716,8 +721,8 @@ class LeaveSwitch(GeneralEntity, RestoreEntity, SwitchEntity):
     not touched. Time slots, alarm clocks etc. set for Verlof count while it
     is on. Vakantie goes above it: when Vakantie comes on, Verlof goes off."""
 
-    _attr_icon = "mdi:calendar-star"
-    _attr_name = "Verlof"
+    _attr_translation_key = "leave"
+    _rc_id_name = "Verlof"
     _attr_unique_id = f"{DOMAIN}_leave"
 
     @property
@@ -773,18 +778,22 @@ class LateHomeSwitch(GeneralEntity, RestoreEntity, SwitchEntity):
     Can be switched on and off at any time, also while the person is home;
     goes off by itself when they come home (from away to home)."""
 
-    _attr_icon = "mdi:home-clock-outline"
 
     def __init__(self, person: str) -> None:
         self.person = person
         self._attr_unique_id = _late_unique_id(person)
         self._unsub: CALLBACK_TYPE | None = None
 
+    _attr_translation_key = "late_home"
+
     @property
-    def name(self) -> str:
+    def _rc_id_name(self) -> str:  # for the entity ID (entity_ids.py)
+        return f"Later thuis {self.translation_placeholders['person']}"
+
+    @property
+    def translation_placeholders(self) -> dict[str, str]:
         st = self.hass.states.get(self.person) if self.hass else None
-        who = (st.attributes.get("friendly_name") if st else None) or self.person.split(".", 1)[-1]
-        return f"Later thuis {who}"
+        return {"person": (st.attributes.get("friendly_name") if st else None) or self.person.split(".", 1)[-1]}
 
     def _active(self) -> set[str]:
         return rc_data(self.hass).setdefault("late_home_active", set())
@@ -842,8 +851,8 @@ class LateHomeSwitch(GeneralEntity, RestoreEntity, SwitchEntity):
 
 # option key → (name suffix, icon, default)
 LOCK_OPTIONS = {
-    "away_lock": ("op slot als niemand thuis", "mdi:home-lock", False),
-    "slots_enabled": ("sluittijden", "mdi:lock-clock", True),
+    "away_lock": ("op slot als niemand thuis", False),
+    "slots_enabled": ("sluittijden", True),
 }
 
 
@@ -861,7 +870,6 @@ class LockOptionSwitch(RoomEntity, SwitchEntity):
         self.target = target
         self.option = option
         self._attr_unique_id = _lock_unique_id(area_id, target, option)
-        self._attr_icon = LOCK_OPTIONS[option][1]
 
     def _manager(self) -> Any:
         return rc_data(self.hass).get("locks")
@@ -872,14 +880,21 @@ class LockOptionSwitch(RoomEntity, SwitchEntity):
         return found[1] if found else {}
 
     @property
-    def name(self) -> str:
+    def translation_key(self) -> str:
+        return f"lock_{self.option}"
+
+    @property
+    def _rc_id_name(self) -> str:  # for the entity ID (entity_ids.py)
+        return f"{self.translation_placeholders['lock']} – {LOCK_OPTIONS[self.option][0]}"
+
+    @property
+    def translation_placeholders(self) -> dict[str, str]:
         state = self.hass.states.get(self.target) if self.hass else None
-        lock_name = (state.attributes.get("friendly_name") if state else None) or self.target
-        return f"{lock_name} – {LOCK_OPTIONS[self.option][0]}"
+        return {"lock": (state.attributes.get("friendly_name") if state else None) or self.target}
 
     @property
     def is_on(self) -> bool:
-        return bool(self._lock().get(self.option, LOCK_OPTIONS[self.option][2]))
+        return bool(self._lock().get(self.option, LOCK_OPTIONS[self.option][1]))
 
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CONFIG_UPDATED, self.async_write_ha_state))

@@ -1,0 +1,50 @@
+{
+  "entity": {
+    "light": {
+      "room": { "default": "mdi:lightbulb-group" },
+      "light_bundle": { "default": "mdi:lightbulb-group-outline" }
+    },
+    "cover": {
+      "covers": { "default": "mdi:curtains", "state": { "closed": "mdi:curtains-closed" } },
+      "cover_group": { "default": "mdi:curtains", "state": { "closed": "mdi:curtains-closed" } }
+    },
+    "fan": {
+      "fans": { "default": "mdi:fan" }
+    },
+    "sensor": {
+      "covers_state": { "default": "mdi:curtains", "state": { "closed": "mdi:curtains-closed" } },
+      "room_energy": { "default": "mdi:lightning-bolt" },
+      "ev_charging": { "default": "mdi:car", "range": { "0": "mdi:car", "1": "mdi:car-electric" } }
+    },
+    "binary_sensor": {
+      "covers_open": { "default": "mdi:curtains-closed", "state": { "on": "mdi:curtains" } },
+      "room_motion": { "default": "mdi:motion-sensor-off", "state": { "on": "mdi:motion-sensor" } }
+    },
+    "switch": {
+      "dim": { "default": "mdi:brightness-4" },
+      "all_dim": { "default": "mdi:brightness-4" },
+      "alarm_clock": { "default": "mdi:alarm", "state": { "off": "mdi:alarm-off" } },
+      "announce": { "default": "mdi:bullhorn-outline" },
+      "vacation": { "default": "mdi:palm-tree" },
+      "leave": { "default": "mdi:calendar-star" },
+      "late_home": { "default": "mdi:home-clock-outline" },
+      "lock_away_lock": { "default": "mdi:home-lock" },
+      "lock_slots_enabled": { "default": "mdi:lock-clock" }
+    },
+    "button": {
+      "lock_all": { "default": "mdi:lock-check" },
+      "alarm_clock_snooze": { "default": "mdi:alarm-snooze" },
+      "alarm_clock_stop": { "default": "mdi:alarm-off" }
+    },
+    "notify": {
+      "announce": { "default": "mdi:bullhorn" }
+    },
+    "select": {
+      "schedule": { "default": "mdi:calendar-clock" }
+    }
+  },
+  "services": {
+    "announce": { "service": "mdi:bullhorn" },
+    "nspanel_message": { "service": "mdi:message-text" }
+  }
+}

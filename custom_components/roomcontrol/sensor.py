@@ -148,9 +148,6 @@ class CoversStateSensor(RoomEntity, SensorEntity):
         self._members: list[str] = []
         self._unsub: CALLBACK_TYPE | None = None
 
-    @property
-    def icon(self) -> str:
-        return {OPEN: "mdi:curtains", CLOSED: "mdi:curtains-closed"}.get(self.native_value or "", "mdi:curtains")
 
     @callback
     def _refresh(self, *_: Any) -> None:
@@ -193,7 +190,6 @@ class RoomEnergySensor(RoomEntity, SensorEntity):
     _attr_state_class = SensorStateClass.TOTAL_INCREASING
     _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
     _attr_suggested_display_precision = 2
-    _attr_icon = "mdi:lightning-bolt"
 
     def __init__(self, area_id: str) -> None:
         self.area_id = area_id
@@ -243,7 +239,6 @@ class EvChargingSensor(GeneralEntity, SensorEntity):
         car = status.get("car") or None
         self._attr_available = car is not None
         self._attr_native_value = (car.get("kw") or 0.0) if car else None
-        self._attr_icon = "mdi:car-electric" if car and car.get("charging") else "mdi:car"
         if not car:
             self._attr_extra_state_attributes = {}
         else:

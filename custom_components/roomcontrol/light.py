@@ -444,7 +444,6 @@ class LampGroupLight(RoomEntity, LightEntity):
 
     _attr_color_mode = ColorMode.BRIGHTNESS
     _attr_supported_color_modes = {ColorMode.BRIGHTNESS}
-    _attr_icon = "mdi:lightbulb-group-outline"
 
     def __init__(self, hass: HomeAssistant, area_id: str, group_id: str) -> None:
         self.area_id = area_id
@@ -461,14 +460,27 @@ class LampGroupLight(RoomEntity, LightEntity):
                 return index, group
         return None
 
+    _attr_translation_key = "light_bundle"
+
     @property
-    def name(self) -> str:
+    def name(self) -> str | None:
+        """The bundle's own name; without one the translated "Group n" (as in the panel)."""
         found = self._group()
         if not found:
             return self.group_id
-        index, group = found
-        # Same name as in the panel; an empty name shows as "Groep n" there too.
-        return (group.get("name") or "").strip() or f"Groep {index + 1}"
+        return (found[1].get("name") or "").strip() or super().name  # type: ignore[return-value]
+
+    @property
+    def _rc_id_name(self) -> str:  # for the entity ID (entity_ids.py)
+        found = self._group()
+        if not found:
+            return self.group_id
+        return (found[1].get("name") or "").strip() or f"Groep {found[0] + 1}"
+
+    @property
+    def translation_placeholders(self) -> dict[str, str]:
+        found = self._group()
+        return {"number": str(found[0] + 1) if found else ""}
 
     @callback
     def _refresh(self, *_: Any) -> None:
@@ -584,9 +596,9 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         return (self._room.get(CONF_LIGHTS_NAME) or "").strip() or None
 
     _attr_name = None  # use the device (area) name
+    _attr_translation_key = "room"  # for its icon (icons.json)
     _attr_color_mode = ColorMode.BRIGHTNESS
     _attr_supported_color_modes = {ColorMode.BRIGHTNESS}
-    _attr_icon = "mdi:lightbulb-group"
 
     def __init__(self, hass: HomeAssistant, area_id: str) -> None:
         self._area_id = area_id

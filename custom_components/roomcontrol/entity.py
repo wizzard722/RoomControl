@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity
+from homeassistant.helpers.typing import UndefinedType
 
 from .const import DOMAIN, GENERAL_DEVICE
 
@@ -34,6 +35,15 @@ class RoomControlEntity(Entity):
 
     _attr_has_entity_name = True
     _attr_should_poll = False
+
+    @property
+    def name(self) -> str | UndefinedType | None:
+        """The translated name; before the entity is on a platform (no
+        translations yet) the name its entity ID is made from."""
+        if getattr(self, "platform_data", None) is None and not hasattr(self, "_attr_name"):
+            if (id_name := getattr(self, "_rc_id_name", None)) is not None:
+                return str(id_name)
+        return super().name
 
 
 class RoomEntity(RoomControlEntity):

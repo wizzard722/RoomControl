@@ -118,9 +118,8 @@ class CoversOpenSensor(RoomEntity, BinarySensorEntity):
         self._members: list[str] = []
         self._unsub: CALLBACK_TYPE | None = None
 
-    @property
-    def icon(self) -> str:
-        return "mdi:curtains" if self.is_on else "mdi:curtains-closed"
+    _attr_translation_key = "covers_open"  # name from the device class ("Opening"), icon from icons.json
+    _rc_id_name = "Opening"  # for the entity ID (entity_ids.py; Home Assistant uses English there)
 
     @callback
     def _refresh(self, *_: Any) -> None:
@@ -166,9 +165,8 @@ class RoomMotionSensor(RoomEntity, BinarySensorEntity):
         self._unsub: CALLBACK_TYPE | None = None
         self._last_motion: str | None = None
 
-    @property
-    def icon(self) -> str:
-        return "mdi:motion-sensor" if self.is_on else "mdi:motion-sensor-off"
+    _attr_translation_key = "room_motion"  # name from the device class ("Motion"), icon from icons.json
+    _rc_id_name = "Motion"  # for the entity ID (entity_ids.py; Home Assistant uses English there)
 
     @callback
     def _refresh(self, *_: Any) -> None:

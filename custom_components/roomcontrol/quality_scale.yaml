@@ -98,13 +98,9 @@ rules:
   entity-disabled-by-default:
     status: done
     comment: "Reviewed: none are noisy; the panel and cards use every entity."
-  entity-translations:
-    status: todo
-    comment: "Use translation_key with en/nl strings for all entity names."
+  entity-translations: done
   exception-translations: done
-  icon-translations:
-    status: todo
-    comment: "Move icons to icons.json (with state icons)."
+  icon-translations: done
   reconfiguration-flow:
     status: exempt
     comment: "Nothing to reconfigure in the entry."

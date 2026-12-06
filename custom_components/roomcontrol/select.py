@@ -86,8 +86,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomControlConfigEntry, 
 class ScheduleSelect(RoomControlEntity, SelectEntity):
     """Schemakeuze: which heating schedule is on (sets the selector helper)."""
 
-    _attr_icon = "mdi:calendar-clock"
-    _attr_name = "Schemakeuze"
+    _attr_translation_key = "schedule"
+    _rc_id_name = "Schemakeuze"
 
     def __init__(self, key: str) -> None:
         self.key = key

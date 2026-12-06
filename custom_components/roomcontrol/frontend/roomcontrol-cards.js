@@ -1107,7 +1107,7 @@
   const lateHomeSwitches = (hass) =>
     states(hass).filter((s) => s.entity_id.startsWith("switch.") && typeof s.attributes.person === "string" && "person_home" in s.attributes);
   const lockAllButtons = (hass) =>
-    states(hass).filter((s) => s.entity_id.startsWith("button.") && s.attributes.icon === "mdi:lock-check" && hass.entities?.[s.entity_id]?.platform === DOMAIN);
+    states(hass).filter((s) => s.entity_id.startsWith("button.") && (s.attributes.roomcontrol_lock_all === true || s.attributes.icon === "mdi:lock-check") && hass.entities?.[s.entity_id]?.platform === DOMAIN);
   const roomLights = (hass) =>
     states(hass).filter((s) => s.entity_id.startsWith("light.") && s.attributes.roomcontrol_area !== undefined && s.attributes.roomcontrol_group === undefined);
   const friendly = (hass, id) => hass.states[id]?.attributes.friendly_name || id;

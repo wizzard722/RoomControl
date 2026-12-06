@@ -203,7 +203,74 @@
         "name": "Energy"
       }
     },
-    "switch": {}
+    "switch": {
+      "dim": {
+        "name": "Dim"
+      },
+      "all_dim": {
+        "name": "All dim"
+      },
+      "announce": {
+        "name": "Announce"
+      },
+      "vacation": {
+        "name": "Vacation"
+      },
+      "leave": {
+        "name": "Leave"
+      },
+      "late_home": {
+        "name": "Home later {person}"
+      },
+      "alarm_clock": {
+        "name": "Alarm clock {name}"
+      },
+      "lock_away_lock": {
+        "name": "{lock} – lock when nobody is home"
+      },
+      "lock_slots_enabled": {
+        "name": "{lock} – lock times"
+      }
+    },
+    "button": {
+      "lock_all": {
+        "name": "Lock all"
+      },
+      "alarm_clock_snooze": {
+        "name": "Alarm clock {name} snooze"
+      },
+      "alarm_clock_stop": {
+        "name": "Alarm clock {name} stop"
+      }
+    },
+    "notify": {
+      "announce": {
+        "name": "Announce"
+      }
+    },
+    "select": {
+      "schedule": {
+        "name": "Schedule choice"
+      }
+    },
+    "light": {
+      "light_bundle": {
+        "name": "Group {number}"
+      }
+    },
+    "cover": {
+      "covers": {
+        "name": "Curtains"
+      },
+      "cover_group": {
+        "name": "Group {number}"
+      }
+    },
+    "fan": {
+      "fans": {
+        "name": "Fan"
+      }
+    }
   },
   "exceptions": {
     "empty_message": {
