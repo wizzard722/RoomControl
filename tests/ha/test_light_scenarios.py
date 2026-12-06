@@ -177,3 +177,137 @@ async def test_away_replay_anomalies_and_panel_calls(hass: HomeAssistant, entry,
     registry.async_delete(other.id)
     await hass.async_block_till_done()
     assert rc_data(hass)["entities"][area.id] is not None
+
+
+async def test_dusk_slots_alarm_and_windows(hass: HomeAssistant, entry, area) -> None:
+    now = dt_util.utcnow()
+    for entity in ("light.a", "light.b", "light.c"):
+        hass.states.async_set(entity, "off", {"supported_color_modes": ["color_temp"]})
+    hass.states.async_set("sun.sun", "above_horizon", {"elevation": 3, "next_dusk": (now + timedelta(hours=2)).isoformat(),
+                                                       "next_setting": (now + timedelta(hours=3)).isoformat(),
+                                                       "next_rising": (now + timedelta(hours=12)).isoformat()})
+    hass.states.async_set("binary_sensor.m", "off")
+    hass.states.async_set("binary_sensor.m2", "off")
+    hass.states.async_set("sensor.lux", "50")
+    hass.states.async_set("alarm_control_panel.huis", "disarmed")
+    local = dt_util.as_local(now)
+    slot = {"days": ALL_DAYS, "start": {"type": "dusk"}, "end": {"type": "sunrise"}, "dim_at": f"{local.hour:02d}:00"}
+    slot2 = {"days": ALL_DAYS, "start": {"type": "time", "time": f"{(local.hour - 1) % 24:02d}:00"},
+             "end": {"type": "time", "time": f"{(local.hour + 1) % 24:02d}:00"}, "dim_at": f"{local.hour:02d}:00"}
+    room_cfg = _room(area.id, motion_sensors=["binary_sensor.m", "binary_sensor.m2"],
+                     motion_windows={"binary_sensor.m2": {"start": "00:00", "end": "23:59"}},
+                     target_lux=200, dark_lux=100, lux_control=True, lux_mode="target", default_brightness=60,
+                     alarm_rules={"armed_home": {"mode": "dim"}}, dim_on_armed_home=True, turn_off_on_armed_home=True,
+                     fixed_levels={"light.a": 40}, motion_off_delay=60, covers_follow=True, covers_close_at="dusk",
+                     covers_open_at="time", covers_open_time="07:30", full_control=True)
+    room_cfg["groups"][0]["slots"] = [slot, slot2]
+    room_cfg["groups"][1].update({"own_times": True, "slots": [slot2]})
+    await setup_rc(hass, entry, rooms=[room_cfg], settings={"alarm_entity": "alarm_control_panel.huis", "persons": ["person.a"]})
+    calls = _fake_lights(hass)
+    hass.states.async_set("person.a", "home")
+    room = rc_data(hass)["entities"][area.id]
+    room._dusk_ramp()
+    room._update_slot_dim()
+    assert room.upcoming(48) and room.debug_now()
+    # the sun sets in steps; lamps on at dusk follow it
+    for elevation in (4, 2, 1, -1):
+        hass.states.async_set("sun.sun", "above_horizon" if elevation > 0 else "below_horizon",
+                              {"elevation": elevation, "next_dusk": (now + timedelta(hours=2)).isoformat(),
+                               "next_setting": (now + timedelta(hours=3)).isoformat(), "next_rising": (now + timedelta(hours=12)).isoformat()})
+        await hass.async_block_till_done()
+        room._dusk_ramp()
+    hass.states.async_set("binary_sensor.m", "on")
+    hass.states.async_set("binary_sensor.m2", "on")
+    await hass.async_block_till_done()
+    hass.states.async_set("sensor.lux", "400")
+    await hass.async_block_till_done()
+    room._regulate_lux(force=True)
+    await hass.async_block_till_done()
+    # the alarm: armed home (dim), armed night, away, back to disarmed
+    for state in ("armed_home", "armed_night", "armed_away", "armed_vacation", "disarmed"):
+        hass.states.async_set("alarm_control_panel.huis", state)
+        await hass.async_block_till_done()
+    hass.states.async_set("binary_sensor.m", "off")
+    hass.states.async_set("binary_sensor.m2", "off")
+    await hass.async_block_till_done()
+    # lamps changed from outside: colours, brightness, off
+    hass.states.async_set("light.b", "on", {"brightness": 255, "color_temp_kelvin": 2700, "supported_color_modes": ["color_temp"]})
+    await hass.async_block_till_done()
+    hass.states.async_set("light.b", "on", {"brightness": 120, "color_temp_kelvin": 2700, "supported_color_modes": ["color_temp"]})
+    await hass.async_block_till_done()
+    hass.states.async_set("light.b", "unavailable")
+    await hass.async_block_till_done()
+    hass.states.async_set("light.b", "off")
+    await hass.async_block_till_done()
+    assert calls
+    # a configuration change while it all runs
+    from homeassistant.helpers.dispatcher import async_dispatcher_send
+
+    rc_data(hass)["rooms"][0]["motion_sensors"] = ["binary_sensor.m"]
+    async_dispatcher_send(hass, SIGNAL_CONFIG_UPDATED)
+    await hass.async_block_till_done()
+    rc_data(hass)["rooms"][0]["lights"] = [{"entity_id": "light.a"}]
+    rc_data(hass)["rooms"][0]["groups"] = [{"id": "g1", "name": "Plafond", "lights": ["light.a"]}]
+    async_dispatcher_send(hass, SIGNAL_CONFIG_UPDATED)
+    await hass.async_block_till_done()
+
+
+async def test_prediction_learning_media_and_fan(hass: HomeAssistant, entry, area) -> None:
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    now = dt_util.utcnow()
+    for entity in ("light.a", "light.b", "light.c"):
+        hass.states.async_set(entity, "off", {"supported_color_modes": ["color_temp"]})
+    hass.states.async_set("sun.sun", "below_horizon", {"elevation": -10})
+    hass.states.async_set("binary_sensor.m", "off")
+    hass.states.async_set("sensor.temp", "20", {"unit_of_measurement": "°C"})
+    hass.states.async_set("fan.f", "off", {"percentage": 0, "supported_features": 1})
+    hass.states.async_set("media_player.tv", "idle")
+    hass.states.async_set("person.a", "home", {"friendly_name": "Anna"})
+    hass.states.async_set("switch.heater", "on", {"friendly_name": "Kachel"})
+    room_cfg = _room(area.id, predict={"soon": True, "grace": True, "replay": True, "slots": True}, learn_brightness=True,
+                     media_hold=True, media_players=["media_player.tv"], fans=["fan.f"], fan_motion=True, fan_run_on=1, fan_temp_min=24,
+                     fan_temp_speed=50, fan_steps=[{"minutes": 0, "percentage": 40}, {"minutes": 5, "percentage": 80}], anomaly_alerts=True, away_replay=True, persons=["person.a"],
+                     alarm_clocks=[{"id": "c1", "name": "Wekker", "time": "07:00", "days": ALL_DAYS, "enabled": True, "bundles": ["g1"]}],
+                     switches=[{"entity_id": "switch.heater", "off_after": 30, "off_after_from": "on", "kind": "heater"}])
+    await setup_rc(hass, entry, rooms=[room_cfg], settings={"persons": ["person.a"]})
+    calls = _fake_lights(hass)
+    room = rc_data(hass)["entities"][area.id]
+    fan_calls: list[ServiceCall] = []
+    hass.services.async_register("fan", "turn_on", fan_calls.append)
+    hass.services.async_register("fan", "turn_off", fan_calls.append)
+    hass.services.async_register("fan", "set_percentage", fan_calls.append)
+    # motion: the lamps and the fan; a hand-set brightness is learned after it settled
+    hass.states.async_set("binary_sensor.m", "on")
+    await hass.async_block_till_done()
+    hass.states.async_set("light.a", "on", {"brightness": 60, "supported_color_modes": ["color_temp"]})
+    await hass.async_block_till_done()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=120))
+    await hass.async_block_till_done()
+    hass.states.async_set("sensor.temp", "27")
+    await hass.async_block_till_done()
+    hass.states.async_set("binary_sensor.m", "off")
+    await hass.async_block_till_done()
+    hass.states.async_set("sensor.temp", "19")
+    await hass.async_block_till_done()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=30))
+    await hass.async_block_till_done()
+    # media keeps the lights on, then goes quiet
+    hass.states.async_set("media_player.tv", "playing")
+    await hass.async_block_till_done()
+    hass.states.async_set("media_player.tv", "paused")
+    await hass.async_block_till_done()
+    hass.states.async_set("media_player.tv", "idle")
+    await hass.async_block_till_done()
+    assert room.upcoming(24) is not None and room._predict_grace_factor() > 0
+    assert room._bundle_names(None) and room._bundle_names(["light.zzz"])
+    # high and low chances change the grace
+    predictor = rc_data(hass).get("predict")
+    for chance in (0.9, 0.1, 0.5, None):
+        with patch.object(predictor, "chance_now", return_value=chance):
+            room._predict_grace_factor()
+    with patch.object(predictor, "chance_now", side_effect=RuntimeError):
+        assert room._predict_grace_factor() == 1.0
+    with patch.object(predictor, "replay_want", return_value=True), patch.object(predictor, "upcoming", return_value=[{"at": now + timedelta(hours=1), "kind": "predict_on", "p": 80}]):
+        room.upcoming(24)
+        room._replay_step()
