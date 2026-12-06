@@ -125,6 +125,12 @@ follows these rules; when a rule's state changes, update the tier ADR and
 - **Always test every panel change at phone width** (360 px, with a
   viewport meta in the test page) as well as wide: nothing may stick out
   of its card, rows wrap instead. Report the phone-width result.
+- **WashData** (`washdata.py`, Dec 2026): reads the HACS integration
+  `ha_washdata` (config entry `power_sensor`, entity unique ids
+  `<entry>_<key>`), links a device to the RoomControl device with the same
+  power sensor, `planner.status()["washdata"]` feeds the home tiles
+  (`_wdText`/`_wdIcon`, styles `.hb-wd*`) and Planning; never switches off a
+  running program; read only (no pause/resume).
 - **Working agreement:** for a new request or problem, first give an
   analysis (what happens, where in the code) and a proposal (with options
   and a recommendation); build only after the user says so ("bouw").
