@@ -8,13 +8,14 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.button import ButtonEntity
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .data import RoomControlConfigEntry, rc_data
+from .entity import RoomControlEntity, RoomEntity
 from .clocks import SIGNAL_CLOCKS_UPDATED, clock_key, room_clocks
 from .entity_ids import with_roomcontrol_ids
 from .const import DOMAIN, SIGNAL_CONFIG_UPDATED
@@ -36,7 +37,7 @@ PARALLEL_UPDATES = 0
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: RoomControlConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Keep a stop button per alarm clock (and remove old snooze buttons)."""
@@ -101,11 +102,9 @@ def _lock_all_unique_id(area_id: str) -> str:
     return f"{DOMAIN}_{area_id}_lock_all"
 
 
-class LockAllButton(ButtonEntity):
+class LockAllButton(RoomEntity, ButtonEntity):
     """Lock every lock of the room."""
 
-    _attr_has_entity_name = True
-    _attr_should_poll = False
     _attr_name = "Alles op slot"
     _attr_icon = "mdi:lock-check"
 
@@ -113,21 +112,13 @@ class LockAllButton(ButtonEntity):
         self.area_id = area_id
         self._attr_unique_id = _lock_all_unique_id(area_id)
 
-    @property
-    def device_info(self) -> DeviceInfo:
-        """On the room's device."""
-        return DeviceInfo(identifiers={(DOMAIN, self.area_id)})
-
     async def async_press(self) -> None:
-        if (manager := self.hass.data.get(DOMAIN, {}).get("locks")) is not None:
+        if (manager := rc_data(self.hass).get("locks")) is not None:
             await manager.lock_room(self.area_id)
 
 
-class ClockButton(ButtonEntity):
+class ClockButton(RoomControlEntity, ButtonEntity):
     """Stop one alarm clock."""
-
-    _attr_has_entity_name = True
-    _attr_should_poll = False
 
     def __init__(self, key: str, action: str) -> None:
         self.key = key
@@ -143,7 +134,7 @@ class ClockButton(ButtonEntity):
         return DeviceInfo(identifiers={(DOMAIN, self._area_id)})
 
     def _manager(self) -> Any:
-        return self.hass.data.get(DOMAIN, {}).get("clocks")
+        return rc_data(self.hass).get("clocks")
 
     @property
     def name(self) -> str:

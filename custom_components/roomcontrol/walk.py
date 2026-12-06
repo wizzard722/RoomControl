@@ -40,6 +40,7 @@ from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .data import rc_data
 from .const import DOMAIN, SIGNAL_CONFIG_UPDATED
 
 _LOGGER = logging.getLogger(__name__)
@@ -238,7 +239,7 @@ class Walk:
             self._track = None
 
     def _rooms(self) -> list[dict[str, Any]]:
-        return [r for r in self.hass.data.get(DOMAIN, {}).get("rooms", []) if r.get("area_id")]
+        return [r for r in rc_data(self.hass).get("rooms", []) if r.get("area_id")]
 
     @callback
     def _sync(self, *_: Any) -> None:
@@ -251,7 +252,7 @@ class Walk:
             for sensor in room_motion_sensors(room):
                 self._sensor_room.setdefault(sensor, room["area_id"])
         self._door_link = {}
-        layout = self.hass.data.get(DOMAIN, {}).get("settings", {}).get(SETTING_LAYOUT) or {}
+        layout = rc_data(self.hass).get("settings", {}).get(SETTING_LAYOUT) or {}
         for link in layout.get("links") or []:
             if isinstance(link, dict) and link.get("sensor") and link.get("a") and link.get("b"):
                 self._door_link[link["sensor"]] = (link["a"], link["b"])
@@ -299,7 +300,7 @@ class Walk:
             light.walk_motion()
 
     def _light(self, area: str) -> Any:
-        return self.hass.data.get(DOMAIN, {}).get("entities", {}).get(area)
+        return rc_data(self.hass).get("entities", {}).get(area)
 
     @callback
     def _ahead_from(self, area: str, prev: str | None, band: str) -> None:

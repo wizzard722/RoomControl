@@ -19,6 +19,7 @@ from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 
+from .data import rc_data
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -105,4 +106,4 @@ class Memory:
 
 @callback
 def memory(hass: HomeAssistant) -> Memory | None:
-    return hass.data.get(DOMAIN, {}).get("memory")
+    return rc_data(hass).get("memory")

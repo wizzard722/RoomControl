@@ -9,13 +9,14 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.notify import NotifyEntity
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .data import RoomControlConfigEntry
+from .entity import RoomControlEntity, general_device
 from .announce import announce_rooms, async_announce
 from .entity_ids import with_roomcontrol_ids
 from .const import DOMAIN, GENERAL_DEVICE, SIGNAL_CONFIG_UPDATED
@@ -32,7 +33,7 @@ PARALLEL_UPDATES = 0
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: RoomControlConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     async_add_entities = with_roomcontrol_ids(hass, "notify", async_add_entities)
@@ -57,10 +58,9 @@ async def async_setup_entry(
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_CONFIG_UPDATED, _sync))
 
 
-class AnnounceNotify(NotifyEntity):
+class AnnounceNotify(RoomControlEntity, NotifyEntity):
     """Speak a message on the house's (or one room's) speakers."""
 
-    _attr_has_entity_name = True
     _attr_icon = "mdi:bullhorn"
     _attr_name = "Omroepen"
 
@@ -68,9 +68,7 @@ class AnnounceNotify(NotifyEntity):
         self.area_id = area_id
         self._attr_unique_id = _unique_id(area_id or GENERAL_DEVICE)
         if area_id is None:
-            self._attr_device_info = DeviceInfo(
-                identifiers={(DOMAIN, GENERAL_DEVICE)}, name="Generiek", manufacturer="RoomControl"
-            )
+            self._attr_device_info = general_device()
         else:
             self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, area_id)})
 

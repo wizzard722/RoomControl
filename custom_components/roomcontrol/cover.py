@@ -11,15 +11,15 @@ from homeassistant.components.cover import (
     CoverEntity,
     CoverEntityFeature,
 )
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 
+from .data import RoomControlConfigEntry, rc_data
+from .entity import RoomEntity
 from .entity_ids import with_roomcontrol_ids
 from .const import (
     CONF_COVER_GROUPS,
@@ -47,7 +47,7 @@ PARALLEL_UPDATES = 0
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: RoomControlConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Keep one cover per room with curtains and one per curtain group."""
@@ -58,7 +58,7 @@ async def async_setup_entry(
     def _sync(*_: Any) -> None:
         areas = managed_areas(hass)
         wanted: set[tuple[str, str]] = set()
-        for room in hass.data.get(DOMAIN, {}).get("rooms", []):
+        for room in rc_data(hass).get("rooms", []):
             area_id = room.get("area_id")
             if area_id not in areas or not room.get(CONF_COVERS):
                 continue
@@ -81,11 +81,8 @@ async def async_setup_entry(
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_CONFIG_UPDATED, _sync))
 
 
-class RoomCover(CoverEntity):
+class RoomCover(RoomEntity, CoverEntity):
     """A group of the room's curtains (all of them, or one curtain group)."""
-
-    _attr_has_entity_name = True
-    _attr_should_poll = False
 
     def __init__(self, area_id: str, group_id: str) -> None:
         self.area_id = area_id
@@ -97,11 +94,6 @@ class RoomCover(CoverEntity):
 
     def _room(self) -> dict[str, Any]:
         return stored_room(self.hass, self.area_id) or {}
-
-    @property
-    def device_info(self) -> DeviceInfo:
-        """On the room's device."""
-        return DeviceInfo(identifiers={(DOMAIN, self.area_id)})
 
     def _group(self) -> tuple[int, dict[str, Any]] | None:
         for index, group in enumerate(self._room().get(CONF_COVER_GROUPS, []) or []):

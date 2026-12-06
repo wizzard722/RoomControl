@@ -37,7 +37,8 @@ from homeassistant.helpers.event import async_track_state_change_event, async_tr
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, SIGNAL_CONFIG_UPDATED
+from .data import rc_data
+from .const import SIGNAL_CONFIG_UPDATED
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -111,7 +112,7 @@ class OffPay:
 
     def _conf(self, key: str) -> dict[str, Any]:
         area, _, part = key.partition("|")
-        for room in self.hass.data.get(DOMAIN, {}).get("rooms", []):
+        for room in rc_data(self.hass).get("rooms", []):
             if room.get("area_id") == area:
                 return (room.get("power") or {}).get(part) or {}
         return {}
@@ -147,7 +148,7 @@ class OffPay:
         periods = self.periods.setdefault(entity, [])
         if old == "on" and new == "off":
             if why is None:
-                why = (self.hass.data.get(DOMAIN, {}).get("switch_why") or {}).pop(entity, None) or "hand"
+                why = (rc_data(self.hass).get("switch_why") or {}).pop(entity, None) or "hand"
             periods.append({"off": when.isoformat(), "on": None, "why": why})
         elif new == "on" and periods and periods[-1].get("on") is None:
             periods[-1]["on"] = when.isoformat()
@@ -179,7 +180,7 @@ class OffPay:
         self._save()
 
     async def _async_boot_prices(self) -> None:
-        sensor = (self.hass.data.get(DOMAIN, {}).get("settings", {}).get("energy") or {}).get("price_sensor")
+        sensor = (rc_data(self.hass).get("settings", {}).get("energy") or {}).get("price_sensor")
         if not sensor:
             return
         sums: dict[str, list[float]] = {}
@@ -390,7 +391,7 @@ class OffPay:
         from .usage import usage  # noqa: PLC0415
 
         week = dt_util.as_local(now).strftime("%G-W%V")
-        rooms = self.hass.data.get(DOMAIN, {}).get("rooms", [])
+        rooms = rc_data(self.hass).get("rooms", [])
         changed = False
         new_rooms = []
         for room in rooms:
@@ -416,7 +417,7 @@ class OffPay:
                 if new != sw:
                     switches[i] = new
                     changed = True
-                    light = self.hass.data.get(DOMAIN, {}).get("entities", {}).get(room.get("area_id"))
+                    light = rc_data(self.hass).get("entities", {}).get(room.get("area_id"))
                     if light is not None and hasattr(light, "_debug"):
                         st = self.hass.states.get(sw.get("entity_id"))
                         light._debug.append({"at": now.isoformat(), "kind": "info", "reason": "usage_schedule",
@@ -475,7 +476,7 @@ class OffPay:
                 if st is not None and st.state == "on":
                     trial["off_now"] = True
                     trial["last"] = local.date().isoformat()
-                    self.hass.data.setdefault(DOMAIN, {}).setdefault("switch_why", {})[entity] = "trial"
+                    rc_data(self.hass).setdefault("switch_why", {})[entity] = "trial"
                     self.hass.async_create_task(async_turn(self.hass, [entity], False))
                     self._save()
             elif not in_window and trial.get("off_now"):

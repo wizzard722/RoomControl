@@ -33,9 +33,10 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dis
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.util import dt as dt_util
 
+from .data import rc_data
 from .room_switches import never_off, switches_for
 from .texts import text
-from .const import CONF_COVERS, CONF_MEDIA_PLAYERS, DOMAIN, SIGNAL_CONFIG_UPDATED
+from .const import CONF_COVERS, CONF_MEDIA_PLAYERS, SIGNAL_CONFIG_UPDATED
 from .announce import async_announce
 from .nspanel import nspanel_message
 from .control import rc_call
@@ -61,7 +62,7 @@ MAINTENANCE_REPEAT = timedelta(hours=24)
 
 
 def smoke_active(hass: HomeAssistant) -> bool:
-    manager = hass.data.get(DOMAIN, {}).get("smoke")
+    manager = rc_data(hass).get("smoke")
     return manager is not None and manager.active
 
 
@@ -98,7 +99,7 @@ class SmokeManager:
     # ── settings ───────────────────────────────────────────────────────────
 
     def _settings(self) -> dict[str, Any]:
-        return self.hass.data.get(DOMAIN, {}).get("settings", {})
+        return rc_data(self.hass).get("settings", {})
 
     def detectors(self) -> list[str]:
         return [d for d in self._settings().get(SETTING_SMOKE_DETECTORS, []) or [] if d]
@@ -123,7 +124,7 @@ class SmokeManager:
 
     @callback
     def _restore_memory(self) -> None:
-        mem = self.hass.data.get(DOMAIN, {}).get("memory")
+        mem = rc_data(self.hass).get("memory")
         if mem is None:
             return
         data = mem.get("smoke")
@@ -208,7 +209,7 @@ class SmokeManager:
             return
         self.active = True
         self.since = dt_util.utcnow()
-        if (mem := self.hass.data.get(DOMAIN, {}).get("memory")) is not None:
+        if (mem := rc_data(self.hass).get("memory")) is not None:
             mem.changed()
         _LOGGER.warning("Smoke detected by %s (%s)", entity_id, area)
         where = self._area_name(area)
@@ -234,7 +235,7 @@ class SmokeManager:
         self.active = False
         self.since = None
         self.areas = []
-        if (mem := self.hass.data.get(DOMAIN, {}).get("memory")) is not None:
+        if (mem := rc_data(self.hass).get("memory")) is not None:
             mem.changed()
         persistent_notification.async_dismiss(self.hass, "roomcontrol_smoke")
         from .house_debug import hlog  # noqa: PLC0415
@@ -280,7 +281,7 @@ class SmokeManager:
         hlog(self.hass, "smoke", "info", "smoke_actions",
              text=", ".join(k for k in ("lights", "fans", "switches", "covers", "locks") if self.action(k)))
         rooms = [
-            r for r in self.hass.data.get(DOMAIN, {}).get("rooms", [])
+            r for r in rc_data(self.hass).get("rooms", [])
             if r.get("area_id") in managed_areas(self.hass)
         ]
         lights = sorted({e for r in rooms for e in room_lights(self.hass, r["area_id"])})

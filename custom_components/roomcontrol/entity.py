@@ -1,0 +1,54 @@
+"""Base entities shared by every RoomControl platform.
+
+Every RoomControl entity is named relative to its device
+(`has_entity_name`), is updated by events instead of polling, and sits on
+one of three kinds of device: a room (identifier = area id), the General
+device, or an estimated meter.
+"""
+from __future__ import annotations
+
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity import Entity
+
+from .const import DOMAIN, GENERAL_DEVICE
+
+MANUFACTURER = "RoomControl"
+
+
+def room_device(area_id: str) -> DeviceInfo:
+    """The device of a room (created by the room's light)."""
+    return DeviceInfo(identifiers={(DOMAIN, area_id)})
+
+
+def general_device() -> DeviceInfo:
+    """The General device: house-wide entities."""
+    return DeviceInfo(
+        identifiers={(DOMAIN, GENERAL_DEVICE)},
+        translation_key="general",
+        manufacturer=MANUFACTURER,
+    )
+
+
+class RoomControlEntity(Entity):
+    """Named after its device, no polling."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+
+
+class RoomEntity(RoomControlEntity):
+    """An entity on a room's device (`area_id`), unless it sets its own."""
+
+    area_id: str
+
+    @property
+    def device_info(self) -> DeviceInfo | None:
+        return self._attr_device_info or room_device(self.area_id)
+
+
+class GeneralEntity(RoomControlEntity):
+    """An entity on the General device."""
+
+    @property
+    def device_info(self) -> DeviceInfo | None:
+        return general_device()

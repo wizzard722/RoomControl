@@ -25,7 +25,7 @@ from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from .data import rc_data
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -40,7 +40,7 @@ _ACTIVE = {"on", "open", "opening", "unlocked", "unlocking", "playing", "paused"
 
 
 def tag_rules(hass: HomeAssistant) -> list[dict[str, Any]]:
-    rules = hass.data.get(DOMAIN, {}).get("settings", {}).get(SETTING_TAGS)
+    rules = rc_data(hass).get("settings", {}).get(SETTING_TAGS)
     return [r for r in rules or [] if isinstance(r, dict) and r.get("tag_id")]
 
 

@@ -24,6 +24,7 @@ from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
+from .data import rc_data
 from .const import DOMAIN
 from .nspanel import nspanel_message
 from .person_notify import person_notify_service
@@ -90,7 +91,7 @@ class DeviceWatch:
 
     def _room(self, key: str) -> tuple[str, str, dict[str, Any]] | None:
         area, _, part = key.partition("|")
-        for room in self.hass.data.get(DOMAIN, {}).get("rooms", []):
+        for room in rc_data(self.hass).get("rooms", []):
             if room.get("area_id") == area:
                 return area, part, room
         return None
@@ -125,7 +126,7 @@ class DeviceWatch:
     # ── sending ────────────────────────────────────────────────────────────
 
     def _send(self, key: str, kind: str, message: str) -> None:
-        cfg = self.hass.data.get(DOMAIN, {}).get("settings", {}).get("device_notify") or {}
+        cfg = rc_data(self.hass).get("settings", {}).get("device_notify") or {}
         lang = _lang(self.hass)
         title = _TEXT[lang]["title"]
         if cfg.get("ha", True):
@@ -133,7 +134,7 @@ class DeviceWatch:
                                                  notification_id=f"{DOMAIN}_device_{kind}_{key}".replace("|", "_").replace(":", "_").replace(".", "_"))
         if cfg.get("phone"):
             persons = [p for p in cfg.get("persons") or [] if p] or list(
-                self.hass.data.get(DOMAIN, {}).get("settings", {}).get("persons") or [])
+                rc_data(self.hass).get("settings", {}).get("persons") or [])
             services = {s for p in persons if (s := person_notify_service(self.hass, p))}
             for service in services:
                 self.hass.async_create_task(self.hass.services.async_call(
@@ -147,7 +148,7 @@ class DeviceWatch:
                                              target if target != "none" else ""])
         hlog(self.hass, "devices", "info", f"device_{kind}", names=[self.learning.names.get(key, key)], text=message)
         found = self._room(key)
-        light = self.hass.data.get(DOMAIN, {}).get("entities", {}).get(found[0]) if found else None
+        light = rc_data(self.hass).get("entities", {}).get(found[0]) if found else None
         if light is not None and hasattr(light, "_debug"):
             light._debug.append({"at": dt_util.utcnow().isoformat(), "kind": "info", "reason": f"device_{kind}",
                                  "bundles": [self.learning.names.get(key, key)],

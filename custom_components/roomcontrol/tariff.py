@@ -32,14 +32,14 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from .data import rc_data
 
 VAT = 1.21
 MARKET_SOURCES = ("auto", "nordpool", "sensor", "derived", "fixed")
 
 
 def _cfg(hass: HomeAssistant) -> dict[str, Any]:
-    return hass.data.get(DOMAIN, {}).get("settings", {}).get("energy") or {}
+    return rc_data(hass).get("settings", {}).get("energy") or {}
 
 
 def _num(value: Any, default: float = 0.0) -> float:

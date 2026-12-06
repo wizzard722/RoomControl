@@ -34,9 +34,9 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .data import rc_data
 from .smoke import smoke_active
 from .const import (
-    DOMAIN,
     LOCK_AWAY_MINUTES_DEFAULT,
     SIGNAL_CONFIG_UPDATED,
 )
@@ -105,7 +105,7 @@ class LockManager:
 
     def _log(self, area_id: str, reason: str, entity_id: str, **detail: Any) -> None:
         """Into the room's debug log (panel)."""
-        entity = self.hass.data.get(DOMAIN, {}).get("entities", {}).get(area_id)
+        entity = rc_data(self.hass).get("entities", {}).get(area_id)
         if entity is None:
             return
         st = self.hass.states.get(entity_id)
@@ -116,7 +116,7 @@ class LockManager:
         """When the lock goes on lock next by its times (None: no times on)."""
         if lock.get("slots_enabled") is False:
             return None
-        vacation = self.hass.data.get(DOMAIN, {}).get("vacation")
+        vacation = rc_data(self.hass).get("vacation")
         local = dt_util.as_local(now)
         for offset in range(8):
             day = local + timedelta(days=offset)
@@ -157,7 +157,7 @@ class LockManager:
         if lock.get("slots_enabled") is False:
             return None
         since = max(since, now - CATCH_UP_MAX)
-        vacation = self.hass.data.get(DOMAIN, {}).get("vacation")
+        vacation = rc_data(self.hass).get("vacation")
         local_now, local_since = dt_util.as_local(now), dt_util.as_local(since)
         latest: datetime | None = None
         day = local_since.date()
@@ -185,7 +185,7 @@ class LockManager:
         if self._last_seen is None:
             return  # first start: nothing to catch up
         areas = managed_areas(self.hass)
-        for room in self.hass.data.get(DOMAIN, {}).get("rooms", []):
+        for room in rc_data(self.hass).get("rooms", []):
             if room.get("area_id") not in areas:
                 continue
             for lock in room_locks(room):
@@ -198,7 +198,7 @@ class LockManager:
     # ── helpers ────────────────────────────────────────────────────────────
 
     def _settings(self) -> dict[str, Any]:
-        return self.hass.data.get(DOMAIN, {}).get("settings", {})
+        return rc_data(self.hass).get("settings", {})
 
     @staticmethod
     def _time_of(entry: dict[str, Any]) -> int | None:
@@ -214,7 +214,7 @@ class LockManager:
             return []
         now = dt_util.as_local(now)
         t = now.hour * 60 + now.minute
-        vacation = self.hass.data.get(DOMAIN, {}).get("vacation")
+        vacation = rc_data(self.hass).get("vacation")
         entries = mode_slots(lock.get("slots", []), vacation)
         today = now.date().isoformat()
         due = []
@@ -230,7 +230,7 @@ class LockManager:
         return due
 
     def find(self, area_id: str, entity_id: str) -> tuple[dict[str, Any], dict[str, Any]] | None:
-        for room in self.hass.data.get(DOMAIN, {}).get("rooms", []):
+        for room in rc_data(self.hass).get("rooms", []):
             if room.get("area_id") != area_id:
                 continue
             for lock in room_locks(room):
@@ -254,7 +254,7 @@ class LockManager:
             self._away_since = now
         areas = managed_areas(self.hass)
         seen: set[str] = set()
-        for room in self.hass.data.get(DOMAIN, {}).get("rooms", []):
+        for room in rc_data(self.hass).get("rooms", []):
             area_id = room.get("area_id")
             if area_id not in areas:
                 continue
@@ -320,7 +320,7 @@ class LockManager:
 
     async def lock_room(self, area_id: str) -> None:
         """"Alles op slot": every lock of the room."""
-        for room in self.hass.data.get(DOMAIN, {}).get("rooms", []):
+        for room in rc_data(self.hass).get("rooms", []):
             if room.get("area_id") == area_id and (ids := [l["entity_id"] for l in room_locks(room)]):
                 await self._lock(ids)
 
@@ -329,7 +329,7 @@ class LockManager:
         from . import _async_save  # here: avoids an import cycle
 
         rooms = []
-        for room in self.hass.data.get(DOMAIN, {}).get("rooms", []):
+        for room in rc_data(self.hass).get("rooms", []):
             if room.get("area_id") == area_id:
                 room = {
                     **room,

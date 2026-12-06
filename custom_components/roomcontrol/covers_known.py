@@ -22,6 +22,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .data import rc_data
 from .const import CONF_COVERS, DOMAIN
 from .rooms import cover_state, inverted_covers, swap_cover
 
@@ -32,7 +33,7 @@ STOP_WINDOW = timedelta(minutes=3)  # a stop this soon after a command: somewher
 
 
 def _room_covers(hass: HomeAssistant) -> set[str]:
-    return {c for r in hass.data.get(DOMAIN, {}).get("rooms", []) for c in r.get(CONF_COVERS, []) or [] if c}
+    return {c for r in rc_data(hass).get("rooms", []) for c in r.get(CONF_COVERS, []) or [] if c}
 
 
 class CoverMemory:
@@ -130,7 +131,7 @@ class CoverMemory:
 @callback
 def known_cover(hass: HomeAssistant, entity_id: str) -> dict[str, Any] | None:
     """The curtain state RoomControl knows (see CoverMemory.state)."""
-    memory: CoverMemory | None = hass.data.get(DOMAIN, {}).get("cover_memory")
+    memory: CoverMemory | None = rc_data(hass).get("cover_memory")
     return memory.state(entity_id) if memory else None
 
 

@@ -227,5 +227,10 @@
     "leave_during_vacation": {
       "message": "Vacation is on; Leave can only be turned on after the vacation."
     }
+  },
+  "device": {
+    "general": {
+      "name": "General"
+    }
   }
 }

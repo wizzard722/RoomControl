@@ -25,7 +25,8 @@ from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_MEDIA_PLAYERS, DOMAIN
+from .data import rc_data
+from .const import CONF_MEDIA_PLAYERS
 from .rooms import managed_areas, presence_allows, room_motion_sensors
 
 _LOGGER = logging.getLogger(__name__)
@@ -41,7 +42,7 @@ OCCUPIED_MINUTES = 10
 
 def announce_tts(hass: HomeAssistant) -> str | None:
     """The speech service; the older smoke setting counts while there is no new one."""
-    settings = hass.data.get(DOMAIN, {}).get("settings", {})
+    settings = rc_data(hass).get("settings", {})
     value = settings[SETTING_ANNOUNCE_TTS] if SETTING_ANNOUNCE_TTS in settings else settings.get("smoke_tts")
     return value or None
 
@@ -63,7 +64,7 @@ def announce_rooms(hass: HomeAssistant) -> list[str]:
     """Managed rooms that have media players (they get an Omroepen switch/notify)."""
     managed = managed_areas(hass)
     return [
-        room["area_id"] for room in hass.data.get(DOMAIN, {}).get("rooms", [])
+        room["area_id"] for room in rc_data(hass).get("rooms", [])
         if room.get("area_id") in managed and any(room.get(CONF_MEDIA_PLAYERS, []) or [])
     ]
 
@@ -74,7 +75,7 @@ def announce_players(
     """The media players a message goes to now."""
     managed = managed_areas(hass)
     players: list[str] = []
-    for room in hass.data.get(DOMAIN, {}).get("rooms", []):
+    for room in rc_data(hass).get("rooms", []):
         area = room.get("area_id")
         if area not in managed or (areas and area not in areas):
             continue
@@ -91,7 +92,7 @@ def announce_players(
 
 def announce_volume(hass: HomeAssistant, kind: str) -> float | None:
     """Volume (0-1) for this kind of message; None: leave the speakers as they are."""
-    value = (hass.data.get(DOMAIN, {}).get("settings", {}).get(SETTING_VOLUMES) or {}).get(kind)
+    value = (rc_data(hass).get("settings", {}).get(SETTING_VOLUMES) or {}).get(kind)
     if not isinstance(value, (int, float)):
         return None
     return min(100, max(0, value)) / 100

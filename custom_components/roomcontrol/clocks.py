@@ -57,6 +57,7 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.util import dt as dt_util
 
+from .data import rc_data
 from .smoke import smoke_active
 from .const import CONF_COVERS, CONF_GROUPS, CONF_MEDIA_PLAYERS, DOMAIN, SIGNAL_CONFIG_UPDATED
 from .control import rc_call
@@ -88,7 +89,7 @@ def clock_key(area_id: str, clock_id: str) -> str:
 def room_clocks(hass: HomeAssistant) -> list[tuple[str, dict[str, Any]]]:
     """(area_id, clock) for every alarm clock of every room."""
     out: list[tuple[str, dict[str, Any]]] = []
-    for room in hass.data.get(DOMAIN, {}).get("rooms", []):
+    for room in rc_data(hass).get("rooms", []):
         for clock in room.get(CONF_ALARM_CLOCKS, []) or []:
             if clock.get("id"):
                 out.append((room["area_id"], clock))
@@ -179,7 +180,7 @@ class ClockManager:
     def find(self, key: str) -> tuple[str, dict[str, Any], dict[str, Any]] | None:
         """(area_id, room, clock) for a clock key."""
         area_id, _, clock_id = key.partition(":")
-        for room in self.hass.data.get(DOMAIN, {}).get("rooms", []):
+        for room in rc_data(self.hass).get("rooms", []):
             if room.get("area_id") != area_id:
                 continue
             for clock in room.get(CONF_ALARM_CLOCKS, []) or []:
@@ -343,7 +344,7 @@ class ClockManager:
         if found is None or state is None:
             return
         area_id, room, clock = found
-        light = self.hass.data.get(DOMAIN, {}).get("entities", {}).get(area_id)
+        light = rc_data(self.hass).get("entities", {}).get(area_id)
         if step == 0:
             self._schedule_next(key, clock, state)  # next time, whatever happens now
             if not clock.get("enabled", True):
@@ -577,7 +578,7 @@ class ClockManager:
         if music_off:
             await self._music_stop(key, clock)
         if light_off:
-            light = self.hass.data.get(DOMAIN, {}).get("entities", {}).get(area_id)
+            light = rc_data(self.hass).get("entities", {}).get(area_id)
             if (lamps := self._lamps(room, clock)) and light is not None:
                 light._dbg("off", "alarm_clock_stop", lamps, clock=clock.get("name") or clock.get("time"))
                 await light.async_call_lamps("turn_off", lamps)
@@ -616,7 +617,7 @@ class ClockManager:
         from . import _async_save  # here: avoids an import cycle
 
         rooms = []
-        for room in self.hass.data.get(DOMAIN, {}).get("rooms", []):
+        for room in rc_data(self.hass).get("rooms", []):
             if room.get("area_id") == area_id:
                 room = {
                     **room,

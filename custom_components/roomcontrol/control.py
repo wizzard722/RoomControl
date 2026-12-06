@@ -25,10 +25,10 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
+from .data import rc_data
 from .const import (
     CONF_COVERS,
     CONF_FULL_CONTROL,
-    DOMAIN,
     FULL_CONTROL_COVER_GRACE,
     FULL_CONTROL_LAMP_GRACE,
     FULL_CONTROL_MAX_REVERTS,
@@ -44,7 +44,7 @@ POSITION_TOLERANCE = 5  # percent
 
 
 def _wanted(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
-    return hass.data.setdefault(DOMAIN, {}).setdefault("wanted", {})
+    return rc_data(hass).setdefault("wanted", {})
 
 
 def _ids(data: dict[str, Any]) -> list[str]:
@@ -182,7 +182,7 @@ class FullControl:
 
     @callback
     def start(self) -> None:
-        mem = self.hass.data.get(DOMAIN, {}).get("memory")
+        mem = rc_data(self.hass).get("memory")
         if mem is not None:
             # What each lamp/curtain should be, from before the restart: a change
             # made while Home Assistant was down is put back too.
@@ -224,7 +224,7 @@ class FullControl:
         """Track the lamps and curtains of every room with full control."""
         areas = managed_areas(self.hass)
         room_of: dict[str, str] = {}
-        for room in self.hass.data.get(DOMAIN, {}).get("rooms", []):
+        for room in rc_data(self.hass).get("rooms", []):
             area_id = room.get("area_id")
             if area_id not in areas or not room.get(CONF_FULL_CONTROL):
                 continue
@@ -249,7 +249,7 @@ class FullControl:
             self._unsub_states = async_track_state_change_event(self.hass, list(room_of), self._on_change)
 
     def _manual(self, entity_id: str) -> bool:
-        entity = self.hass.data.get(DOMAIN, {}).get("entities", {}).get(self._room_of.get(entity_id))
+        entity = rc_data(self.hass).get("entities", {}).get(self._room_of.get(entity_id))
         return bool(entity is not None and getattr(entity, "_manual", False))
 
     @staticmethod

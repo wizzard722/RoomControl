@@ -23,6 +23,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
+from .data import rc_data
 from .const import DOMAIN, SIGNAL_CONFIG_UPDATED
 from .debug_log import DebugBuffer
 
@@ -49,7 +50,7 @@ ICONS = {
 
 def house_log(hass: HomeAssistant) -> DebugBuffer:
     """The house log (made on first use; loaded from storage at setup)."""
-    data = hass.data.setdefault(DOMAIN, {})
+    data = rc_data(hass)
     buf = data.get("house_debug")
     if buf is None:
         buf = data["house_debug"] = DebugBuffer(HOUSE)
@@ -182,7 +183,7 @@ def _switch_on(hass: HomeAssistant, unique: str) -> bool | None:
 
 
 def _now_for(hass: HomeAssistant, opt: str) -> list[dict[str, Any]]:  # noqa: C901, PLR0912
-    data = hass.data.get(DOMAIN, {})
+    data = rc_data(hass)
     out: list[dict[str, Any]] = []
     if opt == "alarm" and (alarm := data.get("alarm")) is not None:
         state = alarm.state()

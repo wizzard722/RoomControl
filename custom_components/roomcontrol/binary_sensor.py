@@ -16,14 +16,14 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar, entity_registry as er
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 
+from .data import RoomControlConfigEntry, rc_data
+from .entity import RoomEntity
 from .const import CONF_COVERS, DOMAIN, SIGNAL_CONFIG_UPDATED
 from .covers_known import CLOSED, SIGNAL_COVERS_KNOWN, known_covers
 from homeassistant.util import slugify
@@ -49,7 +49,7 @@ PARALLEL_UPDATES = 0
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: RoomControlConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """One "Opening" binary sensor per room with curtains."""
@@ -61,7 +61,7 @@ async def async_setup_entry(
     def _sync_motion(*_: Any) -> None:
         areas = managed_areas(hass)
         wanted = {
-            r["area_id"] for r in hass.data.get(DOMAIN, {}).get("rooms", [])
+            r["area_id"] for r in rc_data(hass).get("rooms", [])
             if r.get("area_id") in areas and room_motion_sensors(r)
         }
         new = [RoomMotionSensor(a) for a in wanted - motion.keys()]
@@ -85,7 +85,7 @@ async def async_setup_entry(
     def _sync(*_: Any) -> None:
         areas = managed_areas(hass)
         wanted = {
-            r["area_id"] for r in hass.data.get(DOMAIN, {}).get("rooms", [])
+            r["area_id"] for r in rc_data(hass).get("rooms", [])
             if r.get("area_id") in areas and r.get(CONF_COVERS)
         }
         new = [CoversOpenSensor(a) for a in wanted - entities.keys()]
@@ -107,11 +107,9 @@ async def async_setup_entry(
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_CONFIG_UPDATED, _sync))
 
 
-class CoversOpenSensor(BinarySensorEntity):
+class CoversOpenSensor(RoomEntity, BinarySensorEntity):
     """On (open) when RoomControl knows one of the room's curtains is open."""
 
-    _attr_has_entity_name = True
-    _attr_should_poll = False
     _attr_device_class = BinarySensorDeviceClass.OPENING  # named "Opening" / "Openen" by Home Assistant
 
     def __init__(self, area_id: str) -> None:
@@ -119,10 +117,6 @@ class CoversOpenSensor(BinarySensorEntity):
         self._attr_unique_id = _unique_id(area_id)
         self._members: list[str] = []
         self._unsub: CALLBACK_TYPE | None = None
-
-    @property
-    def device_info(self) -> DeviceInfo:
-        return DeviceInfo(identifiers={(DOMAIN, self.area_id)})
 
     @property
     def icon(self) -> str:
@@ -160,11 +154,9 @@ class CoversOpenSensor(BinarySensorEntity):
             self._unsub = None
 
 
-class RoomMotionSensor(BinarySensorEntity):
+class RoomMotionSensor(RoomEntity, BinarySensorEntity):
     """On while any of the room's motion sensors sees motion."""
 
-    _attr_has_entity_name = True
-    _attr_should_poll = False
     _attr_device_class = BinarySensorDeviceClass.MOTION  # named "Motion" / "Beweging" by Home Assistant
 
     def __init__(self, area_id: str) -> None:
@@ -173,10 +165,6 @@ class RoomMotionSensor(BinarySensorEntity):
         self._members: list[str] = []
         self._unsub: CALLBACK_TYPE | None = None
         self._last_motion: str | None = None
-
-    @property
-    def device_info(self) -> DeviceInfo:
-        return DeviceInfo(identifiers={(DOMAIN, self.area_id)})
 
     @property
     def icon(self) -> str:

@@ -24,7 +24,7 @@ power sensor (recorder), so it doesn't start from nothing. Kept in
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 import logging
 from typing import Any
 
@@ -34,7 +34,8 @@ from homeassistant.helpers.event import async_track_state_change_event, async_tr
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, SIGNAL_CONFIG_UPDATED
+from .data import rc_data
+from .const import SIGNAL_CONFIG_UPDATED
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -318,7 +319,7 @@ class DeviceLearning:
 
         out: dict[str, tuple[str, str]] = {}
         managed = managed_areas(self.hass)
-        for room in self.hass.data.get(DOMAIN, {}).get("rooms", []):
+        for room in rc_data(self.hass).get("rooms", []):
             area = room.get("area_id")
             if area not in managed:
                 continue

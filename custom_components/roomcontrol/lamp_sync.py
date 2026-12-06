@@ -25,7 +25,7 @@ from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.event import async_call_later
 
-from .const import DOMAIN
+from .data import rc_data
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -104,7 +104,7 @@ class LampSync:
 
     async def async_sync(self) -> list[tuple[str, str, str | None]]:
         """Move lamps whose area changed. Returns [(lamp, from area, to area)]."""
-        data = self.hass.data.get(DOMAIN, {})
+        data = rc_data(self.hass)
         rooms: list[dict[str, Any]] = copy.deepcopy(data.get("rooms", []))
         removed, self._removed = self._removed, set()
         renamed, self._renamed = self._renamed, {}

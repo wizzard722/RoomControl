@@ -6,7 +6,6 @@ from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import EntityCategory
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
@@ -18,6 +17,8 @@ from homeassistant.helpers.event import async_track_state_change_event, async_tr
 from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
+from .data import RoomControlConfigEntry, rc_data
+from .entity import GeneralEntity, RoomControlEntity, RoomEntity
 from .clocks import SIGNAL_CLOCKS_UPDATED, clock_key, clock_modes, clock_skip, room_clocks
 from .entity_ids import with_roomcontrol_ids
 from .const import (
@@ -28,7 +29,6 @@ from .const import (
     DUSK_ELEVATION_DEFAULT,
     SETTING_DUSK_ELEVATION,
     SETTING_SUN_ENTITY,
-    GENERAL_DEVICE,
     SETTING_ALARM_ENTITY,
     SETTING_LATE_HOME_PERSONS,
     SIGNAL_CONFIG_UPDATED,
@@ -52,7 +52,7 @@ PARALLEL_UPDATES = 0
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: RoomControlConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Keep one Dim switch per room that has lamps."""
@@ -64,7 +64,7 @@ async def async_setup_entry(
         areas = managed_areas(hass)
         wanted = {
             room["area_id"]
-            for room in hass.data.get(DOMAIN, {}).get("rooms", [])
+            for room in rc_data(hass).get("rooms", [])
             if room.get("area_id") in areas and room_lights(hass, room["area_id"])
         }
         new = [RoomDimSwitch(a) for a in wanted - entities.keys()]
@@ -162,7 +162,7 @@ async def async_setup_entry(
 
     @callback
     def _sync_late(*_: Any) -> None:
-        settings = hass.data.get(DOMAIN, {}).get("settings", {})
+        settings = rc_data(hass).get("settings", {})
         wanted = {p for p in settings.get(SETTING_LATE_HOME_PERSONS, []) or [] if p}
         new = [LateHomeSwitch(p) for p in wanted - late.keys()]
         for entity in new:
@@ -172,7 +172,7 @@ async def async_setup_entry(
         ent_reg = er.async_get(hass)
         for person in list(late.keys() - wanted):
             del late[person]
-            hass.data.get(DOMAIN, {}).setdefault("late_home_active", set()).discard(person)
+            rc_data(hass).setdefault("late_home_active", set()).discard(person)
             if entity_id := ent_reg.async_get_entity_id("switch", DOMAIN, _late_unique_id(person)):
                 ent_reg.async_remove(entity_id)
         async_dispatcher_send(hass, SIGNAL_LATE_HOME)
@@ -181,11 +181,9 @@ async def async_setup_entry(
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_CONFIG_UPDATED, _sync_late))
 
 
-class RoomDimSwitch(SwitchEntity):
+class RoomDimSwitch(RoomEntity, SwitchEntity):
     """The room's 1% mode: on = lamps that are on go to 1%, lamps that go on burn at 1%."""
 
-    _attr_has_entity_name = True
-    _attr_should_poll = False
     _attr_icon = "mdi:brightness-4"
     _attr_name = "Dim"
     _attr_entity_category = EntityCategory.CONFIG  # "Configuratie" on the device page
@@ -198,7 +196,7 @@ class RoomDimSwitch(SwitchEntity):
         self._unsub: CALLBACK_TYPE | None = None
 
     def _room_light(self) -> Any:
-        return self.hass.data.get(DOMAIN, {}).get("entities", {}).get(self.area_id)
+        return rc_data(self.hass).get("entities", {}).get(self.area_id)
 
     @callback
     def _refresh(self, *_: Any) -> None:
@@ -259,7 +257,7 @@ def all_dim_slots(hass: HomeAssistant) -> list[dict[str, Any]]:
     """The time slots in which "Alles dim" is on by itself (an older single
     window counts as one slot on every day); none while All dim follows the
     alarm (the slots stay stored)."""
-    settings = hass.data.get(DOMAIN, {}).get("settings", {})
+    settings = rc_data(hass).get("settings", {})
     if all_dim_mode(settings) != "slots":
         return []
     slots = settings.get(SETTING_ALL_DIM_SLOTS)
@@ -274,7 +272,7 @@ def all_dim_slots(hass: HomeAssistant) -> list[dict[str, Any]]:
 
 def _sun_phase(hass: HomeAssistant) -> tuple[str, bool]:
     """("light" | "dusk" | "dark", sun down) from the sun entity of the settings."""
-    settings = hass.data.get(DOMAIN, {}).get("settings", {})
+    settings = rc_data(hass).get("settings", {})
     sun = hass.states.get(settings.get(SETTING_SUN_ENTITY) or "sun.sun")
     if sun is not None and sun.state == "below_horizon":
         return "dark", True
@@ -287,7 +285,7 @@ def _sun_phase(hass: HomeAssistant) -> tuple[str, bool]:
 
 def all_dim_active(hass: HomeAssistant) -> bool:
     """One of the All dim time slots runs now (vacation slots in vacation mode)."""
-    slots = mode_slots(all_dim_slots(hass), hass.data.get(DOMAIN, {}).get("vacation"))
+    slots = mode_slots(all_dim_slots(hass), rc_data(hass).get("vacation"))
     if not slots:
         return False
     phase, sun_down = _sun_phase(hass)
@@ -295,7 +293,7 @@ def all_dim_active(hass: HomeAssistant) -> bool:
     return any(slot_part(slot, now, phase, sun_down) is not None for slot in slots)
 
 
-class AllDimSwitch(RestoreEntity, SwitchEntity):
+class AllDimSwitch(GeneralEntity, RestoreEntity, SwitchEntity):
     """All rooms (with lamps, not hidden) in 1% mode at once — the "Alles dim"
     button of the panel. On when every one of those rooms is dimmed.
 
@@ -304,16 +302,11 @@ class AllDimSwitch(RestoreEntity, SwitchEntity):
     by hand. "Follows the alarm": Armed Home → all dim, Disarmed → all back
     (also at startup: the alarm's state then decides)."""
 
-    _attr_has_entity_name = True
-    _attr_should_poll = False
     _attr_icon = "mdi:brightness-4"
     _attr_name = "Alles dim"
     _attr_unique_id = f"{DOMAIN}_all_dim"
 
     def __init__(self) -> None:
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, GENERAL_DEVICE)}, name="Generiek", manufacturer="RoomControl"
-        )
         self._watching: list[str] = []
         self._unsub: CALLBACK_TYPE | None = None
         self._window: tuple[int, int] | None = None
@@ -323,7 +316,7 @@ class AllDimSwitch(RestoreEntity, SwitchEntity):
         self._alarm_watching: str | None = None
 
     def _room_lights(self) -> list[Any]:
-        entities = self.hass.data.get(DOMAIN, {}).get("entities", {})
+        entities = rc_data(self.hass).get("entities", {})
         return [e for a in all_dim_rooms(self.hass) if (e := entities.get(a)) is not None and e.follows_dim]
 
     @callback
@@ -355,7 +348,7 @@ class AllDimSwitch(RestoreEntity, SwitchEntity):
 
     @callback
     def _setup_alarm(self) -> None:
-        settings = self.hass.data.get(DOMAIN, {}).get("settings", {})
+        settings = rc_data(self.hass).get("settings", {})
         alarm = settings.get(SETTING_ALARM_ENTITY) if all_dim_mode(settings) == "alarm" else None
         if alarm == self._alarm_watching:
             return
@@ -372,7 +365,7 @@ class AllDimSwitch(RestoreEntity, SwitchEntity):
 
     def _alarm_now(self) -> str | None:
         """The alarm panel's settled state now (None: no panel, or not settled)."""
-        alarm = self.hass.data.get(DOMAIN, {}).get("settings", {}).get(SETTING_ALARM_ENTITY)
+        alarm = rc_data(self.hass).get("settings", {}).get(SETTING_ALARM_ENTITY)
         st = self.hass.states.get(alarm) if alarm else None
         return st.state if st is not None and st.state not in ALARM_TRANSITIONAL else None
 
@@ -416,7 +409,7 @@ class AllDimSwitch(RestoreEntity, SwitchEntity):
         want = self._restored_on if self._restored_on is not None else inside
         if self._restored_inside is not None and self._restored_inside != inside:
             want = inside
-        settings = self.hass.data.get(DOMAIN, {}).get("settings", {})
+        settings = rc_data(self.hass).get("settings", {})
         alarm = self._alarm_now()
         follows = all_dim_mode(settings) == "alarm"
         self._alarm_applied = not follows or alarm is not None
@@ -504,11 +497,9 @@ def _clock_unique_id(key: str) -> str:
     return f"{DOMAIN}_clock_{key.replace(':', '_')}_enabled"
 
 
-class ClockSwitch(SwitchEntity):
+class ClockSwitch(RoomControlEntity, SwitchEntity):
     """An alarm clock on or off; attributes say when it goes off next."""
 
-    _attr_has_entity_name = True
-    _attr_should_poll = False
     _attr_icon = "mdi:alarm"
     _attr_entity_category = EntityCategory.CONFIG  # "Configuratie" on the device page
 
@@ -522,7 +513,7 @@ class ClockSwitch(SwitchEntity):
         return DeviceInfo(identifiers={(DOMAIN, self.key.partition(":")[0])})
 
     def _manager(self) -> Any:
-        return self.hass.data.get(DOMAIN, {}).get("clocks")
+        return rc_data(self.hass).get("clocks")
 
     def _clock(self) -> dict[str, Any] | None:
         manager = self._manager()
@@ -575,12 +566,10 @@ def _announce_unique_id(area_id: str) -> str:
     return f"{DOMAIN}_{area_id}_announce"
 
 
-class AnnounceSwitch(SwitchEntity):
+class AnnounceSwitch(RoomEntity, SwitchEntity):
     """The room's speakers take part in announcements (Omroepen). Off: none
     of them; per speaker it can be set in the panel."""
 
-    _attr_has_entity_name = True
-    _attr_should_poll = False
     _attr_icon = "mdi:bullhorn-outline"
     _attr_name = "Omroepen"
     _attr_entity_category = EntityCategory.CONFIG
@@ -588,10 +577,6 @@ class AnnounceSwitch(SwitchEntity):
     def __init__(self, area_id: str) -> None:
         self.area_id = area_id
         self._attr_unique_id = _announce_unique_id(area_id)
-
-    @property
-    def device_info(self) -> DeviceInfo:
-        return DeviceInfo(identifiers={(DOMAIN, self.area_id)})
 
     def _players(self) -> list[str]:
         return [p for p in (stored_room(self.hass, self.area_id) or {}).get(CONF_MEDIA_PLAYERS, []) or [] if p]
@@ -613,7 +598,7 @@ class AnnounceSwitch(SwitchEntity):
         from . import _async_save  # here: avoids an import cycle
 
         rooms = []
-        for room in self.hass.data.get(DOMAIN, {}).get("rooms", []):
+        for room in rc_data(self.hass).get("rooms", []):
             if room.get("area_id") == self.area_id:
                 room = {k: v for k, v in room.items() if k != CONF_ANNOUNCE_OFF}
                 if not on:
@@ -631,7 +616,7 @@ class AnnounceSwitch(SwitchEntity):
 # ── "Vakantie" for the whole house, on the General device ──────────────────
 
 
-class VacationSwitch(RestoreEntity, SwitchEntity):
+class VacationSwitch(GeneralEntity, RestoreEntity, SwitchEntity):
     """Vakantie: a state of the alarm. On while the alarm is on Armed
     Vacation (everyone further away than the alarm's distance limit), off
     when it leaves it. Switched by hand it sets the alarm: on → Armed
@@ -640,32 +625,27 @@ class VacationSwitch(RestoreEntity, SwitchEntity):
     Vakantie goes above Verlof: switching on, it switches Verlof off.
     hass.data "vacation" holds False, "home" (verlof) or "away" (vakantie)."""
 
-    _attr_has_entity_name = True
-    _attr_should_poll = False
     _attr_icon = "mdi:palm-tree"
     _attr_name = "Vakantie"
     _attr_unique_id = f"{DOMAIN}_vacation"
 
     def __init__(self) -> None:
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, GENERAL_DEVICE)}, name="Generiek", manufacturer="RoomControl"
-        )
         self._unsub_alarm: CALLBACK_TYPE | None = None
 
     @property
     def is_on(self) -> bool:
-        return self.hass.data.get(DOMAIN, {}).get("vacation") == "away"
+        return rc_data(self.hass).get("vacation") == "away"
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         return {"roomcontrol_vacation": True, "vacation_kind": "away" if self.is_on else None}
 
     def _alarm_entity(self) -> str | None:
-        return self.hass.data.get(DOMAIN, {}).get("settings", {}).get(SETTING_ALARM_ENTITY) or None
+        return rc_data(self.hass).get("settings", {}).get(SETTING_ALARM_ENTITY) or None
 
     async def async_added_to_hass(self) -> None:
         last = await self.async_get_last_state()
-        self.hass.data.setdefault(DOMAIN, {})["vacation_switch"] = self
+        rc_data(self.hass)["vacation_switch"] = self
         if last is not None and last.state == "on" and not self._alarm_entity():
             set_vacation_mode(self.hass, "away")
         self._watch_alarm()
@@ -699,7 +679,7 @@ class VacationSwitch(RestoreEntity, SwitchEntity):
         if st is None or st.state in ALARM_TRANSITIONAL or st.state in ("unavailable", "unknown"):
             return  # not known yet: _on_alarm applies it when it is
         # The vacuum disarmed it for a run while nobody is home: the state it held counts.
-        state = self.hass.data.get(DOMAIN, {}).get("vacuum_alarm_hold") or st.state
+        state = rc_data(self.hass).get("vacuum_alarm_hold") or st.state
         if (state == "armed_vacation") != self.is_on:
             set_vacation_mode(self.hass, "away" if state == "armed_vacation" else None)
 
@@ -712,7 +692,7 @@ class VacationSwitch(RestoreEntity, SwitchEntity):
 
     async def _set_alarm(self, on: bool) -> bool:
         """Set the alarm to match; False when there is no alarm (automation)."""
-        auto = self.hass.data.get(DOMAIN, {}).get("alarm")
+        auto = rc_data(self.hass).get("alarm")
         if not self._alarm_entity() or auto is None:
             return False
         if on:
@@ -731,25 +711,18 @@ class VacationSwitch(RestoreEntity, SwitchEntity):
             await self._set_alarm(False)
 
 
-class LeaveSwitch(RestoreEntity, SwitchEntity):
+class LeaveSwitch(GeneralEntity, RestoreEntity, SwitchEntity):
     """Verlof (leave): days off at home. Switched by hand only; the alarm is
     not touched. Time slots, alarm clocks etc. set for Verlof count while it
     is on. Vakantie goes above it: when Vakantie comes on, Verlof goes off."""
 
-    _attr_has_entity_name = True
-    _attr_should_poll = False
     _attr_icon = "mdi:calendar-star"
     _attr_name = "Verlof"
     _attr_unique_id = f"{DOMAIN}_leave"
 
-    def __init__(self) -> None:
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, GENERAL_DEVICE)}, name="Generiek", manufacturer="RoomControl"
-        )
-
     @property
     def is_on(self) -> bool:
-        return self.hass.data.get(DOMAIN, {}).get("vacation") in ("home", True)
+        return rc_data(self.hass).get("vacation") in ("home", True)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -757,12 +730,12 @@ class LeaveSwitch(RestoreEntity, SwitchEntity):
 
     async def async_added_to_hass(self) -> None:
         last = await self.async_get_last_state()
-        if last is not None and last.state == "on" and not self.hass.data.get(DOMAIN, {}).get("vacation"):
+        if last is not None and last.state == "on" and not rc_data(self.hass).get("vacation"):
             set_vacation_mode(self.hass, "home")
         self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_VACATION, self.async_write_ha_state))
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        if self.hass.data.get(DOMAIN, {}).get("vacation") == "away":
+        if rc_data(self.hass).get("vacation") == "away":
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="leave_during_vacation")
         set_vacation_mode(self.hass, "home")
 
@@ -774,7 +747,7 @@ class LeaveSwitch(RestoreEntity, SwitchEntity):
 @callback
 def set_vacation_mode(hass: HomeAssistant, mode: str | None) -> None:
     """None (normal), "home" (verlof) or "away" (vakantie); tells everyone."""
-    data = hass.data.setdefault(DOMAIN, {})
+    data = rc_data(hass)
     value = mode if mode in ("home", "away") else False
     if data.get("vacation") == value:
         return
@@ -791,25 +764,20 @@ def _late_unique_id(person: str) -> str:
 
 def late_home_active(hass: HomeAssistant) -> set[str]:
     """Persons whose "Later thuis" switch is on."""
-    return set(hass.data.get(DOMAIN, {}).setdefault("late_home_active", set()))
+    return set(rc_data(hass).setdefault("late_home_active", set()))
 
 
-class LateHomeSwitch(RestoreEntity, SwitchEntity):
+class LateHomeSwitch(GeneralEntity, RestoreEntity, SwitchEntity):
     """Someone comes home later: rooms set for it keep their bundles on.
 
     Can be switched on and off at any time, also while the person is home;
     goes off by itself when they come home (from away to home)."""
 
-    _attr_has_entity_name = True
-    _attr_should_poll = False
     _attr_icon = "mdi:home-clock-outline"
 
     def __init__(self, person: str) -> None:
         self.person = person
         self._attr_unique_id = _late_unique_id(person)
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, GENERAL_DEVICE)}, name="Generiek", manufacturer="RoomControl"
-        )
         self._unsub: CALLBACK_TYPE | None = None
 
     @property
@@ -819,7 +787,7 @@ class LateHomeSwitch(RestoreEntity, SwitchEntity):
         return f"Later thuis {who}"
 
     def _active(self) -> set[str]:
-        return self.hass.data.setdefault(DOMAIN, {}).setdefault("late_home_active", set())
+        return rc_data(self.hass).setdefault("late_home_active", set())
 
     @property
     def is_on(self) -> bool:
@@ -883,11 +851,9 @@ def _lock_unique_id(area_id: str, entity_id: str, option: str) -> str:
     return f"{DOMAIN}_{area_id}_lock_{entity_id.partition('.')[2]}_{option}"
 
 
-class LockOptionSwitch(SwitchEntity):
+class LockOptionSwitch(RoomEntity, SwitchEntity):
     """One option of a lock: lock when nobody is home / its lock times."""
 
-    _attr_has_entity_name = True
-    _attr_should_poll = False
     _attr_entity_category = EntityCategory.CONFIG  # "Configuratie" on the device page
 
     def __init__(self, area_id: str, target: str, option: str) -> None:
@@ -897,13 +863,8 @@ class LockOptionSwitch(SwitchEntity):
         self._attr_unique_id = _lock_unique_id(area_id, target, option)
         self._attr_icon = LOCK_OPTIONS[option][1]
 
-    @property
-    def device_info(self) -> DeviceInfo:
-        """On the room's device."""
-        return DeviceInfo(identifiers={(DOMAIN, self.area_id)})
-
     def _manager(self) -> Any:
-        return self.hass.data.get(DOMAIN, {}).get("locks")
+        return rc_data(self.hass).get("locks")
 
     def _lock(self) -> dict[str, Any]:
         manager = self._manager()

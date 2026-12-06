@@ -62,6 +62,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .data import rc_data
 from .const import DOMAIN, SIGNAL_CONFIG_UPDATED
 
 _LOGGER = logging.getLogger(__name__)
@@ -78,7 +79,7 @@ KEEP_RUNS = 400
 
 
 def _cfg(hass: HomeAssistant) -> dict[str, Any]:
-    return hass.data.get(DOMAIN, {}).get("settings", {}).get("energy") or {}
+    return rc_data(hass).get("settings", {}).get("energy") or {}
 
 
 def _num(value: Any, default: float) -> float:
@@ -181,7 +182,7 @@ class Planner:
         conf = self._conf("car")
         if isinstance(conf.get("kwh"), (int, float)) and conf["kwh"] > 0:
             return float(conf["kwh"])
-        energy = self.hass.data.get(DOMAIN, {}).get("energy")
+        energy = rc_data(self.hass).get("energy")
         battery = _num(cfg.get("battery_kwh"), 8.8)
         car = ((getattr(energy, "last_status", None) or {}).get("car") or {}) if energy else {}
         if car.get("soc_est") is not None:
@@ -193,7 +194,6 @@ class Planner:
 
     def devices(self) -> list[dict[str, Any]]:
         """The devices that can be planned (or advised)."""
-        from .room_switches import room_switches  # noqa: PLC0415
 
         hass = self.hass
         cfg = _cfg(hass)
@@ -236,11 +236,11 @@ class Planner:
 
         hass = self.hass
         plan = _cfg(hass).get("plan") or {}
-        offpay = hass.data.get(DOMAIN, {}).get("offpay")
+        offpay = rc_data(hass).get("offpay")
         learners = getattr(getattr(offpay, "learning", None), "learners", {}) or {}
         out = []
         managed = managed_areas(hass)
-        for room in hass.data.get(DOMAIN, {}).get("rooms", []):
+        for room in rc_data(hass).get("rooms", []):
             area = room.get("area_id")
             if area not in managed:
                 continue
@@ -276,7 +276,7 @@ class Planner:
         """When it is needed (need.py), with the next moment."""
         from .need import DEFAULT_Q, first_uses, next_need, predict  # noqa: PLC0415
 
-        offpay = self.hass.data.get(DOMAIN, {}).get("offpay")
+        offpay = rc_data(self.hass).get("offpay")
         learners = getattr(getattr(offpay, "learning", None), "learners", {}) or {}
         learner = learners.get(learn_key) if learn_key else None
         use = (learner.data.get("use") if learner else None) or {}
@@ -350,7 +350,7 @@ class Planner:
         now = dt_util.utcnow()
         start = now.replace(minute=now.minute // 15 * 15, second=0, microsecond=0)
         fc = forecast(self.hass)
-        energy = self.hass.data.get(DOMAIN, {}).get("energy")
+        energy = rc_data(self.hass).get("energy")
         sun = getattr(energy, "sun", None) or []
         co2 = self._co2_forecast()
         fixed = buy_now(self.hass)
@@ -405,7 +405,7 @@ class Planner:
 
     def _surplus_w(self) -> float | None:
         """Own power to spare now: returned − consumed over all phases (W)."""
-        energy = self.hass.data.get(DOMAIN, {}).get("energy")
+        energy = rc_data(self.hass).get("energy")
         detail = ((getattr(energy, "last_status", None) or {}).get("phase_detail") or {}) if energy else {}
         if not detail:
             return None
@@ -497,7 +497,7 @@ class Planner:
         from .slots import mode_slots  # noqa: PLC0415
 
         return mode_slots([x for x in conf.get("slots") or [] if isinstance(x, dict)],
-                          self.hass.data.get(DOMAIN, {}).get("vacation"))
+                          rc_data(self.hass).get("vacation"))
 
     def _use_on(self, slots: list[dict[str, Any]], lead_min: float, when: datetime,
                 phase: str | None = None, sun_down: bool | None = None) -> bool:
@@ -535,7 +535,7 @@ class Planner:
         """The usage windows learned per weekday (usage.py), as "use" time slots."""
         from .usage import usage  # noqa: PLC0415
 
-        offpay = self.hass.data.get(DOMAIN, {}).get("offpay")
+        offpay = rc_data(self.hass).get("offpay")
         learners = getattr(getattr(offpay, "learning", None), "learners", {}) or {}
         if offpay is None or not learn_key or learn_key not in learners:
             return []
@@ -599,7 +599,7 @@ class Planner:
                 value = attrs.get("max", 16) if on else attrs.get("min", 0)
                 await self.hass.services.async_call(domain, "set_value", {"entity_id": entity, "value": value}, blocking=True)
             else:
-                self.hass.data.setdefault(DOMAIN, {}).setdefault("switch_why", {})[entity] = "plan"
+                rc_data(self.hass).setdefault("switch_why", {})[entity] = "plan"
                 await self.hass.services.async_call(domain if domain in ("switch", "input_boolean") else "homeassistant",
                                                     "turn_on" if on else "turn_off", {"entity_id": entity}, blocking=True)
         except Exception as err:  # noqa: BLE001
@@ -612,7 +612,7 @@ class Planner:
         from .house_debug import hlog  # noqa: PLC0415
 
         hlog(self.hass, "plan", "on" if on else "off", f"plan_{why}", names=[dev.get("name") or entity], area=dev.get("area"))
-        light = self.hass.data.get(DOMAIN, {}).get("entities", {}).get(dev.get("area") or "")
+        light = rc_data(self.hass).get("entities", {}).get(dev.get("area") or "")
         if light is not None and hasattr(light, "_debug"):
             light._debug.append({"at": dt_util.utcnow().isoformat(), "kind": "on" if on else "off", "reason": f"plan_{why}",
                                  "bundles": [dev.get("name") or entity], "items": [entity]})
@@ -641,7 +641,7 @@ class Planner:
         self._learn_co2(now, cfg)
         if self._planned_at is None or now - self._planned_at >= timedelta(minutes=15):
             self.plan()
-        energy = self.hass.data.get(DOMAIN, {}).get("energy")
+        energy = rc_data(self.hass).get("energy")
         car = ((getattr(energy, "last_status", None) or {}).get("car") or {}) if energy else {}
         car_charging = bool(car.get("charging"))
         plugged = car.get("plugged")
@@ -727,7 +727,7 @@ class Planner:
                 continue  # nothing new: what is switched by hand stays
             first = key not in self._want
             self._want[key] = want
-            rules = self.hass.data.get(DOMAIN, {}).get("energy_rules")
+            rules = rc_data(self.hass).get("energy_rules")
             if rules is not None and dev.get("entity") and rules.holds(dev["entity"]):
                 continue  # an energy rule controls it now; it hands back to Planning when it lets go
             if first and self._is_on(dev["entity"]) == want:
@@ -767,7 +767,7 @@ class Planner:
         with the kind guessed from learning and when they would be needed."""
         from .need import fmt_q  # noqa: PLC0415
 
-        offpay = self.hass.data.get(DOMAIN, {}).get("offpay")
+        offpay = rc_data(self.hass).get("offpay")
         learners = getattr(getattr(offpay, "learning", None), "learners", {}) or {}
         out = []
         for sw in self.switches():
@@ -811,7 +811,7 @@ class Planner:
                 "on": self._is_on(dev["entity"]) if dev.get("entity") else None,
                 "hours_set": self._conf(dev["key"]).get("hours"), "kwh_set": self._conf(dev["key"]).get("kwh")})
         battery = None
-        hb = self.hass.data.get(DOMAIN, {}).get("battery")
+        hb = rc_data(self.hass).get("battery")
         if hb is not None and hb.configured():
             bst = hb.status()
             if bst.get("strategy") and bst["strategy"] != "off":
@@ -822,13 +822,13 @@ class Planner:
             "battery": battery,
             "plan_on": cfg.get("plan_on") if cfg.get("plan_on") in PLAN_ON else "price",
             "co2_sensor": cfg.get("co2_sensor") or None,
-            "sun_missing": bool((en := self.hass.data.get(DOMAIN, {}).get("energy")) and hasattr(en, "sun_missing")
+            "sun_missing": bool((en := rc_data(self.hass).get("energy")) and hasattr(en, "sun_missing")
                                 and en.sun_missing()),
             "charger": cfg.get("charger_entity") or None,
             "rows": [{"start": r["start"].isoformat(), "buy": None if r["buy"] is None else round(r["buy"], 4),
                       "sun_kw": round(r["sun_kw"], 2), "co2": None if r["co2"] is None else round(r["co2"])} for r in rows],
             "devices": devices,
-            "use_profile": meter.use_profile() if (meter := self.hass.data.get(DOMAIN, {}).get("meter")) is not None else None,
+            "use_profile": meter.use_profile() if (meter := rc_data(self.hass).get("meter")) is not None else None,
             "savings": {"month": round(sum(r["ref"] - r["cost"] for r in priced), 2) if priced else None,
                         "runs": len(runs), "kwh": round(sum(r["kwh"] for r in runs), 1)},
         }

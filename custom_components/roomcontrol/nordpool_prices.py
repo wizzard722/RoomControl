@@ -25,7 +25,8 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, SIGNAL_CONFIG_UPDATED
+from .data import rc_data
+from .const import SIGNAL_CONFIG_UPDATED
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -78,7 +79,7 @@ def find_sensor(hass: HomeAssistant, entry_id: str | None = None) -> str | None:
 
 def cached_rows(hass: HomeAssistant, sensor: str | None) -> list[dict[str, Any]]:
     """The prices fetched for the built-in sensor: [{"start", "end", "price" €/kWh}]."""
-    cache = hass.data.get(DOMAIN, {}).get("nordpool_cache", {}).get(sensor or "")
+    cache = rc_data(hass).get("nordpool_cache", {}).get(sensor or "")
     return list(cache["rows"]) if cache else []
 
 
@@ -118,7 +119,7 @@ class NordPoolPrices:
         sensor = self._sensor()
         if sensor is None or self._busy:
             return
-        cache = self.hass.data.get(DOMAIN, {}).get("nordpool_cache", {}).get(sensor)
+        cache = rc_data(self.hass).get("nordpool_cache", {}).get(sensor)
         now = dt_util.utcnow()
         tomorrow = dt_util.as_local(now).date() + timedelta(days=1)
         has_tomorrow = bool(cache) and any(dt_util.as_local(r["start"]).date() == tomorrow for r in cache["rows"])
@@ -160,13 +161,13 @@ class NordPoolPrices:
             if rows:
                 from .house_debug import hlog  # noqa: PLC0415
 
-                cache = self.hass.data.get(DOMAIN, {}).get("nordpool_cache", {}).get(sensor) or {}
+                cache = rc_data(self.hass).get("nordpool_cache", {}).get(sensor) or {}
                 days = len({dt_util.as_local(r["start"]).date() for r in rows})
                 old_days = len({dt_util.as_local(r["start"]).date() for r in cache.get("rows") or []})
                 if days != old_days or not cache:
                     hlog(self.hass, "contract", "info", "prices_fetched", days=days, n=len(rows))
                 rows.sort(key=lambda r: r["start"])
-                self.hass.data.setdefault(DOMAIN, {}).setdefault("nordpool_cache", {})[sensor] = {
+                rc_data(self.hass).setdefault("nordpool_cache", {})[sensor] = {
                     "rows": rows, "at": dt_util.utcnow()}
         finally:
             self._busy = False

@@ -11,7 +11,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import slugify
 
-from .const import DOMAIN
+from .data import rc_data
 
 SETTING_PERSON_NOTIFY = "person_notify"
 
@@ -36,7 +36,7 @@ def auto_notify_service(hass: HomeAssistant, person: str) -> str | None:
 @callback
 def person_notify_service(hass: HomeAssistant, person: str) -> str | None:
     """The notify service that reaches this person (chosen, else automatic)."""
-    chosen = (hass.data.get(DOMAIN, {}).get("settings", {}).get(SETTING_PERSON_NOTIFY) or {}).get(person)
+    chosen = (rc_data(hass).get("settings", {}).get(SETTING_PERSON_NOTIFY) or {}).get(person)
     if chosen == "none":
         return None  # chosen: no device for this person
     if isinstance(chosen, str) and chosen.startswith("notify."):

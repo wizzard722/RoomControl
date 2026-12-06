@@ -227,5 +227,10 @@
     "leave_during_vacation": {
       "message": "Vakantie staat aan; Verlof kan pas als de vakantie voorbij is."
     }
+  },
+  "device": {
+    "general": {
+      "name": "Generiek"
+    }
   }
 }

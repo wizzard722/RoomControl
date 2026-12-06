@@ -28,7 +28,7 @@ from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from .data import rc_data
 from .rooms import household_persons, room_persons, stored_room
 
 SETTING_PROFILES = "profiles"
@@ -36,7 +36,7 @@ OPERATOR_MIN = 60
 
 
 def profiles_cfg(hass: HomeAssistant) -> dict[str, Any]:
-    cfg = hass.data.get(DOMAIN, {}).get("settings", {}).get(SETTING_PROFILES)
+    cfg = rc_data(hass).get("settings", {}).get(SETTING_PROFILES)
     return cfg if isinstance(cfg, dict) else {}
 
 
@@ -68,7 +68,7 @@ def note_operator(hass: HomeAssistant, area_id: str, context: Context | None) ->
         return None
     person = person_of_context(hass, context)
     if person is not None:
-        hass.data.setdefault(DOMAIN, {}).setdefault("profile_operator", {})[area_id] = (person, dt_util.utcnow())
+        rc_data(hass).setdefault("profile_operator", {})[area_id] = (person, dt_util.utcnow())
     return person
 
 
@@ -100,7 +100,7 @@ def who_in_room(hass: HomeAssistant, area_id: str) -> tuple[str | None, str | No
         return here[0], "sensor"
     if len(here) > 1:
         return None, None  # several people here: the household's profile
-    op = hass.data.get(DOMAIN, {}).get("profile_operator", {}).get(area_id)
+    op = rc_data(hass).get("profile_operator", {}).get(area_id)
     if op is not None and op[0] in persons and dt_util.utcnow() - op[1] <= timedelta(minutes=OPERATOR_MIN) \
             and _home(hass, op[0]):
         return op[0], "operated"

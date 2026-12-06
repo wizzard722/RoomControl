@@ -45,6 +45,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
+from .data import rc_data
 from .const import DOMAIN, SIGNAL_CONFIG_UPDATED
 from .person_notify import person_notify_service
 from .rooms import household_persons
@@ -109,7 +110,7 @@ def _lang(hass: HomeAssistant) -> str:
 
 
 def departure_cfg(hass: HomeAssistant) -> dict[str, Any]:
-    cfg = hass.data.get(DOMAIN, {}).get("settings", {}).get(SETTING_DEPARTURE)
+    cfg = rc_data(hass).get("settings", {}).get(SETTING_DEPARTURE)
     return cfg if isinstance(cfg, dict) else {}
 
 
@@ -138,7 +139,7 @@ def departure_items(hass: HomeAssistant, cfg: dict[str, Any] | None = None) -> l
     from .rooms import SETTING_LAYOUT  # noqa: PLC0415
 
     cfg = departure_cfg(hass) if cfg is None else cfg
-    data = hass.data.get(DOMAIN, {})
+    data = rc_data(hass)
     rooms = [r for r in data.get("rooms", []) if r.get("area_id")]
     out: list[dict[str, Any]] = []
     seen: set[str] = set()

@@ -53,6 +53,7 @@ from homeassistant.helpers.event import async_call_later, async_track_state_chan
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .data import rc_data
 from .const import DOMAIN, SETTING_ALARM_ENTITY, SIGNAL_CONFIG_UPDATED, SIGNAL_VACATION
 from .rooms import anyone_home, household_persons, managed_areas, room_persons
 
@@ -120,7 +121,7 @@ def switches_for(hass: HomeAssistant, moment: str, area_id: str | None = None) -
     """Switches that go off at this moment (in one room, or in every room)."""
     managed = managed_areas(hass)
     out: list[str] = []
-    for room in hass.data.get(DOMAIN, {}).get("rooms", []):
+    for room in rc_data(hass).get("rooms", []):
         area = room.get("area_id")
         if area not in managed or (area_id is not None and area != area_id):
             continue
@@ -135,7 +136,7 @@ def never_off(hass: HomeAssistant) -> set[str]:
     """Switches that RoomControl may never switch off, in any room."""
     return {
         sw["entity_id"]
-        for room in hass.data.get(DOMAIN, {}).get("rooms", [])
+        for room in rc_data(hass).get("rooms", [])
         for sw in room_switches(room)
         if not sw["may_off"]
     }
@@ -144,8 +145,8 @@ def never_off(hass: HomeAssistant) -> set[str]:
 @callback
 def log_switches(hass: HomeAssistant, switches: list[str], kind: str, reason: str) -> None:
     """Note it in each room's "What happened" (the room light's log)."""
-    entities = hass.data.get(DOMAIN, {}).get("entities", {})
-    for room in hass.data.get(DOMAIN, {}).get("rooms", []):
+    entities = rc_data(hass).get("entities", {})
+    for room in rc_data(hass).get("rooms", []):
         own = {sw["entity_id"] for sw in room_switches(room)} | set(room.get("media_players", []) or [])
         mine = [s for s in switches if s in own]
         light = entities.get(room.get("area_id"))
@@ -162,7 +163,7 @@ async def async_switch_off(hass: HomeAssistant, switches: list[str], why: str) -
     todo = [s for s in switches if s not in blocked and (st := hass.states.get(s)) is not None and st.state == "on"]
     if not todo:
         return
-    whys = hass.data.setdefault(DOMAIN, {}).setdefault("switch_why", {})
+    whys = rc_data(hass).setdefault("switch_why", {})
     for s in todo:
         whys[s] = why.replace(" ", "_")  # offpay.py: why it went off
     _LOGGER.debug("Room switches off (%s): %s", why, todo)
@@ -227,7 +228,7 @@ class RoomSwitches:
         """Vacation changed: off what this kind of vacation switches off; back
         on what RoomControl switched off for a vacation that no longer applies
         (not while it is off because nobody is home)."""
-        mode = self.hass.data.get(DOMAIN, {}).get("vacation")
+        mode = rc_data(self.hass).get("vacation")
         kind = ("home" if mode is True else mode) if mode else None
         wanted = set(switches_for(self.hass, f"vacation_{kind}")) if kind else set()
         blocked = never_off(self.hass)
@@ -285,7 +286,7 @@ class RoomSwitches:
         now = dt_util.utcnow()
         blocked = never_off(self.hass)
         added = False
-        for room in self.hass.data.get(DOMAIN, {}).get("rooms", []):
+        for room in rc_data(self.hass).get("rooms", []):
             sws = room_switches(room)
             if not any(sw["standby"] and sw["entity_id"] in entities for sw in sws):
                 continue
@@ -329,7 +330,7 @@ class RoomSwitches:
             domain if domain in ("media_player", "remote") else "homeassistant", "turn_off", {ATTR_ENTITY_ID: entity}))
 
     def _alarm(self) -> str | None:
-        return self.hass.data.get(DOMAIN, {}).get("settings", {}).get(SETTING_ALARM_ENTITY) or None
+        return rc_data(self.hass).get("settings", {}).get(SETTING_ALARM_ENTITY) or None
 
     @callback
     def _sync(self, *_: Any) -> None:
@@ -351,7 +352,7 @@ class RoomSwitches:
         """(area, its persons) for rooms with a switch set to "room_away"."""
         managed = managed_areas(self.hass)
         out = []
-        for room in self.hass.data.get(DOMAIN, {}).get("rooms", []):
+        for room in rc_data(self.hass).get("rooms", []):
             area = room.get("area_id")
             persons = room_persons(self.hass, room)
             if area in managed and persons and switches_for(self.hass, "room_away", area):
@@ -377,9 +378,9 @@ class RoomSwitches:
         """Off after a time, a heater off at its temperature or with a window open."""
         now = dt_util.utcnow()
         managed = managed_areas(self.hass)
-        lights = self.hass.data.get(DOMAIN, {}).get("entities", {})
+        lights = rc_data(self.hass).get("entities", {})
         todo: dict[str, list[str]] = {}
-        for room in self.hass.data.get(DOMAIN, {}).get("rooms", []):
+        for room in rc_data(self.hass).get("rooms", []):
             area = room.get("area_id")
             if area not in managed:
                 continue
@@ -451,10 +452,10 @@ class RoomSwitches:
 
         phase, sun_down = _sun_phase(self.hass)
         now = dt_util.as_local(dt_util.now())
-        vacation = self.hass.data.get(DOMAIN, {}).get("vacation")
+        vacation = rc_data(self.hass).get("vacation")
         managed = managed_areas(self.hass)
         off, back = [], []
-        for room in self.hass.data.get(DOMAIN, {}).get("rooms", []):
+        for room in rc_data(self.hass).get("rooms", []):
             if room.get("area_id") not in managed:
                 continue
             for sw in room_switches(room):
@@ -489,7 +490,7 @@ class RoomSwitches:
     def _idle_minutes(self, area: str | None, entity: str) -> float:
         """How long the switch's device has been at standby (its power meter);
         0 while in use or without a meter."""
-        learning = self.hass.data.get(DOMAIN, {}).get("device_learning")
+        learning = rc_data(self.hass).get("device_learning")
         learner = learning.learners.get(f"{area}|switch:{entity}") if learning else None
         if learner is None or learner.last is None:
             return 0.0
@@ -521,7 +522,7 @@ class RoomSwitches:
         self._keep()
         stay_off = {
             sw["entity_id"]
-            for room in self.hass.data.get(DOMAIN, {}).get("rooms", [])
+            for room in rc_data(self.hass).get("rooms", [])
             for sw in room_switches(room)
             if not sw["back_on"]
         }
@@ -558,7 +559,7 @@ class RoomSwitches:
         self._keep()
         stay_off = {
             sw["entity_id"]
-            for room in self.hass.data.get(DOMAIN, {}).get("rooms", [])
+            for room in rc_data(self.hass).get("rooms", [])
             for sw in room_switches(room)
             if not sw["back_on"]
         }
@@ -585,13 +586,13 @@ class RoomSwitches:
                 self.hass.async_create_task(self.async_away("nobody home"))
             elif new.state == "home":
                 self.hass.async_create_task(self.async_back("someone home"))
-        elif self.hass.data.get(DOMAIN, {}).get("vacuum_alarm_hold"):
+        elif rc_data(self.hass).get("vacuum_alarm_hold"):
             return  # the vacuum disarmed it for a run while nobody is home: nothing changes
         elif new.state == "armed_away":
             self.hass.async_create_task(self.async_away("armed away"))
         elif new.state in ("disarmed", "armed_home"):
             self.hass.async_create_task(self.async_back(new.state))
-        if not event.data["entity_id"].startswith("person.") and not self.hass.data.get(DOMAIN, {}).get("vacuum_alarm_hold"):
+        if not event.data["entity_id"].startswith("person.") and not rc_data(self.hass).get("vacuum_alarm_hold"):
             if new.state == "armed_home":
                 self.hass.async_create_task(self.async_night())
             elif new.state == "disarmed":
@@ -600,7 +601,7 @@ class RoomSwitches:
     def nobody_home(self) -> bool:
         """Armed Away (with an alarm panel), else nobody of the household home."""
         if alarm := self._alarm():
-            if hold := self.hass.data.get(DOMAIN, {}).get("vacuum_alarm_hold"):
+            if hold := rc_data(self.hass).get("vacuum_alarm_hold"):
                 return hold == "armed_away"
             st = self.hass.states.get(alarm)
             return st is not None and st.state == "armed_away"
@@ -612,7 +613,7 @@ class RoomSwitches:
 
         managed = managed_areas(self.hass)
         players = [
-            p for room in self.hass.data.get(DOMAIN, {}).get("rooms", [])
+            p for room in rc_data(self.hass).get("rooms", [])
             if room.get("area_id") in managed and room.get(CONF_MEDIA_OFF_AWAY)
             for p in room.get(CONF_MEDIA_PLAYERS, []) or []
             if p and (st := self.hass.states.get(p)) is not None and st.state not in MEDIA_IDLE
@@ -646,7 +647,7 @@ class RoomSwitches:
         # Only the switches set to come back on (a switch set to stay off stays off).
         stay_off = {
             sw["entity_id"]
-            for room in self.hass.data.get(DOMAIN, {}).get("rooms", [])
+            for room in rc_data(self.hass).get("rooms", [])
             for sw in room_switches(room)
             if not sw["back_on"]
         }

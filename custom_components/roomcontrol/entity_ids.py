@@ -42,13 +42,18 @@ def _device_name(hass: HomeAssistant, entity: Entity) -> str | None:
     """The name Home Assistant gives the entity's device."""
     info = entity.device_info or {}
     identifiers = info.get("identifiers") or set()
-    if identifiers and (device := dr.async_get(hass).async_get_device(identifiers=identifiers)):
-        return device.name_by_user or device.name
+    ident = next((i for d, i in identifiers if d == DOMAIN), None)
+    device = dr.async_get(hass).async_get_device(identifiers=identifiers) if identifiers else None
+    if device and device.name_by_user:
+        return device.name_by_user
+    if ident == GENERAL_DEVICE:
+        # Translated device name ("General" / "Generiek"): IDs keep the
+        # Dutch name they always had, whatever Home Assistant's language.
+        return GENERAL_DEVICE_NAME
+    if device:
+        return device.name
     if info.get("name"):
         return info["name"]
-    ident = next((i for d, i in identifiers if d == DOMAIN), None)
-    if ident == GENERAL_DEVICE:
-        return GENERAL_DEVICE_NAME
     if ident and (area := ar.async_get(hass).async_get_area(ident)):
         return area.name
     return ident

@@ -20,6 +20,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dis
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
 
+from .data import RoomControlConfigEntry, RoomControlData, rc_data
 from .clocks import ClockManager
 from .locks import LockManager
 from .learn import LearnStore
@@ -63,8 +64,8 @@ FRONTEND_DIR = os.path.join(os.path.dirname(__file__), "frontend")
 # ── Storage helpers ─────────────────────────────────────────────────────────
 
 
-def _data(hass: HomeAssistant) -> dict[str, Any]:
-    return hass.data[DOMAIN]
+def _data(hass: HomeAssistant) -> RoomControlData:
+    return rc_data(hass)
 
 
 async def _async_save(
@@ -155,13 +156,12 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
             )
             await store.async_save(legacy)
         stored = legacy or {}
-    hass.data[DOMAIN] = {
-        "store": store,
-        "rooms": list(stored.get("rooms", [])),
-        "settings": {**DEFAULT_SETTINGS, **stored.get("settings", {})},
-    }
-    if _split_both_slots(hass.data[DOMAIN]):
-        await store.async_save({"rooms": hass.data[DOMAIN]["rooms"], "settings": hass.data[DOMAIN]["settings"]})
+    data = rc_data(hass)
+    data["store"] = store
+    data["rooms"] = list(stored.get("rooms", []))
+    data["settings"] = {**DEFAULT_SETTINGS, **stored.get("settings", {})}
+    if _split_both_slots(rc_data(hass)):
+        await store.async_save({"rooms": rc_data(hass)["rooms"], "settings": rc_data(hass)["settings"]})
 
     websocket_api.async_register_command(hass, ws_get_config)
     websocket_api.async_register_command(hass, ws_set_config)
@@ -335,11 +335,14 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return migrated
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: RoomControlConfigEntry) -> bool:
     """Set up the light for every area."""
     if CONF_AREA_ID in entry.data:  # safety net; migration should have handled it
         return False
-    _data(hass)["loaded"] = True
+    # The entry's runtime data is RoomControl's data object (data.py): the
+    # stored rooms and settings plus the controllers started below.
+    entry.runtime_data = _data(hass)
+    entry.runtime_data["loaded"] = True
     memory = Memory(hass)
     await memory.async_load()
     memory.start()
@@ -519,7 +522,7 @@ def _bundle_version(name: str = "roomcontrol-panel.js") -> str:
         return VERSION
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: RoomControlConfigEntry) -> bool:
     """Unload the lights; room config stays in storage."""
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:

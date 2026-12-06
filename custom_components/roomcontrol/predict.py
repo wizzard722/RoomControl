@@ -50,6 +50,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .data import rc_data
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -176,10 +177,10 @@ class Predictor:
     # ── features ───────────────────────────────────────────────────────────
 
     def _light(self, area: str) -> Any:
-        return self.hass.data.get(DOMAIN, {}).get("entities", {}).get(area)
+        return rc_data(self.hass).get("entities", {}).get(area)
 
     def _room(self, area: str) -> dict[str, Any]:
-        return next((r for r in self.hass.data.get(DOMAIN, {}).get("rooms", []) if r.get("area_id") == area), {})
+        return next((r for r in rc_data(self.hass).get("rooms", []) if r.get("area_id") == area), {})
 
     def option(self, area: str, key: str) -> Any:
         opts = self._room(area).get("predict")
@@ -203,7 +204,7 @@ class Predictor:
 
         slots = [x for g in self._room(area).get("groups", []) or [] if g.get("own_times")
                  for x in g.get("slots") or [] if isinstance(x, dict)]
-        return mode_slots(slots, self.hass.data.get(DOMAIN, {}).get("vacation")) if slots else []
+        return mode_slots(slots, rc_data(self.hass).get("vacation")) if slots else []
 
     def slot_on(self, area: str, when: datetime, guess: bool = False) -> bool:
         """Does one of the room's light bundle time slots run at `when`?"""
@@ -502,7 +503,7 @@ class Predictor:
     def _remaining(self, area: str, light: Any, now: datetime) -> int | None:
         """How long the lamps probably stay on: the median of what the sessions that
         lasted at least this long still lasted (learn.py sessions, 28 days)."""
-        learn = self.hass.data.get(DOMAIN, {}).get("learn")
+        learn = rc_data(self.hass).get("learn")
         start = getattr(light, "_session_start", None) if light is not None else None
         if learn is None or start is None:
             return None

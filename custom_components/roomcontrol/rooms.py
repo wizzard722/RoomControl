@@ -5,6 +5,7 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant, callback
 
+from .data import rc_data
 from .slots import hm_minutes
 from .const import (
     CONF_COVERS,
@@ -28,7 +29,6 @@ from .const import (
     DAYLIGHT_MIN_KELVIN,
     KELVIN_COLOR_MODES,
     CONF_PERSONS,
-    DOMAIN,
     SETTING_PERSONS,
 )
 
@@ -36,7 +36,7 @@ from .const import (
 @callback
 def stored_room(hass: HomeAssistant, area_id: str) -> dict[str, Any] | None:
     """Saved config for an area, or None if the area was never saved."""
-    rooms = hass.data.get(DOMAIN, {}).get("rooms", [])
+    rooms = rc_data(hass).get("rooms", [])
     return next((r for r in rooms if r.get("area_id") == area_id), None)
 
 
@@ -71,7 +71,7 @@ def managed_areas(hass: HomeAssistant) -> set[str]:
 
     areas = {a.id for a in ar.async_get(hass).async_list_areas()}
     return {
-        r["area_id"] for r in hass.data.get(DOMAIN, {}).get("rooms", [])
+        r["area_id"] for r in rc_data(hass).get("rooms", [])
         if r.get("area_id") in areas and room_managed(r)
     }
 
@@ -88,7 +88,7 @@ def room_lights(hass: HomeAssistant, area_id: str) -> list[str]:
 @callback
 def room_persons(hass: HomeAssistant, room: dict[str, Any] | None) -> list[str]:
     """Persons linked to the room that are enabled in the global settings."""
-    enabled = set(hass.data.get(DOMAIN, {}).get("settings", {}).get(SETTING_PERSONS, []))
+    enabled = set(rc_data(hass).get("settings", {}).get(SETTING_PERSONS, []))
     return [p for p in (room or {}).get(CONF_PERSONS, []) if p in enabled]
 
 
@@ -148,7 +148,7 @@ def linked_group(hass: HomeAssistant, area_id: str, key: str = CONF_LINKED_ROOMS
 
     A link counts both ways, whichever room it was set on.
     """
-    rooms = hass.data.get(DOMAIN, {}).get("rooms", [])
+    rooms = rc_data(hass).get("rooms", [])
     neighbours: dict[str, set[str]] = {}
     for room in rooms:
         a = room.get("area_id")
@@ -170,7 +170,7 @@ def motion_slots(hass: HomeAssistant, sensor: str) -> list[dict[str, Any]] | Non
     """The time slots in which the sensor switches lights on (the same slots as
     light bundles), set on the room the sensor belongs to; None = always. An
     older single window {"start", "end"} counts as one slot on every day."""
-    for room in hass.data.get(DOMAIN, {}).get("rooms", []):
+    for room in rc_data(hass).get("rooms", []):
         value = (room.get(CONF_MOTION_WINDOWS) or {}).get(sensor)
         if sensor not in room_motion_sensors(room):
             continue
@@ -290,7 +290,7 @@ def room_lux(hass: HomeAssistant, room: dict[str, Any] | None) -> float | None:
 @callback
 def household_persons(hass: HomeAssistant) -> list[str]:
     """All persons enabled in the global settings."""
-    return [p for p in hass.data.get(DOMAIN, {}).get("settings", {}).get(SETTING_PERSONS, []) if p]
+    return [p for p in rc_data(hass).get("settings", {}).get(SETTING_PERSONS, []) if p]
 
 
 @callback
@@ -314,7 +314,7 @@ _COVER_SWAP = {
 def inverted_covers(hass: HomeAssistant) -> set[str]:
     """Curtains marked as reversed in any room (open = closed)."""
     out: set[str] = set()
-    for room in hass.data.get(DOMAIN, {}).get("rooms", []):
+    for room in rc_data(hass).get("rooms", []):
         out.update(c for c in room.get(CONF_COVERS_INVERTED, []) or [] if c in (room.get(CONF_COVERS) or []))
     return out
 
@@ -336,7 +336,7 @@ LINK_KINDS = ("door", "open", "stairs")
 @callback
 def room_neighbours(hass: HomeAssistant, area_id: str) -> list[dict[str, str]]:
     """The rooms this one adjoins: [{"area_id", "kind"}] (from the layout)."""
-    layout = hass.data.get(DOMAIN, {}).get("settings", {}).get(SETTING_LAYOUT) or {}
+    layout = rc_data(hass).get("settings", {}).get(SETTING_LAYOUT) or {}
     out: list[dict[str, str]] = []
     extra = layout.get("extra") or {}
     for link in layout.get("links", []) or []:
@@ -411,7 +411,7 @@ def motion_group(hass: HomeAssistant, area_id: str) -> list[str]:
 def all_dim_rooms(hass: HomeAssistant) -> list[str]:
     """Rooms "Alles dim" acts on: configured rooms with lamps that are not hidden."""
     return [
-        r["area_id"] for r in hass.data.get(DOMAIN, {}).get("rooms", [])
+        r["area_id"] for r in rc_data(hass).get("rooms", [])
         if r.get("area_id") and r.get("lights") and not r.get("hidden")
     ]
 

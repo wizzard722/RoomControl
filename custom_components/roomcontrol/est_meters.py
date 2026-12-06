@@ -33,7 +33,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 
-from .const import DOMAIN
+from .data import rc_data
 
 METER_PREFIX = "meter:"  # device identifier prefix of an estimated meter
 EV_KEY = "ev"
@@ -91,7 +91,7 @@ def estimated_meters(hass: HomeAssistant) -> list[dict[str, Any]]:
             seen.add(climate)
             out.append({"key": ac_key(hass, climate), "kind": "ac", "name": ac_name(hass, climate),
                         "area": device_room(hass, climate) or _area_of(hass, climate), "entity": climate})
-    cfg = hass.data.get(DOMAIN, {}).get("settings", {}).get("energy") or {}
+    cfg = rc_data(hass).get("settings", {}).get("energy") or {}
     if cfg.get("charger_room"):
         car = (cfg.get("car_name") or "").strip()
         out.append({"key": EV_KEY, "kind": "ev", "name": f"EV {car}" if car else "EV",

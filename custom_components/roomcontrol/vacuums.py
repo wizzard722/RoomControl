@@ -31,7 +31,7 @@ next day begins).
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime
 import logging
 from typing import Any
 
@@ -42,6 +42,7 @@ from homeassistant.helpers.event import async_track_point_in_time, async_track_s
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .data import rc_data
 from .slots import chosen_modes, mode_now
 from .smoke import smoke_active
 from .clocks import next_ring
@@ -122,7 +123,7 @@ class VacuumManager:
         self.states.clear()
 
     def _rooms(self) -> list[dict[str, Any]]:
-        return self.hass.data.get(DOMAIN, {}).get("rooms", [])
+        return rc_data(self.hass).get("rooms", [])
 
     def plans(self) -> list[tuple[str, dict[str, Any], dict[str, Any]]]:
         """(area_id, room, plan) for every cleaning moment of a room with a vacuum."""
@@ -149,7 +150,7 @@ class VacuumManager:
     def sync(self, *_: Any) -> None:
         """(Re)schedule every moment and (re)track vacuums, schedules and persons."""
         keys = set()
-        settings = self.hass.data.get(DOMAIN, {}).get("settings", {})
+        settings = rc_data(self.hass).get("settings", {})
         tracked: set[str] = {p for p in settings.get(SETTING_PERSONS, []) or [] if p}
         if alarm := settings.get(SETTING_ALARM_ENTITY):
             tracked.add(alarm)
@@ -189,7 +190,7 @@ class VacuumManager:
     # ── persons ────────────────────────────────────────────────────────────
 
     def persons(self) -> list[str]:
-        settings = self.hass.data.get(DOMAIN, {}).get("settings", {})
+        settings = rc_data(self.hass).get("settings", {})
         followed = [p for p in settings.get(SETTING_PERSONS, []) or [] if p]
         chosen = settings.get(SETTING_VACUUM_PERSONS)
         return followed if chosen is None else [p for p in followed if p in chosen]
@@ -242,7 +243,7 @@ class VacuumManager:
         return [p for p in plan.get("home_persons", []) or [] if p]
 
     def _alarm_state(self) -> str | None:
-        alarm = self.hass.data.get(DOMAIN, {}).get("settings", {}).get(SETTING_ALARM_ENTITY)
+        alarm = rc_data(self.hass).get("settings", {}).get(SETTING_ALARM_ENTITY)
         st = self.hass.states.get(alarm) if alarm else None
         return st.state if st is not None else None
 
@@ -313,17 +314,17 @@ class VacuumManager:
 
     async def _disarm_for_run(self) -> None:
         """Nobody home: disarm for the run, remembering the state it was in."""
-        alarm = self.hass.data.get(DOMAIN, {}).get("settings", {}).get(SETTING_ALARM_ENTITY)
+        alarm = rc_data(self.hass).get("settings", {}).get(SETTING_ALARM_ENTITY)
         st = self.hass.states.get(alarm) if alarm else None
         if st is None or st.state in ("disarmed", "unavailable", "unknown"):
             return
-        data = self.hass.data.setdefault(DOMAIN, {})
+        data = rc_data(self.hass)
         data.setdefault("vacuum_alarm_hold", st.state)
         async_dispatcher_send(self.hass, SIGNAL_VACUUM_ALARM)
         await self._alarm("alarm_disarm")
 
     async def _alarm(self, service: str) -> None:
-        alarm = self.hass.data.get(DOMAIN, {}).get("settings", {}).get(SETTING_ALARM_ENTITY)
+        alarm = rc_data(self.hass).get("settings", {}).get(SETTING_ALARM_ENTITY)
         if not alarm:
             return
         wanted = {"alarm_arm_home": "armed_home", "alarm_arm_away": "armed_away",
@@ -332,7 +333,7 @@ class VacuumManager:
             return
         _LOGGER.debug("Vacuum: %s on %s", service, alarm)
         data = {ATTR_ENTITY_ID: alarm}
-        if code := ((self.hass.data.get(DOMAIN, {}).get("settings", {}).get("alarm") or {}).get("code")):
+        if code := ((rc_data(self.hass).get("settings", {}).get("alarm") or {}).get("code")):
             data["code"] = str(code)
         try:
             await self.hass.services.async_call("alarm_control_panel", service, data, blocking=True)
@@ -348,7 +349,7 @@ class VacuumManager:
         if new is None:
             return
         if entity_id.startswith(("person.", "alarm_control_panel.")):
-            if entity_id.startswith("person.") and new.state == "home" and self.hass.data.get(DOMAIN, {}).pop("vacuum_alarm_hold", None):
+            if entity_id.startswith("person.") and new.state == "home" and rc_data(self.hass).pop("vacuum_alarm_hold", None):
                 async_dispatcher_send(self.hass, SIGNAL_VACUUM_ALARM)  # someone is home: the real (disarmed) state counts
             self._start_waiting()
         elif entity_id in self.runs and new.state in DONE and (old is None or old.state not in DONE):
@@ -383,7 +384,7 @@ class VacuumManager:
             self.last_clean[run["area_id"]] = dt_util.utcnow().isoformat()
             await self._store.async_save({"last_clean": self.last_clean})
             async_dispatcher_send(self.hass, SIGNAL_VACUUM_UPDATED)
-        hold = self.hass.data.get(DOMAIN, {}).pop("vacuum_alarm_hold", None) if not self.runs else None
+        hold = rc_data(self.hass).pop("vacuum_alarm_hold", None) if not self.runs else None
         self._vlog(run.get("area_id"), "off", "vacuum_done", text="alarm" if run.get("alarm_changed") and not self.anyone_home() else "")
         if self.anyone_home():
             _LOGGER.debug("Vacuum %s done; somebody home, alarm left alone", vac)

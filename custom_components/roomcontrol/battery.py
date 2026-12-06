@@ -44,6 +44,7 @@ from homeassistant.helpers.event import async_call_later, async_track_time_inter
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .data import rc_data
 from .const import DOMAIN, SIGNAL_CONFIG_UPDATED
 
 _LOGGER = logging.getLogger(__name__)
@@ -56,7 +57,7 @@ ACTIONS = ("charge", "discharge", "self", "idle")
 
 
 def _energy(hass: HomeAssistant) -> dict[str, Any]:
-    return hass.data.get(DOMAIN, {}).get("settings", {}).get("energy") or {}
+    return rc_data(hass).get("settings", {}).get("energy") or {}
 
 
 def _cfg(hass: HomeAssistant) -> dict[str, Any]:
@@ -267,7 +268,7 @@ async def async_hours(hass: HomeAssistant, days: int) -> dict[str, Any]:
         b = sum(dash[t]["imp"] + dash[t]["exp"] for t in common)
         match = round(max(0.0, 100 - abs(a - b) / b * 100)) if b > 0 else None
     # Prices per hour (the price you pay), the feed-in price derived from it.
-    offpay = hass.data.get(DOMAIN, {}).get("offpay")
+    offpay = rc_data(hass).get("offpay")
     prices: dict[str, float] = dict(getattr(offpay, "prices", {}) or {})
     by_hour: dict[int, list[float]] = {}
     for k, v in prices.items():
@@ -370,7 +371,7 @@ class HomeBattery:
 
     def _house_net_w(self) -> float | None:
         """What the house takes from the grid now (− = returning), all phases."""
-        energy = self.hass.data.get(DOMAIN, {}).get("energy")
+        energy = rc_data(self.hass).get("energy")
         detail = ((getattr(energy, "last_status", None) or {}).get("phase_detail") or {}) if energy else {}
         if not detail or any(d.get("consumed") is None for d in detail.values()):
             return None
@@ -385,7 +386,7 @@ class HomeBattery:
         now = dt_util.utcnow()
         start = now.replace(minute=now.minute // 15 * 15, second=0, microsecond=0)
         fc = forecast(self.hass)
-        energy = self.hass.data.get(DOMAIN, {}).get("energy")
+        energy = rc_data(self.hass).get("energy")
         sun = getattr(energy, "sun", None) or []
         fixed = buy_now(self.hass)
         out, t = [], start
@@ -530,7 +531,7 @@ class HomeBattery:
             q = next((x for x in self.plan if x["start"] == key), None)
             if q is not None:
                 action, power = q["action"], q["power"]
-        energy = self.hass.data.get(DOMAIN, {}).get("energy")
+        energy = rc_data(self.hass).get("energy")
         car = ((getattr(energy, "last_status", None) or {}).get("car") or {}) if energy else {}
         if car.get("charging") and not cfg.get("to_car") and action in ("self", "discharge"):
             action, power = "idle", 0  # the battery is not emptied into the car

@@ -9,15 +9,15 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.lock import LockEntity, LockEntityFeature
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 
+from .data import RoomControlConfigEntry, rc_data
+from .entity import RoomEntity
 from .entity_ids import with_roomcontrol_ids
 from .const import DOMAIN, SIGNAL_CONFIG_UPDATED
 from .rooms import managed_areas, room_locks
@@ -32,7 +32,7 @@ def wanted_locks(hass: HomeAssistant) -> set[tuple[str, str]]:
     areas = managed_areas(hass)
     return {
         (room["area_id"], lock["entity_id"])
-        for room in hass.data.get(DOMAIN, {}).get("rooms", [])
+        for room in rc_data(hass).get("rooms", [])
         if room.get("area_id") in areas
         for lock in room_locks(room)
     }
@@ -45,7 +45,7 @@ PARALLEL_UPDATES = 0
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: RoomControlConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Keep one RoomControl lock per configured lock."""
@@ -70,22 +70,14 @@ async def async_setup_entry(
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_CONFIG_UPDATED, _sync))
 
 
-class RoomLock(LockEntity):
+class RoomLock(RoomEntity, LockEntity):
     """One of the room's locks."""
-
-    _attr_has_entity_name = True
-    _attr_should_poll = False
 
     def __init__(self, area_id: str, target: str) -> None:
         self.area_id = area_id
         self.target = target
         self._attr_unique_id = _unique_id(area_id, target)
         self._unsub: CALLBACK_TYPE | None = None
-
-    @property
-    def device_info(self) -> DeviceInfo:
-        """On the room's device."""
-        return DeviceInfo(identifiers={(DOMAIN, self.area_id)})
 
     @property
     def name(self) -> str:

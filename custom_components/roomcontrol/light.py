@@ -28,7 +28,6 @@ from homeassistant.components.light import (
     ColorMode,
     LightEntity,
 )
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_ENTITY_ID, STATE_ON
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, State, callback
 from homeassistant.helpers import area_registry as ar
@@ -48,6 +47,8 @@ from homeassistant.helpers.event import (
     async_track_time_interval,
 )
 
+from .data import RoomControlConfigEntry, rc_data
+from .entity import RoomControlEntity, RoomEntity
 from .entity_ids import with_roomcontrol_ids
 from .const import (
     CONF_COVERS_CLOSE_AT,
@@ -91,7 +92,6 @@ from .const import (
     ARMED_HOME_NO_MOTION,
     CONF_ARMED_HOME_DIM,
     CONF_ARMED_HOME_MODE,
-    ALARM_DISARMED,
     ALARM_TRANSITIONAL,
     CONF_ALARM_ENTITY,
     CONF_COVER_GROUPS,
@@ -290,7 +290,7 @@ PARALLEL_UPDATES = 0
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: RoomControlConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     async_add_entities = with_roomcontrol_ids(hass, "light", async_add_entities)
@@ -359,7 +359,7 @@ async def async_setup_entry(
 
     @callback
     def _sync_groups(*_: Any) -> None:
-        rooms = hass.data.get(DOMAIN, {}).get("rooms", [])
+        rooms = rc_data(hass).get("rooms", [])
         wanted = {
             (room["area_id"], group["id"])
             for room in rooms
@@ -434,7 +434,7 @@ def _group_entity_id(hass: HomeAssistant, ent_reg: er.EntityRegistry, entity: La
     ent_reg.async_update_entity(current, new_entity_id=wanted)
 
 
-class LampGroupLight(LightEntity):
+class LampGroupLight(RoomEntity, LightEntity):
     """A lamp group from the panel, as a light on the room's device.
 
     Switching and dimming go through the room light, so fixed levels, the
@@ -442,8 +442,6 @@ class LampGroupLight(LightEntity):
     apply exactly as for the room itself.
     """
 
-    _attr_has_entity_name = True
-    _attr_should_poll = False
     _attr_color_mode = ColorMode.BRIGHTNESS
     _attr_supported_color_modes = {ColorMode.BRIGHTNESS}
     _attr_icon = "mdi:lightbulb-group-outline"
@@ -516,7 +514,7 @@ class LampGroupLight(LightEntity):
             self._unsub = None
 
     def _room_light(self) -> RoomControlLight | None:
-        return self.hass.data.get(DOMAIN, {}).get("entities", {}).get(self.area_id)
+        return rc_data(self.hass).get("entities", {}).get(self.area_id)
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         room = self._room_light()
@@ -542,12 +540,12 @@ FAN_CONTROL_TOLERANCE = 3  # percent
 def keep_fans_applied(hass: HomeAssistant) -> None:
     """Remember which fans RoomControl has on and their activity (since,
     step reached, speed, run-on end) across restarts."""
-    store = hass.data[DOMAIN].get("fan_store")
+    store = rc_data(hass).get("fan_store")
     if store is None:
         return
 
     def data() -> dict[str, Any]:
-        applied = hass.data[DOMAIN].get("fan_applied", {})
+        applied = rc_data(hass).get("fan_applied", {})
         acts = {
             ",".join(k): {"since": a.since.isoformat(), "step": a.step, "pct": a.pct,
                           "off_at": a.off_at.isoformat() if a.off_at else None}
@@ -563,7 +561,7 @@ async def async_load_fans_applied(hass: HomeAssistant) -> None:
     from homeassistant.helpers.storage import Store  # noqa: PLC0415
 
     store = Store(hass, 1, FAN_STORE_KEY)
-    hass.data[DOMAIN]["fan_store"] = store
+    rc_data(hass)["fan_store"] = store
     data = await store.async_load() or {}
     acts = data.get("acts") if isinstance(data.get("acts"), dict) else {}
     restored: dict[FanKey, dict[str, Any]] = {
@@ -572,10 +570,10 @@ async def async_load_fans_applied(hass: HomeAssistant) -> None:
     for joined, info in acts.items():
         if isinstance(info, dict) and joined:
             restored[tuple(joined.split(","))] = info
-    hass.data[DOMAIN]["fan_restored"] = restored
+    rc_data(hass)["fan_restored"] = restored
 
 
-class RoomControlLight(LightEntity):
+class RoomControlLight(RoomControlEntity, LightEntity):
     """Controls all lights of one room (area) as a single entity."""
 
     @property
@@ -585,9 +583,7 @@ class RoomControlLight(LightEntity):
             return None
         return (self._room.get(CONF_LIGHTS_NAME) or "").strip() or None
 
-    _attr_has_entity_name = True
     _attr_name = None  # use the device (area) name
-    _attr_should_poll = False
     _attr_color_mode = ColorMode.BRIGHTNESS
     _attr_supported_color_modes = {ColorMode.BRIGHTNESS}
     _attr_icon = "mdi:lightbulb-group"
@@ -875,7 +871,7 @@ class RoomControlLight(LightEntity):
         its normal slots."""
         from .slots import mode_slots  # noqa: PLC0415
 
-        return mode_slots(self._bopt(lamp, "slots", []) or [], self.hass.data.get(DOMAIN, {}).get("vacation"))
+        return mode_slots(self._bopt(lamp, "slots", []) or [], rc_data(self.hass).get("vacation"))
 
     def _own_active(self) -> list[str]:
         """Lamps of bundles with own times whose slot is running now."""
@@ -1126,7 +1122,7 @@ class RoomControlLight(LightEntity):
             "hand_set": sorted(self._hand_set),
             "lux_ctrl": self.lux_status(),
             **self._clock_attrs(),
-            "smoke": manager.status() if (manager := self.hass.data.get(DOMAIN, {}).get("smoke")) else None,
+            "smoke": manager.status() if (manager := rc_data(self.hass).get("smoke")) else None,
         }
 
     @callback
@@ -1225,7 +1221,7 @@ class RoomControlLight(LightEntity):
     def _as_commanded(self, entity_id: str, brightness: float) -> bool:
         """The lamp reached the brightness RoomControl last asked for (a slow lamp
         or a long transition reports late): that is not a person."""
-        wanted = self.hass.data.get(DOMAIN, {}).get("wanted", {}).get(entity_id) or {}
+        wanted = rc_data(self.hass).get("wanted", {}).get(entity_id) or {}
         want = wanted.get("brightness")
         return bool(wanted.get("on")) and isinstance(want, (int, float)) and abs(brightness - want) <= 5
 
@@ -1247,7 +1243,7 @@ class RoomControlLight(LightEntity):
     def _recently_commanded(self, entity_id: str, seconds: float = 5) -> bool:
         """RoomControl itself switched this lamp on a moment ago (it already sent
         the right brightness and colour)."""
-        wanted = self.hass.data.get(DOMAIN, {}).get("wanted", {}).get(entity_id) or {}
+        wanted = rc_data(self.hass).get("wanted", {}).get(entity_id) or {}
         at = wanted.get("at")
         return bool(at) and (dt_util.utcnow() - at).total_seconds() < seconds
 
@@ -1453,7 +1449,7 @@ class RoomControlLight(LightEntity):
             return []
         sched = set(self._own_active())
         blocked = self._alarm_blocked()
-        clocks = self.hass.data.get(DOMAIN, {}).get("clocks")
+        clocks = rc_data(self.hass).get("clocks")
         waking = clocks.lamps_ringing(self._area_id) if clocks is not None else set()  # a clock sets these
         night = self._lux_home_night()
         return [
@@ -1759,10 +1755,10 @@ class RoomControlLight(LightEntity):
         if self.follows_dim and self._members:
             from .switch import all_dim_slots  # here: avoids an import cycle
 
-            vacation = self.hass.data.get(DOMAIN, {}).get("vacation")
+            vacation = rc_data(self.hass).get("vacation")
             slot_events(mode_slots(all_dim_slots(self.hass), vacation), "all_dim_on", "all_dim_off", None, [])
         # Alarm clocks of this room.
-        clocks = self.hass.data.get(DOMAIN, {}).get("clocks")
+        clocks = rc_data(self.hass).get("clocks")
         if clocks is not None:
             for key, state in getattr(clocks, "states", {}).items():
                 if key.startswith(f"{self._area_id}:") and state.next is not None:
@@ -1777,7 +1773,7 @@ class RoomControlLight(LightEntity):
         try:
             from .room_switches import room_switches as _rs  # noqa: PLC0415
 
-            rsw = self.hass.data.get(DOMAIN, {}).get("room_switches")
+            rsw = rc_data(self.hass).get("room_switches")
             for sw in _rs(self._room):
                 st = self.hass.states.get(sw["entity_id"])
                 if st is None or st.state != "on" or not sw["may_off"]:
@@ -1881,7 +1877,7 @@ class RoomControlLight(LightEntity):
         }
 
     def _debug_locks(self) -> list[dict[str, Any]]:
-        manager = self.hass.data.get(DOMAIN, {}).get("locks")
+        manager = rc_data(self.hass).get("locks")
         now = dt_util.utcnow()
         out = []
         for lock in room_locks(self._room):
@@ -1947,11 +1943,11 @@ class RoomControlLight(LightEntity):
     def _late_why(self) -> str:
         """"late_home" (a Later thuis switch is on) or "arrive" (only someone
         who just came home in the dark), for the room's log."""
-        return "late_home" if self.hass.data.get(DOMAIN, {}).get("late_home_active") else "arrive"
+        return "late_home" if rc_data(self.hass).get("late_home_active") else "arrive"
 
     def _late_home_holds(self) -> bool:
         """A "Later thuis" switch is on and this room keeps (some of) its bundles on for it."""
-        data = self.hass.data.get(DOMAIN, {})
+        data = rc_data(self.hass)
         # Also right after someone came home in the dark (alarm → Someone comes home).
         return bool(data.get("late_home_active") or data.get("arrive_active")) and bool(self._late_lamps())
 
@@ -2442,7 +2438,7 @@ class RoomControlLight(LightEntity):
         for area in linked_group(self.hass, self._area_id):
             if area == self._area_id:
                 continue
-            other = self.hass.data.get(DOMAIN, {}).get("entities", {}).get(area)
+            other = rc_data(self.hass).get("entities", {}).get(area)
             if other is not None and hasattr(other, "lux_from_linked"):
                 try:
                     other.lux_from_linked(self._area_id, db, now)
@@ -2636,7 +2632,7 @@ class RoomControlLight(LightEntity):
         slots = motion_slots(self.hass, sensor)
         if slots is None:
             return True
-        slots = mode_slots(slots, self.hass.data.get(DOMAIN, {}).get("vacation"))
+        slots = mode_slots(slots, rc_data(self.hass).get("vacation"))
         now, phase = dt_util.as_local(dt_util.now()), self._phase()
         return any(self._slot_part(slot, now, phase) is not None for slot in slots)
 
@@ -2675,7 +2671,7 @@ class RoomControlLight(LightEntity):
     # ── smart options ──────────────────────────────────────────────────────
 
     def _learn(self) -> LearnStore | None:
-        return self.hass.data.get(DOMAIN, {}).get("learn")
+        return rc_data(self.hass).get("learn")
 
     def _is_on(self, entity_id: str) -> bool:
         return (st := self.hass.states.get(entity_id)) is not None and st.state == STATE_ON
@@ -2698,7 +2694,7 @@ class RoomControlLight(LightEntity):
 
     def _clock_attrs(self) -> dict[str, Any]:
         """The room's active alarm clocks (panel card): next ring, ringing now."""
-        manager = self.hass.data.get(DOMAIN, {}).get("clocks")
+        manager = rc_data(self.hass).get("clocks")
         states = [
             st for key, st in (manager.states.items() if manager else [])
             if key.startswith(f"{self._area_id}:")
@@ -2799,7 +2795,7 @@ class RoomControlLight(LightEntity):
         """Seconds the "last motion was here" hold still runs (0 = none)."""
         if not self._room.get(CONF_LAST_MOTION_HOLD):
             return 0
-        last = self.hass.data.get(DOMAIN, {}).get("last_motion")
+        last = rc_data(self.hass).get("last_motion")
         if not last or last[0] not in motion_group(self.hass, self._area_id):
             return 0
         return max(0.0, LAST_MOTION_HOLD_MAX - (dt_util.utcnow() - last[1]).total_seconds())
@@ -2825,7 +2821,7 @@ class RoomControlLight(LightEntity):
         self._long_on_sent = False
         if not on:
             return
-        data = self.hass.data.get(DOMAIN, {})
+        data = rc_data(self.hass)
         previous = data.get("last_motion")
         data["last_motion"] = (self._area_id, now)
         if not previous or previous[0] != self._area_id:
@@ -2895,7 +2891,7 @@ class RoomControlLight(LightEntity):
         if self._walk_timer is not None:
             self._walk_timer()
             self._walk_timer = None
-        if (walk := self.hass.data.get(DOMAIN, {}).get("walk")) is not None:
+        if (walk := rc_data(self.hass).get("walk")) is not None:
             walk.result(self._area_id, True)
 
     @callback
@@ -2904,7 +2900,7 @@ class RoomControlLight(LightEntity):
         pending, self._walk = self._walk, None
         if pending is None:
             return
-        if (walk := self.hass.data.get(DOMAIN, {}).get("walk")) is not None:
+        if (walk := rc_data(self.hass).get("walk")) is not None:
             walk.result(self._area_id, False)
         if self._any_motion():
             return
@@ -3150,7 +3146,7 @@ class RoomControlLight(LightEntity):
     def _fan_rooms(self) -> list[RoomControlLight]:
         """Room entities sharing (some of) this room's fans, this one included."""
         fans = set(self._fans())
-        entities = self.hass.data.get(DOMAIN, {}).get("entities", {})
+        entities = rc_data(self.hass).get("entities", {})
         rooms = [
             e for a in fan_group(self.hass, self._area_id)
             if (e := entities.get(a)) is not None and set(e._fans()) & fans
@@ -3184,7 +3180,7 @@ class RoomControlLight(LightEntity):
         acts = fan_activities(self.hass)
         act = acts.get(key)
         motion = any(r._fan_motion_enabled() and r._own_motion() for r in rooms)
-        restored: dict[FanKey, dict[str, Any]] = self.hass.data[DOMAIN].setdefault("fan_restored", {})
+        restored: dict[FanKey, dict[str, Any]] = rc_data(self.hass).setdefault("fan_restored", {})
         resume_off_at: datetime | None = None
         if act is None and key in restored:
             info = restored.pop(key) or {}
@@ -3200,7 +3196,7 @@ class RoomControlLight(LightEntity):
                 step = int(info["step"]) if isinstance(info.get("step"), int) else 0
                 pct = int(info["pct"]) if isinstance(info.get("pct"), (int, float)) else now_pct
                 act = acts[key] = FanActivity(since=since, steps=steps, pct=pct, step=min(step, len(steps)))
-                self.hass.data[DOMAIN].setdefault("fan_applied", {})[key] = pct
+                rc_data(self.hass).setdefault("fan_applied", {})[key] = pct
                 # The run-on time that was running (none stored: a full run-on from now).
                 resume_off_at = dt_util.parse_datetime(info.get("off_at") or "")
                 _LOGGER.debug("%s: fans %s still on after a restart, activity resumed at step %s", self.entity_id, key, act.step)
@@ -3365,7 +3361,7 @@ class RoomControlLight(LightEntity):
             r._fan_temp_pct for r in self._fan_rooms()
             if r._fan_temp_pct is not None and set(r._fans()) & set(fans)
         ]
-        applied: dict[FanKey, int] = self.hass.data[DOMAIN].setdefault("fan_applied", {})
+        applied: dict[FanKey, int] = rc_data(self.hass).setdefault("fan_applied", {})
         before = set(applied)
         if speeds:
             target = max(speeds)
@@ -3387,7 +3383,7 @@ class RoomControlLight(LightEntity):
                 call = ("turn_off", {ATTR_ENTITY_ID: fans})
         if set(applied) != before:
             keep_fans_applied(self.hass)
-        self.hass.data[DOMAIN].setdefault("fan_cmd_at", {})[key] = dt_util.utcnow()
+        rc_data(self.hass).setdefault("fan_cmd_at", {})[key] = dt_util.utcnow()
         self.hass.async_create_task(self.hass.services.async_call("fan", call[0], call[1], blocking=True))
 
     # ── fan: full control ──────────────────────────────────────────────────
@@ -3439,7 +3435,7 @@ class RoomControlLight(LightEntity):
         fans = self._fans()
         if not fans:
             return
-        data = self.hass.data[DOMAIN]
+        data = rc_data(self.hass)
         last = data.setdefault("fan_cmd_at", {}).get(fan_key(fans))
         now = dt_util.utcnow()
         if last is not None and (now - last).total_seconds() < FAN_CONTROL_GRACE:
@@ -3583,7 +3579,7 @@ class RoomControlLight(LightEntity):
         return round(base * self._predict_grace_factor())
 
     def _predictor(self) -> Any:
-        return self.hass.data.get(DOMAIN, {}).get("predict")
+        return rc_data(self.hass).get("predict")
 
     def _predict_on(self, key: str) -> bool:
         opts = self._room.get("predict")
@@ -3653,7 +3649,7 @@ class RoomControlLight(LightEntity):
         new = self._settled(event.data.get("new_state"))
         if new is None:
             return  # arming/pending/unavailable: wait for the settled state
-        if new == "disarmed" and (hold := self.hass.data.get(DOMAIN, {}).get("vacuum_alarm_hold")):
+        if new == "disarmed" and (hold := rc_data(self.hass).get("vacuum_alarm_hold")):
             new = hold  # disarmed only for the vacuum while nobody is home: nothing changes for the lamps
         previous, self._alarm_settled = self._alarm_settled, new
         if previous is None and self._alarm_started:
@@ -3739,7 +3735,7 @@ class RoomControlLight(LightEntity):
         alarm = self._alarm_entity()
         state = self.hass.states.get(alarm) if alarm else None
         # The vacuum disarmed it for a run while nobody is home: the state it held counts.
-        if state is not None and state.state == "disarmed" and (hold := self.hass.data.get(DOMAIN, {}).get("vacuum_alarm_hold")):
+        if state is not None and state.state == "disarmed" and (hold := rc_data(self.hass).get("vacuum_alarm_hold")):
             return hold
         return state.state if state is not None else None
 
@@ -3754,7 +3750,7 @@ class RoomControlLight(LightEntity):
         return self._alarm_mode() == "home" and self._room.get(CONF_ARMED_HOME_MODE) == ARMED_HOME_NO_MOTION
 
     def _settings(self) -> dict[str, Any]:
-        return self.hass.data.get(DOMAIN, {}).get("settings", {})
+        return rc_data(self.hass).get("settings", {})
 
     def _alarm_entity(self) -> str | None:
         """The room's own alarm panel, or else the one from the general settings."""
@@ -3875,7 +3871,7 @@ class RoomControlLight(LightEntity):
         return (lamps & set(self._members)) - self._clock_lamps()
 
     def _clock_lamps(self) -> set[str]:
-        clocks = self.hass.data.get(DOMAIN, {}).get("clocks") if self.hass else None
+        clocks = rc_data(self.hass).get("clocks") if self.hass else None
         return clocks.lamps_ringing(self._area_id) if clocks is not None else set()
 
     @callback
@@ -3984,7 +3980,7 @@ class RoomControlLight(LightEntity):
         """Put the room back as it was before the restart: Dim (with the
         brightness to return to), manual control until its end time, the
         grace period, Home later, lamps set by hand and the debug log."""
-        mem = self.hass.data.get(DOMAIN, {}).get("memory")
+        mem = rc_data(self.hass).get("memory")
         data = mem.get(self._memory_key()) if mem else None
         if mem:
             self.async_on_remove(mem.register(self._memory_key(), self._memory_data))
@@ -4016,7 +4012,7 @@ class RoomControlLight(LightEntity):
         self._dbg("info", "restart")
 
     async def async_added_to_hass(self) -> None:
-        self.hass.data[DOMAIN].setdefault("entities", {})[self._area_id] = self
+        rc_data(self.hass).setdefault("entities", {})[self._area_id] = self
         self._restore_memory()
         self.hass.async_create_task(self._debug.async_load(self.hass))
         self._subscribe()
@@ -4058,7 +4054,7 @@ class RoomControlLight(LightEntity):
 
     def _vacuum_attrs(self) -> dict[str, Any]:
         """When the room was last vacuumed and what its cleaning moments do (panel)."""
-        manager = self.hass.data.get(DOMAIN, {}).get("vacuums")
+        manager = rc_data(self.hass).get("vacuums")
         if manager is None:
             return {}
         return {
@@ -4072,7 +4068,7 @@ class RoomControlLight(LightEntity):
         self.async_write_ha_state()
 
     async def async_will_remove_from_hass(self) -> None:
-        entities = self.hass.data.get(DOMAIN, {}).get("entities", {})
+        entities = rc_data(self.hass).get("entities", {})
         if entities.get(self._area_id) is self:
             del entities[self._area_id]
         if self._walk_timer is not None:

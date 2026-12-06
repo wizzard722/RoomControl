@@ -4,15 +4,15 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.fan import FanEntity, FanEntityFeature
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_ENTITY_ID, STATE_ON
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 
+from .data import RoomControlConfigEntry, rc_data
+from .entity import RoomEntity
 from .entity_ids import with_roomcontrol_ids
 from .const import CONF_FANS_NAME, DEFAULT_FANS_NAME, DOMAIN, SIGNAL_CONFIG_UPDATED
 from .rooms import managed_areas, room_fans, stored_room
@@ -29,7 +29,7 @@ PARALLEL_UPDATES = 0
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: RoomControlConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Keep one fan entity per room that has fans."""
@@ -41,7 +41,7 @@ async def async_setup_entry(
         areas = managed_areas(hass)
         wanted = {
             room["area_id"]
-            for room in hass.data.get(DOMAIN, {}).get("rooms", [])
+            for room in rc_data(hass).get("rooms", [])
             if room.get("area_id") in areas and room_fans(hass, room["area_id"])
         }
         new = [RoomFan(a) for a in wanted - entities.keys()]
@@ -59,11 +59,9 @@ async def async_setup_entry(
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_CONFIG_UPDATED, _sync))
 
 
-class RoomFan(FanEntity):
+class RoomFan(RoomEntity, FanEntity):
     """All fans of a room together: on/off and speed."""
 
-    _attr_has_entity_name = True
-    _attr_should_poll = False
     _attr_icon = "mdi:fan"
     _attr_supported_features = (
         FanEntityFeature.SET_SPEED | FanEntityFeature.TURN_ON | FanEntityFeature.TURN_OFF
@@ -75,11 +73,6 @@ class RoomFan(FanEntity):
         self._attr_unique_id = _unique_id(area_id)
         self._members: list[str] = []
         self._unsub: CALLBACK_TYPE | None = None
-
-    @property
-    def device_info(self) -> DeviceInfo:
-        """On the room's device."""
-        return DeviceInfo(identifiers={(DOMAIN, self.area_id)})
 
     @property
     def name(self) -> str:

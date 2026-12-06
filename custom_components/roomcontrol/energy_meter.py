@@ -56,6 +56,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dis
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .data import rc_data
 from .const import DOMAIN
 
 SIGNAL_METER = f"{DOMAIN}_energy_meter"
@@ -71,7 +72,7 @@ LIVE_MAX = 6  # Energy → Overview → "On now": devices shown one by one
 
 
 def _cfg(hass: HomeAssistant) -> dict[str, Any]:
-    return hass.data.get(DOMAIN, {}).get("settings", {}).get("energy") or {}
+    return rc_data(hass).get("settings", {}).get("energy") or {}
 
 
 def _add(d: dict[str, float], key: str, value: float) -> None:
@@ -182,7 +183,7 @@ class EnergyMeter:
 
     @callback
     def _on_energy(self, *_: Any) -> None:
-        energy = self.hass.data.get(DOMAIN, {}).get("energy")
+        energy = rc_data(self.hass).get("energy")
         status = getattr(energy, "last_status", None) if energy else None
         if status:
             self.add(status, dt_util.utcnow())
@@ -273,7 +274,7 @@ class EnergyMeter:
         """Light in an empty room, and use while nobody is home."""
         from .rooms import anyone_home  # noqa: PLC0415
 
-        entities = self.hass.data.get(DOMAIN, {}).get("entities", {})
+        entities = rc_data(self.hass).get("entities", {})
         names = day.setdefault("names", {})
         home = anyone_home(self.hass)
         for area, r in rooms.items():
@@ -332,7 +333,7 @@ class EnergyMeter:
         """"<area>|switch:<entity>" of the room switches of kind "heater"."""
         from .room_switches import room_switches  # noqa: PLC0415
 
-        return {f"{r.get('area_id')}|switch:{sw['entity_id']}" for r in self.hass.data.get(DOMAIN, {}).get("rooms", [])
+        return {f"{r.get('area_id')}|switch:{sw['entity_id']}" for r in rc_data(self.hass).get("rooms", [])
                 for sw in room_switches(r) if sw["kind"] == "heater"}
 
     def _per_part(self, day: dict[str, Any], rooms: dict[str, Any], hours: float, buy: float | None = None) -> None:
@@ -532,7 +533,7 @@ class EnergyMeter:
             tips = self.coach().get("tips") or []
         except Exception:  # noqa: BLE001 - tips are a bonus
             tips = []
-        energy = self.hass.data.get(DOMAIN, {}).get("energy")
+        energy = rc_data(self.hass).get("energy")
         status = (getattr(energy, "last_status", None) or (energy.status() if energy else {})) or {}
         live = []
         for area, r in (status.get("rooms") or {}).items():
@@ -554,7 +555,7 @@ class EnergyMeter:
                 "parts": parts[:12], "tips": tips[:4]}
 
     def _room(self, area: str) -> dict[str, Any]:
-        return next((r for r in self.hass.data.get(DOMAIN, {}).get("rooms", []) if r.get("area_id") == area), {})
+        return next((r for r in rc_data(self.hass).get("rooms", []) if r.get("area_id") == area), {})
 
     def _bundle_lamps(self, area: str, part: str) -> set[str]:
         gid = part.split(":", 1)[1] if part.startswith("bundle:") else None
@@ -610,7 +611,7 @@ class EnergyMeter:
                          "n": int(rec.get("n", 0)), "kwh": round(rec["kwh"], 2), "per_week": round(rec["eur"] * scale, 2),
                          "on_motion": bool(group.get("on_motion", True)) if group else None,
                          "apply": {"type": "bundle_idle_off", "area": area, "group": gid} if can else None})
-        switches = {sw["entity_id"]: sw for r in self.hass.data.get(DOMAIN, {}).get("rooms", []) for sw in room_switches(r)}
+        switches = {sw["entity_id"]: sw for r in rc_data(self.hass).get("rooms", []) for sw in room_switches(r)}
         for key, rec in away.items():
             if rec.get("h", 0.0) < 10 or rec.get("eur", 0.0) < 0.05:
                 continue
@@ -629,11 +630,11 @@ class EnergyMeter:
         tips = [t for t in tips if t["id"] not in self.dismissed]
         tips.sort(key=lambda t: -(t.get("per_week") or 0))
         # What went well
-        planner = self.hass.data.get(DOMAIN, {}).get("planner")
+        planner = rc_data(self.hass).get("planner")
         runs = [r for r in (getattr(planner, "runs", None) or []) if dt_util.as_local(dt_util.parse_datetime(r["at"])).date().isoformat() in week]
         saved_plan = sum((r.get("ref") or 0) - (r.get("cost") or 0) for r in runs if r.get("ref") is not None and r.get("cost") is not None)
         grace = 0
-        for light in self.hass.data.get(DOMAIN, {}).get("entities", {}).values():
+        for light in rc_data(self.hass).get("entities", {}).values():
             for e in list(getattr(getattr(light, "_debug", None), "entries", []) or []):
                 if e.get("kind") == "off" and e.get("reason") == "no_motion" and dt_util.as_local(dt_util.parse_datetime(e["at"])).date().isoformat() in week:
                     grace += 1
@@ -668,7 +669,7 @@ class EnergyMeter:
         """Programs started at a dear hour: what the cheapest hour of that day would have saved."""
         from .offpay import hour_key  # noqa: PLC0415
 
-        offpay = self.hass.data.get(DOMAIN, {}).get("offpay")
+        offpay = rc_data(self.hass).get("offpay")
         if offpay is None:
             return []
         prices: dict[str, float] = getattr(offpay, "prices", {}) or {}
@@ -712,7 +713,7 @@ class EnergyMeter:
         act = (tip or {}).get("apply")
         if not act:
             return False
-        rooms = [dict(r) for r in self.hass.data.get(DOMAIN, {}).get("rooms", [])]
+        rooms = [dict(r) for r in rc_data(self.hass).get("rooms", [])]
         for i, room in enumerate(rooms):
             if room.get("area_id") != act["area"]:
                 continue
@@ -766,7 +767,7 @@ class EnergyMeter:
 
         hass = self.hass
         cfg = _cfg(hass)
-        energy = hass.data.get(DOMAIN, {}).get("energy")
+        energy = rc_data(hass).get("energy")
         status = (getattr(energy, "last_status", None) or (energy.status() if energy else {})) or {}
         detail = status.get("phase_detail") or {}
         phases = status.get("phases") or {}
@@ -1094,7 +1095,7 @@ class EnergyMeter:
     def _upcoming(self) -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []
         now = dt_util.utcnow()
-        planner = self.hass.data.get(DOMAIN, {}).get("planner")
+        planner = rc_data(self.hass).get("planner")
         for plan in (getattr(planner, "plans", None) or {}).values():
             block = plan.get("block")
             if not block or plan.get("done") or plan.get("mode_used") == "direct":
@@ -1106,7 +1107,7 @@ class EnergyMeter:
             out.append({"at": block["start"], "end": block["end"], "kind": "plan", "device": dev.get("kind"),
                         "name": dev.get("name"), "mode": plan.get("mode_used"), "price": block.get("avg"),
                         "ready": plan.get("ready"), "area": dev.get("area"), "room": self._room_name(dev.get("area"))})
-        battery = self.hass.data.get(DOMAIN, {}).get("battery")
+        battery = rc_data(self.hass).get("battery")
         if battery is not None and getattr(battery, "plan", None):
             for b in battery.blocks():
                 if b["action"] in ("charge", "discharge") and dt_util.parse_datetime(b["end"]) > now:
@@ -1122,7 +1123,7 @@ class EnergyMeter:
         return name if name and name != area_id else None
 
     def _recent(self) -> list[dict[str, Any]]:
-        entities = self.hass.data.get(DOMAIN, {}).get("entities", {})
+        entities = rc_data(self.hass).get("entities", {})
         rows = []
         for area, light in entities.items():
             buf = getattr(light, "_debug", None)

@@ -31,8 +31,9 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
+from .data import rc_data
 from .texts import text
-from .const import CONF_MEDIA_PLAYERS, DOMAIN, SIGNAL_CONFIG_UPDATED
+from .const import CONF_MEDIA_PLAYERS, SIGNAL_CONFIG_UPDATED
 from .rooms import anyone_home, household_persons, managed_areas, presence_allows
 from .slots import hm_minutes
 from .smoke import smoke_active
@@ -75,7 +76,7 @@ class DoorbellManager:
         """(room, doorbell config) of every managed room with a doorbell."""
         areas = managed_areas(self.hass)
         return [
-            (room, bell) for room in self.hass.data.get(DOMAIN, {}).get("rooms", [])
+            (room, bell) for room in rc_data(self.hass).get("rooms", [])
             if room.get("area_id") in areas
             and isinstance(bell := room.get(CONF_DOORBELL), dict) and bell.get("entity")
         ]
@@ -88,7 +89,7 @@ class DoorbellManager:
 
     @callback
     def start(self) -> None:
-        if (mem := self.hass.data.get(DOMAIN, {}).get("memory")) is not None:
+        if (mem := rc_data(self.hass).get("memory")) is not None:
             data = mem.get("doorbell")
             if isinstance(data, dict):
                 # Away message still on the screen from before the restart: when
@@ -166,7 +167,7 @@ class DoorbellManager:
         with linked persons, one of them is home."""
         areas = managed_areas(self.hass)
         return [
-            room for room in self.hass.data.get(DOMAIN, {}).get("rooms", [])
+            room for room in rc_data(self.hass).get("rooms", [])
             if room.get("area_id") in areas and presence_allows(self.hass, room) and room_occupied(self.hass, room)
         ]
 

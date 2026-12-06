@@ -23,6 +23,7 @@ from homeassistant.components import persistent_notification
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 
+from .data import rc_data
 from .announce import async_announce
 from .const import DOMAIN
 from .nspanel import nspanel_message
@@ -399,7 +400,7 @@ async def async_send(hass: HomeAssistant, cfg: dict[str, Any], message: str, tes
     result: dict[str, Any] = {"players": [], "services": [], "ha": False, "no_device": []}
     persons = [p for p in n.get("persons") or [] if p]
     if n.get("phone") and not persons:
-        persons = list(hass.data.get(DOMAIN, {}).get("settings", {}).get("persons") or [])
+        persons = list(rc_data(hass).get("settings", {}).get("persons") or [])
     for person in persons if n.get("phone") else []:
         service = person_notify_service(hass, person)
         if not service:

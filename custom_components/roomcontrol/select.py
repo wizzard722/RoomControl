@@ -11,7 +11,6 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.select import SelectEntity
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -19,7 +18,9 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 
-from .const import DOMAIN, GENERAL_DEVICE, SIGNAL_CONFIG_UPDATED
+from .data import RoomControlConfigEntry, rc_data
+from .entity import RoomControlEntity, general_device
+from .const import DOMAIN, SIGNAL_CONFIG_UPDATED
 from .entity_ids import with_roomcontrol_ids
 from .heating import async_set_selector, general_cfg, heating_cfg, schedule_name, selector_range, selector_value
 
@@ -35,7 +36,7 @@ def schedule_selectors(hass: HomeAssistant) -> dict[str, str]:
     out = {}
     if sel := general_cfg(hass).get("selector"):
         out[HOUSE] = sel
-    for room in hass.data.get(DOMAIN, {}).get("rooms", []):
+    for room in rc_data(hass).get("rooms", []):
         h = heating_cfg(room)
         if h.get("scope", "room") == "room" and h.get("selector") and room.get("area_id"):
             out[room["area_id"]] = h["selector"]
@@ -60,7 +61,7 @@ def schedule_options(hass: HomeAssistant, area: str | None, selector: str) -> li
 PARALLEL_UPDATES = 0
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
+async def async_setup_entry(hass: HomeAssistant, entry: RoomControlConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     async_add_entities = with_roomcontrol_ids(hass, "select", async_add_entities)
     entities: dict[str, ScheduleSelect] = {}
 
@@ -82,18 +83,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_CONFIG_UPDATED, _sync))
 
 
-class ScheduleSelect(SelectEntity):
+class ScheduleSelect(RoomControlEntity, SelectEntity):
     """Schemakeuze: which heating schedule is on (sets the selector helper)."""
 
-    _attr_has_entity_name = True
-    _attr_should_poll = False
     _attr_icon = "mdi:calendar-clock"
     _attr_name = "Schemakeuze"
 
     def __init__(self, key: str) -> None:
         self.key = key
         self._attr_unique_id = _unique_id(key)
-        self._attr_device_info = (DeviceInfo(identifiers={(DOMAIN, GENERAL_DEVICE)}, name="Generiek", manufacturer="RoomControl")
+        self._attr_device_info = (general_device()
                                   if key == HOUSE else DeviceInfo(identifiers={(DOMAIN, key)}))
         self._unsub: CALLBACK_TYPE | None = None
         self._watching: tuple[str, ...] = ()
@@ -110,7 +109,7 @@ class ScheduleSelect(SelectEntity):
     @callback
     def _refresh(self, *_: Any) -> None:
         sel = self._selector
-        room = next((r for r in self.hass.data.get(DOMAIN, {}).get("rooms", []) if r.get("area_id") == self._area), None)
+        room = next((r for r in rc_data(self.hass).get("rooms", []) if r.get("area_id") == self._area), None)
         watch = tuple(x for x in [sel, *(heating_cfg(room).get("schedules") or [])] if x)
         if watch != self._watching:
             if self._unsub:

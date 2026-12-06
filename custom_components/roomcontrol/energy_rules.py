@@ -65,6 +65,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .data import rc_data
 from .const import DOMAIN, SIGNAL_CONFIG_UPDATED
 
 _LOGGER = logging.getLogger(__name__)
@@ -89,7 +90,7 @@ def _num(value: Any, default: float | None) -> float | None:
 
 
 def _cfg(hass: HomeAssistant) -> dict[str, Any]:
-    return hass.data.get(DOMAIN, {}).get("settings", {}).get("energy") or {}
+    return rc_data(hass).get("settings", {}).get("energy") or {}
 
 
 def new_id() -> str:
@@ -275,7 +276,7 @@ class EnergyRules:
 
     # --- what the house knows now -------------------------------------------------
     def _surplus_kw(self) -> float | None:
-        planner = self.hass.data.get(DOMAIN, {}).get("planner")
+        planner = rc_data(self.hass).get("planner")
         if planner is not None and hasattr(planner, "_surplus_w"):
             w = planner._surplus_w()  # noqa: SLF001 - the same reading Planning uses
             return None if w is None else w / 1000
@@ -283,7 +284,7 @@ class EnergyRules:
 
     def _is_on(self, entity: str) -> bool | None:
         if entity == "car":
-            energy = self.hass.data.get(DOMAIN, {}).get("energy")
+            energy = rc_data(self.hass).get("energy")
             car = ((getattr(energy, "last_status", None) or {}).get("car") or {}) if energy else {}
             return bool(car.get("charging")) if car else None
         st = self.hass.states.get(entity)
@@ -305,7 +306,7 @@ class EnergyRules:
         return {"surplus_kw": self._surplus_kw(), "price": price, "rows": rows}
 
     def _may_not_off(self, entity: str) -> bool:
-        for room in self.hass.data.get(DOMAIN, {}).get("rooms") or []:
+        for room in rc_data(self.hass).get("rooms") or []:
             for sw in room.get("switches") or []:
                 if isinstance(sw, dict) and sw.get("entity_id") == entity and sw.get("may_off") is False:
                     return True
@@ -331,7 +332,7 @@ class EnergyRules:
         return None
 
     def _planning(self, entity: str) -> dict[str, Any] | None:
-        planner = self.hass.data.get(DOMAIN, {}).get("planner")
+        planner = rc_data(self.hass).get("planner")
         if planner is None:
             return None
         key = "car" if entity == "car" else f"sw:{entity}"
@@ -527,7 +528,7 @@ class EnergyRules:
             held.update({"set": on, "at": now.isoformat(), "times": [*(held.get("times") or []), now.isoformat()][-20:]})
         self._dirty += 1
         domain = entity.split(".", 1)[0]
-        self.hass.data.setdefault(DOMAIN, {}).setdefault("switch_why", {})[entity] = "rule"
+        rc_data(self.hass).setdefault("switch_why", {})[entity] = "rule"
         hlog(self.hass, "rules", "on" if on else "off", reason, names=[rule_name] if rule_name else [], text=self._name(entity))
 
         async def call() -> None:
@@ -585,7 +586,7 @@ class EnergyRules:
     def _candidates(self) -> list[dict[str, Any]]:
         """Devices RoomControl knows: room switches (metered first) and planned switches."""
         out: dict[str, dict[str, Any]] = {}
-        offpay = self.hass.data.get(DOMAIN, {}).get("offpay")
+        offpay = rc_data(self.hass).get("offpay")
         metered = {}
         try:
             metered = offpay.switches() if offpay is not None else {}
@@ -598,7 +599,7 @@ class EnergyRules:
                 run_w = (getattr(lr, "data", {}) or {}).get("run_w")
             out[entity] = {"entity": entity, "name": self._name(entity), "meter": True,
                            "kw": round(run_w / 1000, 2) if isinstance(run_w, (int, float)) else None}
-        for room in self.hass.data.get(DOMAIN, {}).get("rooms") or []:
+        for room in rc_data(self.hass).get("rooms") or []:
             for sw in room.get("switches") or []:
                 e = sw.get("entity_id") if isinstance(sw, dict) else None
                 if e and e not in out and e.startswith("switch."):
@@ -610,10 +611,10 @@ class EnergyRules:
         rule = clean_rule(raw)
         if rule is None:
             return {"quarters": []}
-        planner = self.hass.data.get(DOMAIN, {}).get("planner")
+        planner = rc_data(self.hass).get("planner")
         now = dt_util.utcnow()
         rows = planner.quarters(now + timedelta(hours=24)) if planner is not None else []
-        meter = self.hass.data.get(DOMAIN, {}).get("meter")
+        meter = rc_data(self.hass).get("meter")
         profile = (meter.use_profile() or {}).get("kw") if meter is not None else None
         p, out = rule["params"], []
         price_rows = [{"start": r["start"], "end": r["end"], "price": r["buy"]} for r in rows if r.get("buy") is not None]

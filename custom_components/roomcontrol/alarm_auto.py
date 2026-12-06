@@ -55,11 +55,11 @@ from homeassistant.util import dt as dt_util
 
 from homeassistant.components import persistent_notification
 
+from .data import rc_data
 from .announce import announce_tts
 from .nspanel import nspanel_message
 from .person_notify import person_notify_service
 from .const import (
-    ALARM_TRANSITIONAL,
     CONF_MEDIA_PLAYERS,
     DOMAIN,
     SETTING_ALARM_ENTITY,
@@ -196,11 +196,11 @@ class AlarmAutomation:
     # ── config ─────────────────────────────────────────────────────────────
 
     def cfg(self) -> dict[str, Any]:
-        value = self.hass.data.get(DOMAIN, {}).get("settings", {}).get("alarm")
+        value = rc_data(self.hass).get("settings", {}).get("alarm")
         return value if isinstance(value, dict) else {}
 
     def panel(self) -> str | None:
-        return self.hass.data.get(DOMAIN, {}).get("settings", {}).get(SETTING_ALARM_ENTITY) or None
+        return rc_data(self.hass).get("settings", {}).get(SETTING_ALARM_ENTITY) or None
 
     def state(self) -> str | None:
         st = self.hass.states.get(self.panel()) if self.panel() else None
@@ -209,7 +209,7 @@ class AlarmAutomation:
     def persons(self) -> list[str]:
         """Who counts: the persons of Presence (general settings); none chosen
         there means everyone, as there: every person in Home Assistant."""
-        presence = [p for p in self.hass.data.get(DOMAIN, {}).get("settings", {}).get("persons", []) or [] if p]
+        presence = [p for p in rc_data(self.hass).get("settings", {}).get("persons", []) or [] if p]
         return presence or sorted(self.hass.states.async_entity_ids("person"))
 
     def anyone_home(self) -> bool:
@@ -358,7 +358,7 @@ class AlarmAutomation:
         cfg = self.cfg()
         if not cfg.get("slots_on", True):
             return None
-        slots = mode_slots(cfg.get("slots") or [], self.hass.data.get(DOMAIN, {}).get("vacation"))
+        slots = mode_slots(cfg.get("slots") or [], rc_data(self.hass).get("vacation"))
         if not slots:
             return None
         from .switch import _sun_phase
@@ -462,12 +462,12 @@ class AlarmAutomation:
 
     def arrive_lights(self) -> set[str]:
         """Persons for whom the "Later thuis" rooms' lamps are on after coming home."""
-        return self.hass.data.setdefault(DOMAIN, {}).setdefault("arrive_active", set())
+        return rc_data(self.hass).setdefault("arrive_active", set())
 
     def arrive_lights_go_off(self) -> bool:
         """At the end of the wait time, would any lamp go off? Not when every lamp
         that is on is held (e.g. its light bundle's time slot still runs)."""
-        for entity in self.hass.data.get(DOMAIN, {}).get("entities", {}).values():
+        for entity in rc_data(self.hass).get("entities", {}).values():
             if getattr(entity, "_late_pending", False) and hasattr(entity, "late_home_off_lamps") and entity.late_home_off_lamps():
                 return True
         return False
@@ -493,7 +493,7 @@ class AlarmAutomation:
         # Someone else came home a moment ago (the wait time is running): this
         # person joins, and the wait time starts again for everyone.
         joining = self._rearm_timer is not None
-        held = self.hass.data.get(DOMAIN, {}).get("vacuum_alarm_hold")  # disarmed only for the vacuum
+        held = rc_data(self.hass).get("vacuum_alarm_hold")  # disarmed only for the vacuum
         if not cfg.get("home_on", True) or (self.state() not in ARMED and not held and not joining):
             return
         from .switch import _sun_phase
@@ -593,7 +593,7 @@ class AlarmAutomation:
         managed = managed_areas(self.hass)
         chosen = {r for r in rooms or [] if r}
         players: list[str] = []
-        for room in self.hass.data.get(DOMAIN, {}).get("rooms", []):
+        for room in rc_data(self.hass).get("rooms", []):
             area = room.get("area_id")
             if area not in managed or (chosen and area not in chosen):
                 continue
@@ -804,7 +804,7 @@ class AlarmAutomation:
         now = dt_util.now()
         until = now + timedelta(hours=hours)
         events: list[tuple[Any, str, str, str | None]] = []
-        settings = self.hass.data.get(DOMAIN, {}).get("settings", {})
+        settings = rc_data(self.hass).get("settings", {})
         sun = self.hass.states.get(settings.get(SETTING_SUN_ENTITY) or "sun.sun")
 
         def sun_at(attr: str) -> Any:
@@ -824,7 +824,7 @@ class AlarmAutomation:
 
         home = self.anyone_home()
         if cfg.get("slots_on", True):
-            vacation = self.hass.data.get(DOMAIN, {}).get("vacation")
+            vacation = rc_data(self.hass).get("vacation")
             ends_to = None
             if cfg.get("outside", "disarm") == "disarm":
                 ends_to = "disarmed" if home else (self.away_target() if cfg.get("away_on", True) else None)

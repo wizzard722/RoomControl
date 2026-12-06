@@ -6,18 +6,18 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN, VERSION
+from .data import RoomControlConfigEntry, rc_data
+from .const import VERSION
 
 TO_REDACT = {"car_name", "name", "names", "notify", "persons", "person", "latitude", "longitude"}
 
 
-async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
+async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: RoomControlConfigEntry) -> dict[str, Any]:
     from .est_meters import estimated_meters, meter_watts  # noqa: PLC0415
 
-    data = hass.data.get(DOMAIN, {})
+    data = rc_data(hass)
     settings = data.get("settings", {}) or {}
     energy = data.get("energy")
     meter = data.get("meter")

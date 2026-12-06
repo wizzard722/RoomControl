@@ -4,3 +4,4 @@
 - Every platform sets `PARALLEL_UPDATES`.
 - README: new sections Service actions and Removal.
 - Tests: new pytest tests on Home Assistant's own test harness (`tests/ha`), next to the existing scripts; both run in CI.
+- Code: shared base entities (`entity.py`) and one typed runtime data object (`data.py`, `entry.runtime_data`). The General device's name is now translated (English "General", Dutch "Generiek"); entity IDs stay the same.

@@ -14,6 +14,8 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
+from .data import rc_data
+
 
 def hm_minutes(value: Any) -> int | None:
     """"HH:MM" → minutes after midnight (None when invalid)."""
@@ -75,9 +77,8 @@ MODES = ("normal", "home", "away")  # no vacation · verlof (leave) · vakantie 
 
 def mode_now(hass: Any) -> str:
     """"normal", "home" (verlof) or "away" (vakantie) now; an older True counts as verlof."""
-    from .const import DOMAIN  # noqa: PLC0415
 
-    value = hass.data.get(DOMAIN, {}).get("vacation")
+    value = rc_data(hass).get("vacation")
     if not value:
         return "normal"
     return value if value in ("home", "away") else "home"

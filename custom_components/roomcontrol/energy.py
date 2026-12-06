@@ -56,6 +56,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .data import rc_data
 from .const import CONF_GROUPS, DOMAIN
 from .ev import EvNotifier, price_status
 from .rooms import managed_areas
@@ -71,7 +72,7 @@ CHARGING_STATES = {"charging", "on", "true", "laden", "bezig met laden"}
 
 
 def _cfg(hass: HomeAssistant) -> dict[str, Any]:
-    return hass.data.get(DOMAIN, {}).get("settings", {}).get(SETTING_ENERGY) or {}
+    return rc_data(hass).get("settings", {}).get(SETTING_ENERGY) or {}
 
 
 def _watts(hass: HomeAssistant, entity: str | None) -> float | None:
@@ -309,7 +310,7 @@ def room_meters(hass: HomeAssistant, room: dict[str, Any], parts: list[dict[str,
                        "device": (device.name_by_user or device.name) if device else None}
     # Meters added by hand in another room count there, not here as well.
     elsewhere: set[str] = set()
-    for other in hass.data.get(DOMAIN, {}).get("rooms", []):
+    for other in rc_data(hass).get("rooms", []):
         if other.get("area_id") == area:
             continue
         for key, conf in (other.get("power") or {}).items():
@@ -711,7 +712,7 @@ class Energy:
         three = int(_num(cfg.get("phases"), 1)) == 3
         managed = managed_areas(hass)
         rooms: dict[str, Any] = {}
-        for room in hass.data.get(DOMAIN, {}).get("rooms", []):
+        for room in rc_data(hass).get("rooms", []):
             area = room.get("area_id")
             if area not in managed:
                 continue

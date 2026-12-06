@@ -13,7 +13,6 @@ from typing import Any
 
 from homeassistant.components.sensor import RestoreSensor, SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.const import UnitOfEnergy, UnitOfPower
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -21,7 +20,9 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 
-from .const import CONF_COVERS, DOMAIN, GENERAL_DEVICE, SIGNAL_CONFIG_UPDATED
+from .data import RoomControlConfigEntry, rc_data
+from .entity import GeneralEntity, RoomControlEntity, RoomEntity
+from .const import CONF_COVERS, DOMAIN, SIGNAL_CONFIG_UPDATED
 from .energy import SIGNAL_ENERGY
 from .covers_known import CLOSED, OPEN, PARTLY, SIGNAL_COVERS_KNOWN, known_covers
 from .entity_ids import with_roomcontrol_ids
@@ -40,7 +41,7 @@ PARALLEL_UPDATES = 0
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: RoomControlConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """One "Curtains status" sensor per room with curtains."""
@@ -51,7 +52,7 @@ async def async_setup_entry(
     def _sync(*_: Any) -> None:
         areas = managed_areas(hass)
         wanted = {
-            r["area_id"] for r in hass.data.get(DOMAIN, {}).get("rooms", [])
+            r["area_id"] for r in rc_data(hass).get("rooms", [])
             if r.get("area_id") in areas and r.get(CONF_COVERS)
         }
         new = [CoversStateSensor(a) for a in wanted - entities.keys()]
@@ -76,10 +77,10 @@ async def async_setup_entry(
     def _sync_energy(*_: Any) -> None:
         from .const import energy_enabled  # noqa: PLC0415
 
-        energy = hass.data.get(DOMAIN, {}).get("settings", {}).get("energy") or {}
+        energy = rc_data(hass).get("settings", {}).get("energy") or {}
         on = energy_enabled(hass) and bool(energy.get("phase_sensors"))
         areas = managed_areas(hass)
-        wanted = {r["area_id"] for r in hass.data.get(DOMAIN, {}).get("rooms", []) if r.get("area_id") in areas} if on else set()
+        wanted = {r["area_id"] for r in rc_data(hass).get("rooms", []) if r.get("area_id") in areas} if on else set()
         new = [RoomEnergySensor(a) for a in wanted - energy_entities.keys()]
         for entity in new:
             energy_entities[entity.area_id] = entity
@@ -133,11 +134,9 @@ async def async_setup_entry(
     entry.async_on_unload(hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, _sync_meters))
 
 
-class CoversStateSensor(SensorEntity):
+class CoversStateSensor(RoomEntity, SensorEntity):
     """Open / closed / partly open: the room's curtains as RoomControl knows them."""
 
-    _attr_has_entity_name = True
-    _attr_should_poll = False
     _attr_translation_key = "covers_state"
     _rc_id_name = "Gordijnen status"  # for the entity ID (entity_ids.py)
     _attr_device_class = SensorDeviceClass.ENUM
@@ -148,10 +147,6 @@ class CoversStateSensor(SensorEntity):
         self._attr_unique_id = _unique_id(area_id)
         self._members: list[str] = []
         self._unsub: CALLBACK_TYPE | None = None
-
-    @property
-    def device_info(self) -> DeviceInfo:
-        return DeviceInfo(identifiers={(DOMAIN, self.area_id)})
 
     @property
     def icon(self) -> str:
@@ -188,12 +183,10 @@ class CoversStateSensor(SensorEntity):
             self._unsub = None
 
 
-class RoomEnergySensor(SensorEntity):
+class RoomEnergySensor(RoomEntity, SensorEntity):
     """The room's energy use (kWh, ever increasing), added up by RoomControl
     from the power of its light bundles, switches and meters."""
 
-    _attr_has_entity_name = True
-    _attr_should_poll = False
     _attr_translation_key = "room_energy"
     _rc_id_name = "Energie"  # for the entity ID (entity_ids.py)
     _attr_device_class = SensorDeviceClass.ENERGY
@@ -206,10 +199,6 @@ class RoomEnergySensor(SensorEntity):
         self.area_id = area_id
         self._attr_unique_id = f"{DOMAIN}_{area_id}_energy"
 
-    @property
-    def device_info(self) -> DeviceInfo:
-        return DeviceInfo(identifiers={(DOMAIN, self.area_id)})
-
     async def async_added_to_hass(self) -> None:
         from .energy_meter import SIGNAL_METER  # noqa: PLC0415
 
@@ -218,7 +207,7 @@ class RoomEnergySensor(SensorEntity):
 
     @callback
     def _refresh(self, *_: Any) -> None:
-        meter = self.hass.data.get(DOMAIN, {}).get("meter")
+        meter = rc_data(self.hass).get("meter")
         value = (getattr(meter, "totals", {}) or {}).get(self.area_id) if meter is not None else None
         new = None if value is None else round(value, 3)
         if new != self._attr_native_value or not self.entity_id:
@@ -227,12 +216,10 @@ class RoomEnergySensor(SensorEntity):
                 self.async_write_ha_state()
 
 
-class EvChargingSensor(SensorEntity):
+class EvChargingSensor(GeneralEntity, SensorEntity):
     """The car's charging power (kW, 0 when not charging) on the General
     device, with the charging details as attributes (see energy.py)."""
 
-    _attr_has_entity_name = True
-    _attr_should_poll = False
     _attr_translation_key = "ev_charging"  # "Auto laden" / "Car charging", after HA's language
     _rc_id_name = "Auto laden"  # for the entity ID (entity_ids.py)
     _attr_unique_id = f"{DOMAIN}_ev_charging"
@@ -241,18 +228,13 @@ class EvChargingSensor(SensorEntity):
     _attr_native_unit_of_measurement = UnitOfPower.KILO_WATT
     _attr_suggested_display_precision = 2
 
-    def __init__(self) -> None:
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, GENERAL_DEVICE)}, name="Generiek", manufacturer="RoomControl"
-        )
-
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_ENERGY, self._refresh))
         self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CONFIG_UPDATED, self._refresh))
         self._refresh()
 
     def _status(self) -> dict[str, Any]:
-        energy = self.hass.data.get(DOMAIN, {}).get("energy")
+        energy = rc_data(self.hass).get("energy")
         return energy.status() if energy is not None else {}
 
     @callback
@@ -332,12 +314,10 @@ class EvChargingSensor(SensorEntity):
             self.async_write_ha_state()
 
 
-class _EstimatedMeter(SensorEntity):
+class _EstimatedMeter(RoomControlEntity, SensorEntity):
     """An air conditioner or the car charger without a meter: RoomControl's
     estimate, on a device of its own (est_meters.py)."""
 
-    _attr_has_entity_name = True
-    _attr_should_poll = False
     _kind = ""
 
     def __init__(self, meter: dict[str, Any]) -> None:
@@ -411,7 +391,7 @@ class EstimatedPowerSensor(_EstimatedMeter):
 
     @callback
     def _refresh(self, *_: Any) -> None:
-        energy = self.hass.data.get(DOMAIN, {}).get("energy")
+        energy = rc_data(self.hass).get("energy")
         status = getattr(energy, "last_status", None) if energy is not None else None
         if not status:
             new: float | None = None  # no energy tick yet
@@ -454,7 +434,7 @@ class EstimatedEnergySensor(_EstimatedMeter, RestoreSensor):
 
     @callback
     def _refresh(self, *_: Any) -> None:
-        meter = self.hass.data.get(DOMAIN, {}).get("meter")
+        meter = rc_data(self.hass).get("meter")
         if meter is None or not hasattr(meter, "device_totals"):
             return  # not started yet: keep the restored value
         if not self._handed:

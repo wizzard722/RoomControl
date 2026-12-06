@@ -24,7 +24,7 @@ from typing import Any
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.event import async_call_later
 
-from .const import DOMAIN
+from .data import rc_data
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -46,7 +46,7 @@ def label(hass: HomeAssistant, source: str) -> str:
 
 
 def nspanel_cfg(hass: HomeAssistant) -> dict[str, Any]:
-    cfg = hass.data.get(DOMAIN, {}).get("settings", {}).get(SETTING_NSPANEL)
+    cfg = rc_data(hass).get("settings", {}).get(SETTING_NSPANEL)
     return cfg if isinstance(cfg, dict) else {}
 
 
@@ -92,7 +92,7 @@ def chosen_panels(hass: HomeAssistant) -> list[str]:
 
 
 def _timers(hass: HomeAssistant) -> dict[str, CALLBACK_TYPE]:
-    return hass.data.setdefault(DOMAIN, {}).setdefault("nspanel_timers", {})
+    return rc_data(hass).setdefault("nspanel_timers", {})
 
 
 async def async_show(hass: HomeAssistant, label: str, message: str,

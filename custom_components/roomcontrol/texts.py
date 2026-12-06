@@ -12,7 +12,7 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN
+from .data import rc_data
 
 SETTING_TEXTS = "texts"
 
@@ -55,7 +55,7 @@ def default_texts(hass: HomeAssistant) -> dict[str, dict[str, Any]]:
 def text(hass: HomeAssistant, key: str, **values: Any) -> str:
     """The text for `key` (own text from the settings, else the default), filled in."""
     nl, en, _ph = DEFAULT_TEXTS[key]
-    own = (hass.data.get(DOMAIN, {}).get("settings", {}).get(SETTING_TEXTS) or {}).get(key)
+    own = (rc_data(hass).get("settings", {}).get(SETTING_TEXTS) or {}).get(key)
     template = own.strip() if isinstance(own, str) and own.strip() else (nl if _dutch(hass) else en)
     for name, value in values.items():
         template = template.replace("{" + name + "}", str(value))

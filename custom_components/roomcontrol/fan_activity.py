@@ -12,7 +12,7 @@ from datetime import datetime
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 
-from .const import DOMAIN
+from .data import rc_data
 
 FanKey = tuple[str, ...]
 
@@ -52,4 +52,4 @@ def fan_key(fans: list[str]) -> FanKey | None:
 
 
 def fan_activities(hass: HomeAssistant) -> dict[FanKey, FanActivity]:
-    return hass.data.setdefault(DOMAIN, {}).setdefault("fan_activity", {})
+    return rc_data(hass).setdefault("fan_activity", {})
