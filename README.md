@@ -256,7 +256,7 @@ Turn on energy management (general settings) to see what the house uses, what it
 
 RoomControl works with a charging station without its own meter. The **EV charger** page has the tabs Overview · Settings · Debug.
 
-- **Is the car charging?** Estimated from the charger's phase: the use on that phase minus the rooms on it. With the car's own sensors (for example Audi Connect) it also shows the battery level, whether the cable is plugged in and when the car will be full.
+- **Is the car charging?** Estimated from the charger's phase: the use on that phase minus the rooms on it. With the car's own sensors it also shows the battery level, whether the cable is plugged in and when the car will be full.
 - **Charging sessions** are kept with their kWh, the part from the sun, the cost and what the sun saved.
 - **Cheapest time to charge**, optionally with a *ready by* time and the expected sun. A switchable charging station (a switch, or a charging current) can be switched by Planning; otherwise it is advice.
 - **Messages** when charging starts, stops, the car is full or cheap hours begin: spoken, as a notification in Home Assistant, on phones or on NSPanels, with your own texts.
@@ -498,7 +498,7 @@ RoomControl works with Home Assistant entities, not with devices directly, so an
 | Switches and plugs | `switch`, `input_boolean` |
 | Heating | `climate`, `input_number` / `input_boolean` schedule selectors, `schedule` |
 
-Used with: WLED, LG ThinQ air conditioners, RoomMind (heating schedules), NSPanel with NSPanel Easy (ESPHome), Bermuda (Bluetooth presence per room), Nord Pool and Zonneplan (electricity prices) and car integrations such as Audi Connect.
+Used with: WLED, LG ThinQ air conditioners, RoomMind (heating schedules), NSPanel with NSPanel Easy (ESPHome), Bermuda (Bluetooth presence per room), Nord Pool and Zonneplan (electricity prices) and car integrations.
 
 ## Known limitations
 
