@@ -37,7 +37,11 @@ async def test_heating_registry_and_status(hass: HomeAssistant, entry, area) -> 
         hass.states.async_set(entity, state, attrs)
     room = {"area_id": area.id, "lights": [], "motion_sensors": ["binary_sensor.m"],
             "heating": {"devices": ["climate.ac1", "climate.ac2", 5], "schedules": ["schedule.wake"], "selector": "input_number.sel2"}}
-    settings = {"heating": {"selector": "input_number.sel2", "names": {"2": "Nacht"},
+    hass.states.async_set("sensor.p1", "1500", {"unit_of_measurement": "W"})
+    hass.states.async_set("sensor.p2", "900", {"unit_of_measurement": "W"})
+    settings = {"energy": {"phase_sensors": {"L1": "sensor.p1", "L2": "sensor.p2"}, "sensors": {"L1": "sensor.p1", "L2": "sensor.p2"},
+                           "three_phase": True, "phases": 3, "charger_room": "x", "charger_entity": "switch.c"},
+                "heating": {"selector": "input_number.sel2", "names": {"2": "Nacht"},
                             "outdoor": [{"name": "Buiten", "mode": "meter", "sensor": "sensor.out1", "units": ["climate.ac1"], "phase": "L1"},
                                         {"name": "Fase", "mode": "phase", "units": ["climate.ac1", "climate.ac2"], "phase": "L2", "max_kw": 2},
                                         "junk"]}}
@@ -66,6 +70,8 @@ async def test_heating_registry_and_status(hass: HomeAssistant, entry, area) -> 
     assert H.device_status(hass, "climate.ac1")["sleep"] and H.device_status(hass, "climate.none")["state"] is None
     assert H.room_status(hass, area.id)["devices"] if "devices" in H.room_status(hass, area.id) else True
     assert H.house_status(hass)["climates"]
+    energy = rc_data(hass)["energy"]
+    assert energy.status() is not None
     for domain, service in (("input_boolean", "turn_on"), ("input_boolean", "turn_off"), ("input_number", "set_value")):
         hass.services.async_register(domain, service, lambda call: None)
     await H.async_set_selector(hass, "input_boolean.sel", 1)
