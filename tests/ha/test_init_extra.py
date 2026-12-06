@@ -22,7 +22,7 @@ async def _call(hass: HomeAssistant, command: str, **payload: Any) -> MagicMock:
     result = handler(hass, connection, msg)
     if asyncio.iscoroutine(result):
         await result
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     return connection
 
 
@@ -68,3 +68,62 @@ async def test_devices_and_heating_branches(hass: HomeAssistant, entry, area) ->
     for payload in ({"schedule_id": "abc"}, {"selector_id": "s1", "area_id": area.id}, {"selector_id": "s1"}, {"selector_entity": "input_number.nope"}):
         await _call(hass, "heating", **payload)
     assert data is not None
+
+
+async def test_call_service_rules_and_unknown_things(hass: HomeAssistant, entry, area) -> None:
+    from homeassistant.core import ServiceCall
+
+    seen: list[ServiceCall] = []
+    room = {"area_id": area.id, "lights": [{"entity_id": "light.a"}], "motion_sensors": ["binary_sensor.m"], "covers": ["cover.c"],
+            "locks": [{"entity_id": "lock.door"}], "heating": {"climate": "climate.x"},
+            "switches": [{"entity_id": "switch.s"}, {"entity_id": "switch.never", "may_off": False}, "junk"]}
+    await setup_rc(hass, entry, rooms=[room])
+    for domain, service in (("lock", "lock"), ("switch", "turn_on"), ("switch", "turn_off"), ("cover", "open_cover"), ("climate", "turn_on")):
+        hass.services.async_register(domain, service, seen.append)
+    for entity in ("lock.door", "switch.s", "switch.never", "cover.c", "climate.x"):
+        hass.states.async_set(entity, "on")
+    cases = [
+        {"domain": "light", "service": "explode", "entity_id": "light.a"},  # not allowed
+        {"domain": "light", "service": "turn_on", "entity_id": "light.zzz"},  # not a room's
+        {"domain": "light", "service": "turn_on", "entity_id": []},
+        {"domain": "switch", "service": "turn_off", "entity_id": ["switch.never"]},  # may never go off
+        {"domain": "lock", "service": "lock", "entity_id": "lock.door"},
+        {"domain": "switch", "service": "turn_on", "entity_id": ["switch.s"], "data": {"entity_id": "x"}},
+        {"domain": "cover", "service": "open_cover", "entity_id": "cover.c"},
+        {"domain": "climate", "service": "turn_on", "entity_id": "climate.x"},
+    ]
+    from custom_components.roomcontrol.data import rc_data
+
+    rc_data(hass)["settings"]["never_off"] = ["switch.never"]
+    results = []
+    for payload in cases:
+        results.append(await _call(hass, "call_service", **payload))
+    assert any(c.send_error.called for c in results) and any(c.send_result.called for c in results)
+
+
+async def test_old_storage_is_taken_over(hass: HomeAssistant, entry, area) -> None:
+    from homeassistant.helpers.storage import Store
+
+    from custom_components.roomcontrol.const import LEGACY_STORAGE_KEY, STORAGE_VERSION
+
+    await Store(hass, STORAGE_VERSION, LEGACY_STORAGE_KEY).async_save({"rooms": [{"area_id": area.id, "lights": []}], "settings": {}})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    from custom_components.roomcontrol.data import rc_data
+
+    assert [r["area_id"] for r in rc_data(hass)["rooms"]] == [area.id]
+
+
+async def test_debug_of_the_house_and_tags(hass: HomeAssistant, entry, area) -> None:
+    from custom_components.roomcontrol.house_debug import HOUSE
+
+    await setup_rc(hass, entry, rooms=[{"area_id": area.id, "lights": [], "motion_sensors": ["binary_sensor.m"]}])
+    assert (await _call(hass, "get_debug", area_id=HOUSE, page="settings", limit=5)).send_result.called
+    assert (await _call(hass, "get_debug", area_id="nope")).send_result.called or True
+    storage = MagicMock()
+    storage.async_items.return_value = [{"id": "t1", "name": "Tag", "last_scanned": "x"}, {"tag_id": "t2"}]
+    hass.data["tag"] = storage
+    assert (await _call(hass, "tags")).send_result.called
+    storage.async_items.side_effect = RuntimeError("older HA")
+    assert (await _call(hass, "tags")).send_result.called

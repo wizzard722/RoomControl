@@ -18,7 +18,8 @@ from .test_light_scenarios import ALL_DAYS, _fake_lights, _room
 
 def _config(area_id: str) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     room = _room(
-        area_id, media_players=["media_player.tv"], announce=True,
+        area_id, media_players=["media_player.tv"], announce=True, covers_name="Rolluiken",
+        cover_groups=[{"id": "cg1", "name": "Links", "covers": ["cover.c"]}, {"id": "cg2", "covers": ["cover.c"]}, {"id": "cg3", "covers": []}],
         locks=[{"entity_id": "lock.door", "when_away": True, "close_times": [{"time": "23:00", "days": ALL_DAYS}]}],
         vacuums=[{"entity_id": "vacuum.v", "moments": [{"id": "v1", "time": "10:00", "days": ALL_DAYS, "enabled": True}]}],
         alarm_clocks=[{"id": "c1", "name": "Wekker", "time": "07:00", "days": ALL_DAYS, "enabled": True, "bundles": ["g1"]}],
