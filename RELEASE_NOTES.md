@@ -1,5 +1,130 @@
 # Release notes
 
+## 4.3.0 – Dashboard cards and smarter lights
+
+### Room overview: dim a light bundle by dragging its tile
+
+- Tap a light bundle tile to switch it on or off, as before. Press and hold
+  it (350 ms), then slide left or right to dim it from 0 to 100%. The tile
+  fills from left to right in the light's colour (amber, or the colour of a
+  colour lamp) up to its level; while dragging, a large percentage shows
+  top right. Dragging to 0% switches the bundle off.
+- Dragging starts from the current level (a whole tile width is 100%), and
+  only vertical swipes scroll the page.
+- Keyboard: Enter or Space switches, arrow keys dim by 10% (Shift: 1%),
+  Home switches off, End is 100%.
+- A dragged level counts as set by hand: it wins over a fixed level and a
+  running Dim, lux control pauses for it, and RoomControl takes over again
+  after 30 minutes, when the bundle goes off, or with "Back to automatic
+  brightness". Starting Dim again dims it as usual.
+- New websocket command `roomcontrol/bundle_level`.
+
+### Dashboard cards
+
+- RoomControl now has its own cards for Home Assistant dashboards, loaded by
+  the integration itself (no resource to add). Edit a dashboard, **Add card**,
+  search for **RoomControl**. Every card has a visual editor and follows the
+  theme (light and dark) and language (English, Dutch).
+- **Light bundle** (`custom:roomcontrol-bundle-card`): one light bundle as a
+  tile; tap to switch, hold and slide to dim (same as the room overview),
+  arrow keys dim too.
+- **Room** (`custom:roomcontrol-room-card`): status, lux and temperature,
+  light bundles as small tiles, and Dim · Take over · All off.
+- **Light bundles** (`custom:roomcontrol-bundles-card`): all light bundles of
+  the house or chosen rooms, per room.
+- **Quick buttons** (`custom:roomcontrol-actions-card`): All dim, Vacation,
+  Leave, Home later, Lock all, All off (tap twice) and your own buttons.
+- **Status row** (`custom:roomcontrol-chips-card`): rooms with light, motion,
+  who is home, All dim, vacation or leave, alarm.
+- **Energy now** (`custom:roomcontrol-energy-flow-card`): sun, house, grid
+  and car now, the biggest users, and the current per phase against the main
+  fuse.
+- **Energy today** (`custom:roomcontrol-energy-today-card`): cost, kWh,
+  share from the sun, returned, compared with yesterday, use per hour.
+- **Solar panels** (`custom:roomcontrol-solar-card`): now and today, made and
+  expected per hour, the next 24 hours.
+- **Electricity price** (`custom:roomcontrol-price-card`): price per hour for
+  the next 24 hours, the cheapest blocks and the dearest block.
+- **Car charging** (`custom:roomcontrol-ev-card`): charging and how fast,
+  battery level, full at, this session's kWh and cost, planned charging.
+- **Costs this month** (`custom:roomcontrol-cost-card`): so far, forecast,
+  advance payment, electricity, gas and fixed costs.
+- **Use per room** (`custom:roomcontrol-usage-card`): kWh or € per room for
+  today, this week or this month.
+- **When do you use power?** (`custom:roomcontrol-heatmap-card`): average use
+  per weekday and hour over the last 4 weeks.
+- **Energy rules** (`custom:roomcontrol-rules-card`): each rule's state and
+  why, and current advice.
+- **Air conditioning** (`custom:roomcontrol-climate-card`): mode, temperature,
+  power share and on/off per air conditioner.
+- **Who is home** (`custom:roomcontrol-presence-card`): every person, home
+  or away, distance and since when, with the Later home switch.
+- **Alarm** (`custom:roomcontrol-alarm-card`): state, since when, what comes
+  next, and buttons to switch it (Away asks for a second tap); also as a
+  small tile.
+- **Floor plan** (`custom:roomcontrol-floorplan-card`): the Layout with lit
+  rooms, motion and open doors; tap to switch a room's light, hold to open it.
+- **Log** (`custom:roomcontrol-log-card`): what the lights did and why, per
+  room or for the whole house.
+- **Attention points** (`custom:roomcontrol-attention-card`): smoke, alarm,
+  window open with the air conditioner on, unreachable lamps, low batteries,
+  phase nearly full; dismiss until tomorrow; hidden when empty.
+- The energy cards share one request per kind, so several on a dashboard
+  don't ask RoomControl several times.
+- The panel opens a room from a link: `/roomcontrol?room=<area id>`, and the
+  Energy page with `/roomcontrol?view=energy`.
+
+### Departure check, light ahead and comfort profiles
+
+- **Departure check** (general settings → Departure check): when the last person leaves, RoomControl sends one message (phone via the Home Assistant app, and a melding in Home Assistant) with what is still on or open and that it does not handle itself: open windows and doors (room door sensors and layout doors), air conditioners that are on, devices in the middle of a run, room switches that don't go off when nobody is home, unlocked locks and playing media. Buttons **All off** (air conditioners, switches and media, as allowed) and **Ignore**; optional reminder when a window or door is still open, "Send a test" and a live preview. Logged in the house Debug tab (option Departure check). New WS command `roomcontrol/departure`.
+- **Light ahead** (room settings → Light ahead): RoomControl learns from the motion sensors which room people walk into after another room, per day part and with direction (the room before), and switches that room's motion lamps on before its own sensor sees you, only when motion would switch them on now (dark enough, someone home, Dim level). Off again after 45 s without motion; hits and misses are counted. A layout door with a sensor lights the other side right after motion on one side. Learns from the recorder's last 10 days at the first start. Room Analysis card **Walking routes** (into, out of and through the room, "Learn again"). New `walk.py`, store `roomcontrol.walk`, WS command `roomcontrol/walk`.
+- **Comfort profiles per person** (general settings → Comfort profiles per person): the learned standard brightness is also learned and used per person when RoomControl knows who is in the room: a room sensor per person (e.g. Bermuda "Area"), who switched a lamp there through Home Assistant in the last hour, the room's only linked person at home, or the only person at home. Otherwise the household's levels count as before. Room Analysis card **Comfort profiles** with what was learned per person and "Forget". New `profile.py`, WS command `roomcontrol/profiles`.
+
+### Energy: the room with every device
+
+- **Energy → Overview, "What happened"**: every line now starts with the room,
+  e.g. "Bedroom: Ceiling, Bedside lamps off · alarm Armed Away" instead of a
+  bare "Ceiling off", so lamps with the same name in different rooms can be
+  told apart. A device without a (known) room shows its name as before.
+- The planned blocks under "Next 24 hours" show the room next to the device
+  ("Washing machine · Bedroom"), and the tip "… at a cheaper hour" names the
+  room too.
+- Energy → Debug: planned switching in the house log keeps the device's room
+  and shows it after the name ("Espresso machine (Kitchen)"); older entries
+  show the name as before.
+
+### Energy: a meter device per air conditioner and car charger without a meter
+
+- Every air conditioner (indoor unit of an outdoor unit) and the car charger that has **no meter of its own** now gets its own device under Settings → Devices & services → RoomControl, with two sensors: **Power** (W) and **Energy** (kWh). They show RoomControl's existing estimate (the indoor unit's share of its outdoor unit, the car's charging power), so they can be used in Home Assistant's Energy dashboard → Individual devices.
+- No device when there is a real meter: an indoor unit with a power sensor on its own device, or the only indoor unit on a metered outdoor unit. A device leaves again when its air conditioner gets a meter or is removed from the settings.
+- The device is placed in the room of the air conditioner / the charger, keeps its identity when the climate or the car is renamed, and follows a changed car name.
+- The kWh are kept with the other energy totals and the sensor restores its last value, so a restart never makes a total go back or count twice.
+- No double counting in RoomControl itself: these sensors (and the room energy sensors) are never picked up as an extra meter of a room, also not when added by hand.
+- Diagnostics (download from the integration page) now include the energy settings and the estimated meters.
+
+### Room page: Full control on every tab, explanation folded away
+
+- The **Full control by RoomControl** switch is now shown on every room tab
+  (Overview, Settings, Analysis and Debug), not only on Settings and Analysis.
+- Its long explanation is hidden by default; the info button next to the
+  title shows or hides it, like the other explanations on the room page.
+
+### Linked rooms across floors: one floor up or down
+
+- Motion in a linked room now spreads like on a staircase: only to linked rooms on the same floor and on the floor directly above or below. With a ground floor, 1st and 2nd floor room linked, motion on the ground floor switches the 1st floor on (not the 2nd), motion on the 1st floor switches both, motion on the 2nd floor only the 1st. Nothing chains on: a room switched on by its neighbour does not pass it further.
+- "Directly above or below" counts the floors of the linked rooms (Home Assistant area floors, ordered by level); rooms without a floor, and groups on one floor, work as before (the whole group).
+- The grace period works the same way: a room stays on while the sensors that count for it see motion. Each room keeps its own grace period, lux control and time slots.
+- Room settings → Motion → Linked rooms explains this and lists the linked rooms that are more than one floor away. New room attribute `motion_rooms`.
+
+### Energy → Overview: "On now" adds up
+
+- "On now" showed only the six biggest devices, so the lines did not add up to the total at the top when more devices were on. The rest now shows as one line "N other devices" with their power, so devices + other devices + not assigned = the house's power.
+- A charging car showed its name twice ("Audi · Audi"); it now says "Audi · charging".
+
+### Fixed: battery bar on the EV charger page now uses the full width
+- On wide screens the battery bar under the car (and its legend) took only one grid column, about a quarter of the page, while the card above it was full width, so 99 % looked like a quarter. The bar now spans the whole page width at every screen size, and the fill is exactly the battery percentage of the bar.
+- The same fix for the countdown banner on the Alarm page (with its progress bar).
+
 ## 4.2.0 – Automatic energy rules
 
 ### Energy rules: automatic switching
