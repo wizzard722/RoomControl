@@ -23,11 +23,4 @@ State on 2026-12-06 (version 4.3.0), 54 rules: 41 done · 0 partial · 1 todo ·
 
 Open items (partial or todo), per tier:
 
-- **Bronze:** `common-modules`, `config-flow-test-coverage`, `docs-actions`, `docs-removal-instructions`, `runtime-data`
-- **Silver:** `action-exceptions`, `docs-configuration-parameters`, `entity-unavailable`, `parallel-updates`, `test-coverage`
-- **Gold:** `diagnostics`, `docs-data-update`, `docs-examples`, `docs-known-limitations`, `docs-supported-devices`, `docs-supported-functions`, `docs-troubleshooting`, `docs-use-cases`, `entity-category`, `entity-device-class`, `entity-disabled-by-default`, `entity-translations`, `exception-translations`, `icon-translations`, `repair-issues`
-- **Platinum:** `strict-typing`
-
-## Writing a new ADR
-
-Copy the layout of an existing one: `NNNN-short-title.md`, with **Status** (Proposed, Accepted, Superseded by …), **Date**, then Context, Decision and Consequences. Add it to the table above.
+- **Silver:** `test-coverage` (89% measured over both test sets; the CI floor goes up step by step until it is above 95%)
