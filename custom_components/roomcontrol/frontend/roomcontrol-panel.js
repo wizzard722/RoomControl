@@ -13607,7 +13607,7 @@ static{this.styles=[Me,o`
         margin: 0 var(--vr-space-2) 0 0;
       }
       @media (max-width: 600px) {
-        .late-home { order: 5; } .header::after { content: ''; order: 4; flex-basis: 100%; height: 0; }
+        .late-home { order: 5; flex-basis: 100%; }
         .late-tt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
       }
 
@@ -13657,10 +13657,6 @@ static{this.styles=[Me,o`
       }
 
       .overview-wrap.hc-links { margin: 0; }
-      .header .late-home { box-sizing: border-box; min-height: 36px; gap: 2px; padding: 2px; padding-left: 10px; border: 1px solid var(--vr-border); border-radius: 999px; background: var(--vr-surface, transparent); }
-      .header .late-home .late-title { margin-right: 4px; }
-      .header .late-btn { min-height: 30px; padding: 2px 10px; border-color: transparent; background: var(--vr-fill, rgba(127,127,127,.1)); }
-      .header .late-btn.on { border-color: var(--primary-color); background: var(--vr-fill-primary); }
       .overview-wrap {
         margin-bottom: var(--vr-space-5);
       }

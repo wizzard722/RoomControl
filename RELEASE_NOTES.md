@@ -2,10 +2,9 @@
 
 ## 4.11.4 – Tidier header
 
-### Header buttons the same height, Home later as one group
+### Header buttons the same height
 
 - All header buttons (**Home later** persons, **All dim**, **Hidden**) are now the same height (36 px).
-- **Home later** and its person buttons sit together in one rounded group, so it is clear the persons belong to it. On phones the group has its own row, with the icon as its label.
 
 ## 4.11.3 – Use your own sun folded
 
