@@ -1964,18 +1964,18 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
       .hd-fx { min-width: 64px; text-align: center; font-size: 12px; color: var(--secondary-text-color); }
       .hc-tn { font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
       .hc-ts { font-size: 12px; color: var(--secondary-text-color); display: flex; align-items: center; gap: 4px; } .hc-mo { --mdc-icon-size: 14px; color: var(--primary-color); }
-.hb-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); max-width: 960px; gap: 4px 8px; margin: 2px 0 10px; }
-.hb-m { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 2px; }
-.hb-ring { position: relative; flex: none; width: 46px; height: 46px; display: inline-flex; align-items: center; justify-content: center; }
-.hb-ring svg { position: absolute; inset: 0; width: 46px; height: 46px; }
-.hb-ring ha-icon { --mdc-icon-size: 20px; color: var(--ea-sun); position: relative; }
-.hb-ring i { font-style: normal; font-size: 10px; color: var(--ea-grid); position: relative; }
+.hb-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); max-width: 1040px; gap: 6px 12px; margin: 2px 0 10px; }
+.hb-m { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 4px 2px; }
+.hb-ring { position: relative; flex: none; width: 64px; height: 64px; display: inline-flex; align-items: center; justify-content: center; }
+.hb-ring svg { position: absolute; inset: 0; width: 64px; height: 64px; }
+.hb-ring ha-icon { --mdc-icon-size: 28px; color: var(--ea-sun); position: relative; }
+.hb-ring i { font-style: normal; font-size: 13px; font-weight: 500; color: var(--ea-grid); position: relative; }
 .hb-ring i.sun { color: var(--ea-sun); }
 .hb-mt { display: flex; flex-direction: column; min-width: 0; }
 .hb-mn { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--secondary-text-color); }
 .hb-mt b { font-size: 17px; font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hb-phl span { white-space: nowrap; }
-@media (max-width: 500px) { .hb-ring, .hb-ring svg { width: 38px; height: 38px; } .hb-ring i { font-size: 9px; } .hb-mt b { font-size: 15px; } .hb-m { gap: 6px; } .hb-phl { font-size: 12px; } }
+@media (max-width: 500px) { .hb-ring, .hb-ring svg { width: 46px; height: 46px; } .hb-ring i { font-size: 10px; } .hb-ring ha-icon { --mdc-icon-size: 22px; } .hb-mt b { font-size: 15px; } .hb-m { gap: 6px; } .hb-phl { font-size: 12px; } }
 .hb-ms { font-size: 12px; color: var(--secondary-text-color); }
 .hb-sun { color: var(--ea-sun); }
 .hb-phl { display: flex; flex-direction: column; font-size: 13px; line-height: 1.3; font-variant-numeric: tabular-nums; }
@@ -4317,7 +4317,6 @@ return F`<div class="ea hc">
     ${price!=null?F`<span class="al-chip ea-chip ${plvl}"><ha-icon icon="mdi:currency-eur"></ha-icon>${this._evPrice(price)} / kWh${plvl?` · ${V(plvl===`cheap`?`o2.cheap`:plvl===`dear`?`o2.dear`:`o2.normal`,e)}`:``}</span>`:L}
     ${g!=null?F`<span class="al-chip ea-chip ${back?`back`:`grid`}"><ha-icon icon="mdi:transmission-tower"></ha-icon>${back?V(`eo.chip_back`,e).replace(`{w}`,W(-g)):V(`eo.chip_grid`,e).replace(`{w}`,W(g))}</span>`:L}
     ${hasSun&&(n.solar_w??0)>0?F`<span class="al-chip ea-chip sun"><ha-icon icon="mdi:solar-power-variant"></ha-icon>${V(`eo.chip_sun`,e).replace(`{w}`,W(n.solar_w))}</span>`:L}
-    ${carBlk&&!car?.charging?F`<span class="al-chip ea-chip car"><ha-icon icon="mdi:car-electric"></ha-icon>${V(`ea.car_at`,e).replace(`{name}`,carName).replace(`{t}`,this._evHm(carBlk.block.start))}</span>`:L}
   </div>
   ${houseCard}
   <div class="hc-side">
