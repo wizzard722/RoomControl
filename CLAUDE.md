@@ -131,6 +131,12 @@ follows these rules; when a rule's state changes, update the tier ADR and
   power sensor, `planner.status()["washdata"]` feeds the home tiles
   (`_wdText`/`_wdIcon`, styles `.hb-wd*`) and Planning; never switches off a
   running program; read only (no pause/resume).
+- **Use your own sun** (`solar_use.py`, Dec 2026, idea 1 of the smart
+  features): `Planner.solar` (SolarUse) works out the good moment now, the
+  sun stretches (sun minus `use_profile`) and start / plug-in advice;
+  `planner.status()["solar_use"]` feeds the home card (`_renderSolarCard`,
+  styles `.su-*`) and the binary sensor `good_moment`; settings
+  `energy.solar_use` {min_w, notify} (card `_renderSolarUse`). Advice only.
 - **Working agreement:** for a new request or problem, first give an
   analysis (what happens, where in the code) and a proposal (with options
   and a recommendation); build only after the user says so ("bouw").

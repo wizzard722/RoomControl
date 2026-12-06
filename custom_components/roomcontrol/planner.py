@@ -139,6 +139,9 @@ class Planner:
         self._plugged: bool | None = None
         self.sun_run: dict[str, dict[str, Any]] = {}  # key → {"window": iso, "min": minutes on the sun}
         self._was_on: dict[str, bool] = {}
+        from .solar_use import SolarUse  # noqa: PLC0415
+
+        self.solar = SolarUse(hass, self)  # good moments and start advice (advice only)
 
     async def async_load(self) -> None:
         data = await self._store.async_load() or {}
@@ -150,11 +153,12 @@ class Planner:
         self.blocks = {k: [b for b in v if isinstance(b, list) and len(b) == 2] for k, v in (data.get("blocks") or {}).items()
                        if isinstance(v, list)}
         self.sun_run = {k: v for k, v in (data.get("sun_run") or {}).items() if isinstance(v, dict)}
+        self.solar.sent = data.get("solar_sent") if isinstance(data.get("solar_sent"), str) else None
 
     def _save(self) -> None:
         self._store.async_delay_save(lambda: {"runs": self.runs[-KEEP_RUNS:], "co2": self.co2, "done": self.done,
                                               "running": self._running, "needs": self.needs, "blocks": self.blocks,
-                                              "sun_run": self.sun_run}, 30)
+                                              "sun_run": self.sun_run, "solar_sent": self.solar.sent}, 30)
 
     @callback
     def start(self) -> None:
@@ -170,6 +174,7 @@ class Planner:
     @callback
     def _replan(self, *_: Any) -> None:
         self._planned_at = None
+        self.solar.invalidate()
         self._tick()
 
     # ── devices ────────────────────────────────────────────────────────────
@@ -651,6 +656,7 @@ class Planner:
         self._learn_co2(now, cfg)
         if self._planned_at is None or now - self._planned_at >= timedelta(minutes=15):
             self.plan()
+        self.solar.tick(now)
         energy = rc_data(self.hass).get("energy")
         car = ((getattr(energy, "last_status", None) or {}).get("car") or {}) if energy else {}
         car_charging = bool(car.get("charging"))
@@ -855,6 +861,7 @@ class Planner:
             "rows": [{"start": r["start"].isoformat(), "buy": None if r["buy"] is None else round(r["buy"], 4),
                       "sun_kw": round(r["sun_kw"], 2), "co2": None if r["co2"] is None else round(r["co2"])} for r in rows],
             "devices": devices,
+            "solar_use": self.solar.status(now),
             "use_profile": meter.use_profile() if (meter := rc_data(self.hass).get("meter")) is not None else None,
             "savings": {"month": round(sum(r["ref"] - r["cost"] for r in priced), 2) if priced else None,
                         "runs": len(runs), "kwh": round(sum(r["kwh"] for r in runs), 1)},

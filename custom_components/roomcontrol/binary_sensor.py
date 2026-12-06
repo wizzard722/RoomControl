@@ -10,6 +10,10 @@ device class: "Opening", in Dutch "Openen") and is on when, as RoomControl
 knows it (see covers_known), any of the room's curtains is open — partly
 open counts as open. The curtains' own state, which is often wrong, is not
 used.
+
+On the General device: "Good moment to use power" ("Goed moment voor
+stroom", solar_use.py): on while the sun gives more than the house uses,
+the price is negative or it is one of the cheapest quarters of the day.
 """
 from __future__ import annotations
 
@@ -23,7 +27,8 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 
 from .data import RoomControlConfigEntry, rc_data
-from .entity import RoomEntity, any_available
+from .energy import SIGNAL_ENERGY
+from .entity import GeneralEntity, RoomEntity, any_available
 from .const import CONF_COVERS, DOMAIN, SIGNAL_CONFIG_UPDATED
 from .covers_known import CLOSED, SIGNAL_COVERS_KNOWN, known_covers
 from homeassistant.util import slugify
@@ -105,6 +110,7 @@ async def async_setup_entry(
 
     _sync()
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_CONFIG_UPDATED, _sync))
+    async_add_entities([GoodMomentSensor()])
 
 
 class CoversOpenSensor(RoomEntity, BinarySensorEntity):
@@ -206,3 +212,48 @@ class RoomMotionSensor(RoomEntity, BinarySensorEntity):
         if self._unsub:
             self._unsub()
             self._unsub = None
+
+
+class GoodMomentSensor(GeneralEntity, BinarySensorEntity):
+    """On while it is a good moment to use power (solar_use.py), with the
+    reason, the sun to spare and the next sun stretch as attributes."""
+
+    _attr_translation_key = "good_moment"
+    _rc_id_name = "Goed moment voor stroom"  # for the entity ID (entity_ids.py)
+    _attr_unique_id = f"{DOMAIN}_good_moment"
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_ENERGY, self._refresh))
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CONFIG_UPDATED, self._refresh))
+        self._refresh()
+
+    def _status(self) -> dict[str, Any] | None:
+        from .const import energy_enabled  # noqa: PLC0415
+
+        planner = rc_data(self.hass).get("planner")
+        if planner is None or not energy_enabled(self.hass):
+            return None
+        return planner.solar.status()
+
+    @callback
+    def _refresh(self, *_: Any) -> None:
+        st = self._status()
+        self._attr_available = st is not None
+        if st is None:
+            self._attr_is_on = None
+            self._attr_extra_state_attributes = {}
+        else:
+            nxt = st.get("next") or {}
+            self._attr_is_on = bool(st["on"])
+            self._attr_extra_state_attributes = {
+                "reason": st["reason"] or "none",
+                "surplus_w": st["surplus_w"],
+                "next_start": nxt.get("start"),
+                "next_end": nxt.get("end"),
+                "next_kw": nxt.get("avg_kw"),
+                "sun_kwh": st["sun_kwh"],
+                "advice": [{"name": a.get("name") or a["kind"], "start": a["start"], "wait": a["wait"],
+                            "reason": a["reason"], "saving": a["saving"]} for a in st["advice"]],
+            }
+        if self.hass is not None and self.entity_id:
+            self.async_write_ha_state()
