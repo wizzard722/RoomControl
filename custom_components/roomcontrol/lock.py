@@ -38,6 +38,11 @@ def wanted_locks(hass: HomeAssistant) -> set[tuple[str, str]]:
     }
 
 
+# No polling; every action goes through another integration, which limits
+# its own calls. 0 = no limit on parallel updates for this platform.
+PARALLEL_UPDATES = 0
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,

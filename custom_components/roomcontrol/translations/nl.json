@@ -204,5 +204,28 @@
       }
     },
     "switch": {}
+  },
+  "exceptions": {
+    "empty_message": {
+      "message": "Het bericht is leeg."
+    },
+    "unknown_area": {
+      "message": "Onbekende ruimte: {areas}."
+    },
+    "no_tts": {
+      "message": "Er is geen spraakdienst ingesteld in RoomControl (Instellingen › Teksten › Speakers)."
+    },
+    "unknown_panel_group": {
+      "message": "Er is geen NSPanel-groep met de naam {group}."
+    },
+    "no_nspanels": {
+      "message": "Er is geen NSPanel (NSPanel Easy) gevonden."
+    },
+    "nspanel_failed": {
+      "message": "Het bericht tonen is mislukt op: {panels}."
+    },
+    "leave_during_vacation": {
+      "message": "Vakantie staat aan; Verlof kan pas als de vakantie voorbij is."
+    }
   }
 }

@@ -12,7 +12,8 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
-from homeassistant.helpers import config_validation as cv, entity_registry as er
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import area_registry as ar, config_validation as cv, entity_registry as er
 from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
@@ -24,8 +25,8 @@ from .locks import LockManager
 from .learn import LearnStore
 from .smoke import SmokeManager
 from .doorbell import DoorbellManager
-from .announce import async_announce
-from .nspanel import async_clear as nspanel_clear, async_show as nspanel_show, chosen_panels, found_panels, nspanel_message, stop_timers as nspanel_stop, target_panels
+from .announce import announce_tts, async_announce
+from .nspanel import groups as nspanel_groups, async_clear as nspanel_clear, async_show as nspanel_show, chosen_panels, found_panels, nspanel_message, stop_timers as nspanel_stop, target_panels
 from .texts import default_texts
 from .vacuums import VacuumManager
 from .control import FullControl, rc_call
@@ -176,9 +177,25 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     websocket_api.async_register_command(hass, ws_tags)
 
     async def _nspanel_service(call: ServiceCall) -> ServiceResponse:
+        group = call.data.get("group") or "all"
+        if group not in ("all", "none") and not any(
+            group in (g.get("id"), g.get("name")) for g in nspanel_groups(hass)
+        ):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="unknown_panel_group",
+                translation_placeholders={"group": group},
+            )
+        targets = target_panels(hass, group)
+        if not found_panels(hass):
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_nspanels")
         panels = await nspanel_show(
             hass, call.data.get("label") or "RoomControl", call.data["message"], call.data.get("seconds"),
-            panels=target_panels(hass, call.data.get("group") or "all"))
+            panels=targets)
+        if targets and not panels:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="nspanel_failed",
+                translation_placeholders={"panels": ", ".join(targets)},
+            )
         return {"panels": panels}
 
     hass.services.async_register(
@@ -220,6 +237,16 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
         areas = call.data.get("areas")
         if isinstance(areas, str):
             areas = [areas]
+        if not call.data["message"].strip():
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="empty_message")
+        known = ar.async_get(hass)
+        if unknown := [a for a in areas or [] if known.async_get_area(a) is None]:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="unknown_area",
+                translation_placeholders={"areas": ", ".join(unknown)},
+            )
+        if not announce_tts(hass):
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_tts")
         players = await async_announce(hass, call.data["message"], areas or None)
         nspanel_message(hass, "announce", call.data["message"])
         return {"players": players}

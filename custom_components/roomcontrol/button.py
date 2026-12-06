@@ -29,6 +29,11 @@ def _unique_id(key: str, action: str) -> str:
     return f"{DOMAIN}_clock_{key.replace(':', '_')}_{action}"
 
 
+# No polling; every action goes through another integration, which limits
+# its own calls. 0 = no limit on parallel updates for this platform.
+PARALLEL_UPDATES = 0
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,

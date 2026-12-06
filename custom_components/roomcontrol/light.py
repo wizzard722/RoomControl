@@ -283,6 +283,11 @@ def _rename_room_entity_ids(hass: HomeAssistant, entry_id: str, device_id: str, 
         ent_reg.async_update_entity(ent.entity_id, new_entity_id=wanted)
 
 
+# No polling; every action goes through another integration, which limits
+# its own calls. 0 = no limit on parallel updates for this platform.
+PARALLEL_UPDATES = 0
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,

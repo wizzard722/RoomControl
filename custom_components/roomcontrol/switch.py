@@ -45,6 +45,11 @@ def _unique_id(area_id: str) -> str:
     return f"{DOMAIN}_{area_id}_dim"
 
 
+# No polling; every action goes through another integration, which limits
+# its own calls. 0 = no limit on parallel updates for this platform.
+PARALLEL_UPDATES = 0
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
@@ -758,7 +763,7 @@ class LeaveSwitch(RestoreEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         if self.hass.data.get(DOMAIN, {}).get("vacation") == "away":
-            raise HomeAssistantError("Vakantie staat aan; Verlof kan pas als de vakantie voorbij is")
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="leave_during_vacation")
         set_vacation_mode(self.hass, "home")
 
     async def async_turn_off(self, **kwargs: Any) -> None:

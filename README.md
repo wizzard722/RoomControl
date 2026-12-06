@@ -26,8 +26,10 @@ RoomControl works with the areas and floors you already have in Home Assistant. 
 - [Entities RoomControl creates](#entities-roomcontrol-creates)
 - [The panel](#the-panel)
 - [Dashboard cards](#dashboard-cards)
+- [Service actions](#service-actions)
 - [Installation](#installation)
 - [Usage](#usage)
+- [Removal](#removal)
 - [Issues](#issues)
 
 ---
@@ -270,6 +272,50 @@ A link `/roomcontrol?room=<area id>` opens that room in the panel.
 
 ---
 
+## Service actions
+
+RoomControl adds two actions you can use in automations and scripts. Both can return a response (`response_variable`).
+
+### `roomcontrol.announce`
+
+Speak a message on RoomControl's speakers (set under **General settings → Media & announcements**). Rooms where none of the linked persons is home are skipped.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `message` | yes | What is said. |
+| `areas` | no | One area id or a list of area ids. Empty: every room with a speaker. |
+
+Response: `players`, the speakers that spoke. The action fails with a clear message when the message is empty, an area does not exist, or no speech service is set.
+
+```yaml
+action: roomcontrol.announce
+data:
+  message: "Dinner is ready"
+  areas: [keuken, woonkamer]
+```
+
+### `roomcontrol.nspanel_message`
+
+Show a message on the NSPanels (NSPanel Easy) chosen in RoomControl. It disappears again after a while.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `message` | yes | The text shown. |
+| `label` | no | The title above it (default: RoomControl). |
+| `seconds` | no | How long it stays. 0: until the next message; empty: as set in RoomControl. |
+| `group` | no | Name or id of a panel group set in RoomControl. Empty: every panel. |
+
+Response: `panels`, the panels that show it. The action fails when the group does not exist, no NSPanel is found, or no panel could show it.
+
+```yaml
+action: roomcontrol.nspanel_message
+data:
+  message: "Washing machine is done"
+  seconds: 120
+```
+
+---
+
 ## Installation
 
 ### HACS (recommended)
@@ -297,6 +343,14 @@ After setup, open the **RoomControl** panel in the sidebar.
 4. Set the house-wide options under **General settings**, such as persons, alarm, sun, smoke detectors and announcements.
 
 Everything is saved as you go, and RoomControl takes over right away.
+
+## Removal
+
+1. Go to **Settings → Devices & services**, open **RoomControl**, open the menu (⋮) of the entry and choose **Delete**. This removes all RoomControl devices and entities.
+2. If you installed it with HACS: open **HACS**, open **RoomControl**, choose **Remove** in the menu (⋮). If you installed it by hand: delete the folder `custom_components/roomcontrol`.
+3. Restart Home Assistant.
+
+Your room settings and what RoomControl learned stay in the files `.storage/roomcontrol` and `.storage/roomcontrol.*` / `.storage/roomcontrol_*`, so a reinstall picks them up again. Delete those files (with Home Assistant stopped) to start from scratch.
 
 ## Issues
 

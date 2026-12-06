@@ -55,6 +55,11 @@ def schedule_options(hass: HomeAssistant, area: str | None, selector: str) -> li
     return out
 
 
+# No polling; every action goes through another integration, which limits
+# its own calls. 0 = no limit on parallel updates for this platform.
+PARALLEL_UPDATES = 0
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     async_add_entities = with_roomcontrol_ids(hass, "select", async_add_entities)
     entities: dict[str, ScheduleSelect] = {}

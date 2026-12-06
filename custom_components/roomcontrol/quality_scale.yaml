@@ -9,16 +9,12 @@ rules:
   common-modules:
     status: todo
     comment: "Partly done. No shared base entity class yet."
-  config-flow-test-coverage:
-    status: todo
-    comment: "Add a test for the user step and the abort when already set up."
+  config-flow-test-coverage: done
   config-flow:
     status: done
     comment: "No fields; settings are edited in the panel."
   dependency-transparency: done
-  docs-actions:
-    status: todo
-    comment: "Add a Service actions section to the README."
+  docs-actions: done
   docs-triggers:
     status: exempt
     comment: "No triggers provided."
@@ -27,9 +23,7 @@ rules:
     comment: "No conditions provided."
   docs-high-level-description: done
   docs-installation-instructions: done
-  docs-removal-instructions:
-    status: todo
-    comment: "Add Removal: delete the integration entry, remove it in HACS, restart."
+  docs-removal-instructions: done
   entity-event-setup: done
   entity-unique-id: done
   has-entity-name: done
@@ -44,9 +38,7 @@ rules:
     comment: "No external device or service."
   unique-config-entry: done
   # Silver
-  action-exceptions:
-    status: todo
-    comment: "Partly done. Raise ServiceValidationError for bad input in announce / nspanel_message."
+  action-exceptions: done
   config-entry-unloading: done
   docs-configuration-parameters:
     status: todo
@@ -61,9 +53,7 @@ rules:
   log-when-unavailable:
     status: exempt
     comment: "No connection of its own."
-  parallel-updates:
-    status: todo
-    comment: "Set PARALLEL_UPDATES = 0 in every platform (no polling; actions go through other integrations)."
+  parallel-updates: done
   reauthentication-flow:
     status: exempt
     comment: "No authentication."
@@ -110,14 +100,12 @@ rules:
     status: todo
     comment: "Partly done. Review cover / switch / button device classes."
   entity-disabled-by-default:
-    status: todo
-    comment: "Review (e.g. per-bundle sub-entities)."
+    status: done
+    comment: "Reviewed: none are noisy; the panel and cards use every entity."
   entity-translations:
     status: todo
     comment: "Use translation_key with en/nl strings for all entity names."
-  exception-translations:
-    status: todo
-    comment: "Use translation_domain / translation_key."
+  exception-translations: done
   icon-translations:
     status: todo
     comment: "Move icons to icons.json (with state icons)."

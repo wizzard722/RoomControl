@@ -40,6 +40,11 @@ def _unique_id(area_id: str, group_id: str) -> str:
     return f"{DOMAIN}_{area_id}_covers" if group_id == ALL else f"{DOMAIN}_{area_id}_covergroup_{group_id}"
 
 
+# No polling; every action goes through another integration, which limits
+# its own calls. 0 = no limit on parallel updates for this platform.
+PARALLEL_UPDATES = 0
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,

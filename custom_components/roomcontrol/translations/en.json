@@ -204,5 +204,28 @@
       }
     },
     "switch": {}
+  },
+  "exceptions": {
+    "empty_message": {
+      "message": "The message is empty."
+    },
+    "unknown_area": {
+      "message": "Unknown area: {areas}."
+    },
+    "no_tts": {
+      "message": "No speech service is set in RoomControl (Settings › Texts › Speakers)."
+    },
+    "unknown_panel_group": {
+      "message": "There is no NSPanel group named {group}."
+    },
+    "no_nspanels": {
+      "message": "No NSPanel (NSPanel Easy) was found."
+    },
+    "nspanel_failed": {
+      "message": "Showing the message failed on: {panels}."
+    },
+    "leave_during_vacation": {
+      "message": "Vacation is on; Leave can only be turned on after the vacation."
+    }
   }
 }

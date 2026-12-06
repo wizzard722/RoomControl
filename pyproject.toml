@@ -1,0 +1,29 @@
+# Tooling only (RoomControl is installed as a custom component, not a package).
+
+[tool.pytest.ini_options]
+# The pytest tests (Home Assistant's test harness). The older scripts in
+# tests/test_*.py run through tests/run_all.py.
+testpaths = ["tests/ha"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.coverage.run]
+source = ["custom_components/roomcontrol"]
+parallel = true
+concurrency = ["thread"]
+
+[tool.coverage.report]
+show_missing = false
+skip_covered = true
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+warn_unreachable = true
+follow_imports = "silent"
+ignore_missing_imports = true
+files = ["custom_components/roomcontrol"]

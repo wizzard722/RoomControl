@@ -1,2 +1,6 @@
 # What the tests need (GitHub Actions: .github/workflows/tests.yml)
 homeassistant==2026.2.3
+# Home Assistant's test harness for custom integrations; its version pins
+# the Home Assistant version above.
+pytest-homeassistant-custom-component==0.13.316
+mypy==2.4.1
