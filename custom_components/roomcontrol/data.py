@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     from .control import FullControl
     from .covers_known import CoverMemory
     from .departure import Departure
+    from .unusual import Unusual
     from .device_learning import DeviceLearning
     from .device_watch import DeviceWatch
     from .doorbell import DoorbellManager
@@ -92,6 +93,7 @@ class RoomControlData(TypedDict, total=False):
     tags: Tags
     house_watch: HouseWatch
     departure: Departure
+    unusual: Unusual
     walk: Walk
     weekly: Weekly
     battery: HomeBattery
