@@ -54,10 +54,14 @@ The user approved this layout; new screens and settings follow it.
    action buttons (Dim · Overnemen · Alles uit), a visual (floor plan),
    then "Straks" (upcoming) and "Wat er gebeurde" (recent, with reason).
    The panel home page (mockup C, Dec 2026) is `vr-settings` with
-   `page="home"` (`_renderHomeC`): "Huis nu" (energy flow + room tiles: tap
-   opens the room, a separate bulb button switches the room light), EV card,
+   `page="home"` (`_renderHomeC`): "Huis nu" (SVG energy flow with moving
+   dashes for direction, export in the sun colour, rings with today's kWh
+   and split rims; room tiles = overview only, tap opens the room), EV card,
    Today (folds out cost per day) and the Planning 24-hour chart
-   (`_renderPlanChart`); events `open-room` / `open-view`.
+   (`_renderPlanChart`); events `open-room` / `open-view`. Below it the
+   panel shows tabs Ruimten (room cards, light control) · Apparaten
+   (`vr-settings` `page="home-dev"`, `_renderHomeDev`: switches/meters/AC
+   per floor from `roomcontrol/energy_status`).
 7. **Entity pickers**: always Home Assistant's own `ha-entity-picker`
    (helper `Hpk(hass, {value, include, label, onChange, add})`, which
    falls back to a plain `<select>` only when the element isn't loaded).

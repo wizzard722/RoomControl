@@ -22,9 +22,11 @@ RoomControl works with the areas and floors you already have in Home Assistant. 
   - [Smart options](#smart-options)
   - [House-wide modes](#house-wide-modes)
   - [Layout (floor plan)](#layout-floor-plan)
+  - [Energy and EV charging](#energy-and-ev-charging)
   - [Overview and analysis](#overview-and-analysis)
 - [Entities RoomControl creates](#entities-roomcontrol-creates)
 - [The panel](#the-panel)
+  - [Home page](#home-page)
 - [Dashboard cards](#dashboard-cards)
 - [How RoomControl works](#how-roomcontrol-works)
 - [Use cases](#use-cases)
@@ -189,6 +191,17 @@ The layout is an overview only: a link doesn't switch anything.
 - **Power** per room: per light bundle and switch a power sensor or a fixed power, and with 3 phases the room's phase.
 - **EV charger**: with a power sensor per phase, RoomControl estimates whether the car is charging and how fast. With the car's own sensors (e.g. Audi Connect) it also shows the battery level and when it will be full.
 
+### Energy and EV charging
+
+Turn on energy management to see what the house uses, what it costs and when power is cheapest. RoomControl uses the smart meter, solar panels and electricity prices from Home Assistant's Energy dashboard (Nord Pool, Zonneplan and similar).
+
+- **Energy now**: sun, grid, house and car, with the direction power flows, and use per room and per device.
+- **Costs**: today, this month so far, a forecast for the month and the cost per day.
+- **Planning**: a 24-hour chart with the price, the expected sun and the expected use. The car and flexible devices (dishwasher, boiler …) are planned on the cheapest or sunniest hours.
+- **Usage**: kWh per room and device, base load and when in the day you use most.
+- **Energy rules**: your own rules that switch devices on sun, price or time, automatically or as advice.
+- **EV charging**: whether the car is charging and how fast, battery level, when it will be full and the planned charging. The car gets the name you give it in the EV settings.
+
 ### Overview and analysis
 
 - **Dashboard.** Every room at a glance: lights, motion, an *Active* dot, and Dim, Take over and All off.
@@ -247,6 +260,7 @@ With energy management, every air conditioner and car charger without a meter of
 
 Open **RoomControl** in the sidebar.
 
+- **Home page.** House, energy and EV charging together: see [Home page](#home-page).
 - **Rooms.** Every area with its status. Rooms can be grouped per floor or hidden.
 - **Room page**, with three tabs:
   - **Overview**: status, quick controls, floor plan, Coming up and What happened.
@@ -256,6 +270,30 @@ Open **RoomControl** in the sidebar.
 - **Layout.** The floor plan editor described above.
 
 The panel is available in **English** and **Dutch**. It follows Home Assistant's language, theme (light and dark) and narrow screens.
+
+### Home page
+
+With energy management on, the home page shows the house, energy and the car in one place:
+
+- **Home now**: power flows from the sun and the grid to the house and on to the car. Moving lines show the direction, also back to the grid when the sun gives more than the house uses (in the sun's colour).
+  - The **grid** circle shows the power now and today's kWh from and back to the grid. Its rim shows the split in percent.
+  - The **sun** circle shows the power now and the kWh made today.
+  - The **house** circle shows how much comes from the sun and how much from the grid, in kW and percent, with its rim split the same way.
+  - Below the flow there is a tile per room with its power and light. Tap a tile to open the room.
+- **EV charging**: battery level, charging now or the planned start, and when it will be full.
+- **Today**: kWh used, cost and the share from the sun. The arrow folds out the cost per day for this month.
+- **Next 24 hours**: the Planning chart with price, expected sun and expected use.
+- **Rooms · Devices** tabs below:
+  - **Rooms** has the room cards, where you control the light.
+  - **Devices** lists the switches and meters per floor with their room, power now and state. Switches have an On/Off button.
+
+![Home page, wide, light](docs/images/home-wide-light.png)
+
+| Phone, dark | Devices tab, dark |
+| --- | --- |
+| ![Home page on a phone](docs/images/home-phone-dark.png) | ![Devices tab](docs/images/home-devices-dark.png) |
+
+*Mockups of the home page; the panel follows them.*
 
 ## Dashboard cards
 
