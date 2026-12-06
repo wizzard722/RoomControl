@@ -225,6 +225,7 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     websocket_api.async_register_command(hass, ws_energy_usage)
     websocket_api.async_register_command(hass, ws_energy_coach)
     websocket_api.async_register_command(hass, ws_departure)
+    websocket_api.async_register_command(hass, ws_weekly)
     websocket_api.async_register_command(hass, ws_walk)
     websocket_api.async_register_command(hass, ws_profiles)
     websocket_api.async_register_command(hass, ws_battery_sim)
@@ -478,6 +479,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomControlConfigEntry) 
     departure = Departure(hass)
     _data(hass)["departure"] = departure
     departure.start()
+    from .weekly import Weekly  # noqa: PLC0415
+
+    weekly = Weekly(hass)
+    _data(hass)["weekly"] = weekly
+    weekly.start()
     from .walk import Walk  # noqa: PLC0415
 
     walk = Walk(hass)
@@ -550,6 +556,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: RoomControlConfigEntry)
             house_watch.stop()
         if (departure := _data(hass).pop("departure", None)) is not None:
             departure.stop()
+        if (weekly := _data(hass).pop("weekly", None)) is not None:
+            weekly.stop()
         if (walk := _data(hass).pop("walk", None)) is not None:
             walk.stop()
         if (full_control := _data(hass).pop("full_control", None)) is not None:
@@ -1246,6 +1254,32 @@ async def ws_energy_coach(
         meter.dismissed = []
         meter._save()
     connection.send_result(msg["id"], {**meter.coach(), **result})
+
+
+@websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/weekly",
+        vol.Optional("offset"): vol.All(int, vol.Range(min=0, max=52)),
+        vol.Optional("send"): bool,
+    }
+)
+@callback
+def ws_weekly(
+    hass: HomeAssistant,
+    connection: ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Weekly report: the report of a week (Energy → Week); send it now as a test."""
+    from .weekly import week_report  # noqa: PLC0415
+
+    weekly = _data(hass).get("weekly")
+    if weekly is None:
+        connection.send_result(msg["id"], {})
+        return
+    result: dict[str, Any] = {"report": week_report(hass, msg.get("offset", 0)), **weekly.status()}
+    if msg.get("send"):
+        result["sent"] = weekly.send(test=True)
+    connection.send_result(msg["id"], result)
 
 
 @websocket_command(

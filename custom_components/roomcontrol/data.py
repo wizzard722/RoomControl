@@ -51,6 +51,7 @@ if TYPE_CHECKING:
     from .tags import Tags
     from .vacuums import VacuumManager
     from .walk import Walk
+    from .weekly import Weekly
 
 FanKey = tuple[str, ...]
 
@@ -92,6 +93,7 @@ class RoomControlData(TypedDict, total=False):
     house_watch: HouseWatch
     departure: Departure
     walk: Walk
+    weekly: Weekly
     battery: HomeBattery
     # Shared state between modules.
     vacation: bool | str  # False, "home" (Verlof) or "away" (Vakantie)
