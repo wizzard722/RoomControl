@@ -1804,6 +1804,14 @@ class RoomControlLight(RoomControlEntity, LightEntity):
                         add(dt_util.as_local(eta), "switch_temp", [f"{name} ({sw['off_at_temp']:.1f} °C)".replace(".", ",")])
         except Exception:  # noqa: BLE001
             pass
+        # WashData: when a running program is done (washing machine, dryer, dishwasher).
+        from .washdata import get as washdata  # noqa: PLC0415
+
+        if (wd := washdata(self.hass)) is not None:
+            for dev in wd.devices():
+                if dev["area"] == self._area_id and dev["running"] and dev["ends_at"]:
+                    label = f"{dev['name']} ({dev['program']})" if dev["program"] else dev["name"]
+                    add(dt_util.as_local(dt_util.parse_datetime(dev["ends_at"]) or now), "wd_done", [label])
         # The prediction model (room option predict.soon).
         if self._predict_on("soon") and (pr := self._predictor()) is not None:
             try:

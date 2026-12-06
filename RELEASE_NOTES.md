@@ -1,5 +1,12 @@
 # Release notes
 
+## 4.8.1 – WashData in the room overview
+
+### WashData in the room overview
+
+- **Coming up**: the room shows when a running WashData program is done, e.g. "18:43 Dishwasher (Eco 50) done".
+- **What happened**: "Program started (WashData)" and "Program done (WashData)" with the device and program now show in the room overview too, not only on the Debug tab.
+
 ## 4.8.0 – WashData status and planning
 
 ### WashData: washing machine, dryer and dishwasher status
