@@ -2081,6 +2081,7 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
       .su-i { --mdc-icon-size: 20px; color: var(--secondary-text-color); flex: none; margin-top: 2px; } .su-row.now .su-i { color: var(--ea-sun, #f9a825); } .su-row.now .su-w { color: var(--primary-text-color); }
       .hc-prices { height: 56px; }
       .hc-days { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--divider-color, rgba(0,0,0,.12)); }
+      .hc-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
       @container (min-width: 900px) {
         .hc { display: grid; gap: 16px; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: stretch; }
         .hc > .hc-chips { align-self: start; }
@@ -4351,7 +4352,7 @@ return F`<div class="ea hc">
     ${g!=null?F`<span class="al-chip ea-chip ${back?`back`:`grid`}"><ha-icon icon="mdi:transmission-tower"></ha-icon>${back?V(`eo.chip_back`,e).replace(`{w}`,W(-g)):V(`eo.chip_grid`,e).replace(`{w}`,W(g))}</span>`:L}
     ${hasSun&&(n.solar_w??0)>0?F`<span class="al-chip ea-chip sun"><ha-icon icon="mdi:solar-power-variant"></ha-icon>${V(`eo.chip_sun`,e).replace(`{w}`,W(n.solar_w))}</span>`:L}
   </div>
-  ${houseCard}
+  <div class="hc-main">${houseCard}<slot name="links"></slot></div>
   <div class="hc-side">
     ${car?F`<div class="al-card hc-ev">
       <div class="ea-head"><span class="al-card-title">${V(`hc.ev`,e)}</span><button class="hc-more" aria-label=${V(`hc.ev_open`,e)} title=${V(`hc.ev_open`,e)} @click=${()=>go(`energy`)}><ha-icon icon="mdi:chevron-right"></ha-icon></button></div>
@@ -5344,7 +5345,7 @@ return F`
       ${this._enPick(V(`en.plug`,e),t.plug_sensor,s,e=>this._enSet({plug_sensor:e}))}
       <p class="hint">${V(`en.audi_hint`,e)}</p>
       <div class="al-goes"><span class="al-label">${V(`en.how`,e)}</span><span class="toggle-hint">${V(`en.how_text`,e).replace(/\{phase\}/g,n?t.charger_phase||`L1`:`L1`).replace(`{kw}`,String(t.charge_from_kw??1.2).replace(`.`,`,`))}${t.has_solar?` ${V(`en.how_gen`,e)}`:``}</span></div>`}
-_vacuumPerson(e){return(this.settings.vacuum_persons??this.settings.persons).includes(e)}_toggleVacuumPerson(e){let t=(this.settings.vacuum_persons??this.settings.persons).filter(e=>this.settings.persons.includes(e)),n=t.includes(e)?t.filter(t=>t!==e):[...t,e];this._emit({...this.settings,vacuum_persons:n})}_clockPerson(e){return(this.settings.clock_persons??this.settings.persons).includes(e)}_toggleClockPerson(e){let t=(this.settings.clock_persons??this.settings.persons).filter(e=>this.settings.persons.includes(e)),n=t.includes(e)?t.filter(t=>t!==e):[...t,e];this._emit({...this.settings,clock_persons:n})}_toggleLateHome(e){let t=this.settings.late_home_persons??[],n=t.includes(e)?t.filter(t=>t!==e):[...t,e];this._emit({...this.settings,late_home_persons:n})}_name(e){return this.hass.states[e]?.attributes.friendly_name??e}_togglePerson(e){let t=this.settings.persons.includes(e)?this.settings.persons.filter(t=>t!==e):[...this.settings.persons,e];this._emit({...this.settings,persons:t})}_emit(e){this.dispatchEvent(new CustomEvent(`settings-changed`,{detail:{settings:e},bubbles:!0,composed:!0}))}};q([z({attribute:!1})],J.prototype,`hass`,void 0),q([z({attribute:!1})],J.prototype,`narrow`,void 0),q([z({attribute:!1})],J.prototype,`settings`,void 0),q([z({attribute:!1})],J.prototype,`saveState`,void 0),q([z({attribute:!1})],J.prototype,`rooms`,void 0),q([z({attribute:!1})],J.prototype,`textDefaults`,void 0),q([z({attribute:!1})],J.prototype,`page`,void 0),q([B()],J.prototype,`_alTab`,void 0),q([B()],J.prototype,`_alStatus`,void 0),q([B()],J.prototype,`_alTested`,void 0),q([B()],J.prototype,`_announceText`,void 0),q([B()],J.prototype,`_txtOpen`,void 0),q([B()],J.prototype,`_grpOpen`,void 0),q([B()],J.prototype,`_openSlots`,void 0),q([B()],J.prototype,`_grpQ`,void 0),q([B()],J.prototype,`_txtPh`,void 0),q([B()],J.prototype,`_txtTesting`,void 0),q([B()],J.prototype,`_txtResult`,void 0),q([B()],J.prototype,`_announceResult`,void 0),J=q([ke(`vr-settings`)],J);var Dm=e=>{let t=!!e?.alarm_entity,n=e?.all_dim_mode;return n===`alarm`||n===`slots`?n===`slots`||t?n:`slots`:t&&e?.all_dim_follows_alarm!==!1?`alarm`:`slots`},Hv=e=>[`vacation`,`only`,`vacation_home`,`vacation_away`].includes(e),Hk=e=>e===`only`?`vacation`:e,Kt=`4.11.1`,Kv=e=>{let t=/^(\d+)\.(\d+)\.(\d+)(?:b(\d+))?/.exec(e??``);return t?[+t[1],+t[2],+t[3],t[4]===void 0?1/0:+t[4]]:[0,0,0,0]},Kc=(e,t)=>{let n=Kv(e),r=Kv(t);for(let e=0;e<4;e++)if(n[e]!==r[e])return n[e]<r[e]?-1:1;return 0},qt=class extends R{constructor(...e){super(...e),this.enabledPersons=[],this.links=[],this.phase=null}static{this.styles=[Me,o`
+_vacuumPerson(e){return(this.settings.vacuum_persons??this.settings.persons).includes(e)}_toggleVacuumPerson(e){let t=(this.settings.vacuum_persons??this.settings.persons).filter(e=>this.settings.persons.includes(e)),n=t.includes(e)?t.filter(t=>t!==e):[...t,e];this._emit({...this.settings,vacuum_persons:n})}_clockPerson(e){return(this.settings.clock_persons??this.settings.persons).includes(e)}_toggleClockPerson(e){let t=(this.settings.clock_persons??this.settings.persons).filter(e=>this.settings.persons.includes(e)),n=t.includes(e)?t.filter(t=>t!==e):[...t,e];this._emit({...this.settings,clock_persons:n})}_toggleLateHome(e){let t=this.settings.late_home_persons??[],n=t.includes(e)?t.filter(t=>t!==e):[...t,e];this._emit({...this.settings,late_home_persons:n})}_name(e){return this.hass.states[e]?.attributes.friendly_name??e}_togglePerson(e){let t=this.settings.persons.includes(e)?this.settings.persons.filter(t=>t!==e):[...this.settings.persons,e];this._emit({...this.settings,persons:t})}_emit(e){this.dispatchEvent(new CustomEvent(`settings-changed`,{detail:{settings:e},bubbles:!0,composed:!0}))}};q([z({attribute:!1})],J.prototype,`hass`,void 0),q([z({attribute:!1})],J.prototype,`narrow`,void 0),q([z({attribute:!1})],J.prototype,`settings`,void 0),q([z({attribute:!1})],J.prototype,`saveState`,void 0),q([z({attribute:!1})],J.prototype,`rooms`,void 0),q([z({attribute:!1})],J.prototype,`textDefaults`,void 0),q([z({attribute:!1})],J.prototype,`page`,void 0),q([B()],J.prototype,`_alTab`,void 0),q([B()],J.prototype,`_alStatus`,void 0),q([B()],J.prototype,`_alTested`,void 0),q([B()],J.prototype,`_announceText`,void 0),q([B()],J.prototype,`_txtOpen`,void 0),q([B()],J.prototype,`_grpOpen`,void 0),q([B()],J.prototype,`_openSlots`,void 0),q([B()],J.prototype,`_grpQ`,void 0),q([B()],J.prototype,`_txtPh`,void 0),q([B()],J.prototype,`_txtTesting`,void 0),q([B()],J.prototype,`_txtResult`,void 0),q([B()],J.prototype,`_announceResult`,void 0),J=q([ke(`vr-settings`)],J);var Dm=e=>{let t=!!e?.alarm_entity,n=e?.all_dim_mode;return n===`alarm`||n===`slots`?n===`slots`||t?n:`slots`:t&&e?.all_dim_follows_alarm!==!1?`alarm`:`slots`},Hv=e=>[`vacation`,`only`,`vacation_home`,`vacation_away`].includes(e),Hk=e=>e===`only`?`vacation`:e,Kt=`4.11.2`,Kv=e=>{let t=/^(\d+)\.(\d+)\.(\d+)(?:b(\d+))?/.exec(e??``);return t?[+t[1],+t[2],+t[3],t[4]===void 0?1/0:+t[4]]:[0,0,0,0]},Kc=(e,t)=>{let n=Kv(e),r=Kv(t);for(let e=0;e<4;e++)if(n[e]!==r[e])return n[e]<r[e]?-1:1;return 0},qt=class extends R{constructor(...e){super(...e),this.enabledPersons=[],this.links=[],this.phase=null}static{this.styles=[Me,o`
       :host {
         display: block;
         min-width: 0;
@@ -13647,6 +13648,7 @@ static{this.styles=[Me,o`
         color: var(--secondary-text-color);
       }
 
+      .overview-wrap.hc-links { margin: 0; }
       .overview-wrap {
         margin-bottom: var(--vr-space-5);
       }
@@ -14474,7 +14476,7 @@ static{this.styles=[Me,o`
             <small>${V(`panel.no_rooms_hint`,e)}</small>
           </div>
         `:F`
-          ${n.length>0?this._settings?.energy_enabled===!1?this._renderOverview(n):F`<vr-settings class="home-c" style="display:block;padding:0;margin-bottom:var(--vr-space-4, 16px)" .page=${`home`} .hass=${this.hass} .narrow=${this.narrow} .settings=${this._settings} .rooms=${n} .textDefaults=${this._config?.text_defaults??{}} @open-room=${e=>this._openRoom(e.detail.areaId)} @open-view=${e=>{this._planTab=e.detail.tab,this._view=e.detail.view}} @settings-changed=${e=>this._saveSettings(e.detail.settings)}></vr-settings>${this._renderOverview(n,!0)}`:L}
+          ${n.length>0?this._settings?.energy_enabled===!1?this._renderOverview(n):F`<vr-settings class="home-c" style="display:block;padding:0;margin-bottom:var(--vr-space-4, 16px)" .page=${`home`} .hass=${this.hass} .narrow=${this.narrow} .settings=${this._settings} .rooms=${n} .textDefaults=${this._config?.text_defaults??{}} @open-room=${e=>this._openRoom(e.detail.areaId)} @open-view=${e=>{this._planTab=e.detail.tab,this._view=e.detail.view}} @settings-changed=${e=>this._saveSettings(e.detail.settings)}>${this._renderOverview(n,!0)}</vr-settings>`:L}
           ${n.length>0?this._renderHomeTabs(n,o):F`
             <div class="placeholder">
               <ha-icon icon="mdi:eye-off-outline"></ha-icon>
@@ -14821,7 +14823,7 @@ static{this.styles=[Me,o`
           <span><span class="ov-kind motion"><ha-icon icon="mdi:motion-sensor"></ha-icon>${V(`overview.kind_motion`,t)}</span> ${V(`overview.kind_motion_hint`,t)}</span>
           ${u.some(e=>e.kind===`fan`)?F`<span><span class="ov-kind fan"><ha-icon icon="mdi:fan"></ha-icon>${V(`overview.kind_fan`,t)}</span> ${V(`overview.kind_fan_hint`,t)}</span>`:L}
         </div>
-      </div>`,h=e.length?Math.round(i.length/e.length*100):0;if(lo)return m===L?L:F`<section class="overview-wrap" aria-label=${V(`overview.linked`,t)}><div class="overview">${m}</div></section>`;return F`
+      </div>`,h=e.length?Math.round(i.length/e.length*100):0;if(lo)return m===L?L:F`<section class="overview-wrap hc-links" slot="links" aria-label=${V(`overview.linked`,t)}><div class="overview">${m}</div></section>`;return F`
       <section class="overview-wrap" aria-label=${V(`overview.title`,t)}>
         <div class="ov-top">
           <span class="ov-title">${V(`overview.lit`,t).replace(`{n}`,String(i.length)).replace(`{total}`,String(e.length))}</span>

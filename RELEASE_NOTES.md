@@ -1,5 +1,11 @@
 # Release notes
 
+## 4.11.2 – Linked card under Home now
+
+### Linked card higher on the home page
+
+- The **Linked** card now sits right under **Home now** in the left column, instead of at the bottom of the page below both columns. On phones it comes right after Home now.
+
 ## 4.11.1 – WashData in the room overview
 
 ### WashData in the room overview

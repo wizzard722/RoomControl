@@ -63,7 +63,9 @@ The user approved this layout; new screens and settings follow it.
    when there is room); energy rules with on/off switch, fold out, Bewerken →
    Rules tab via `open-view` detail `tab`; styles `.hb-*`), EV card,
    Today (folds out cost per day) and the Planning 24-hour chart
-   (`_renderPlanChart`); events `open-room` / `open-view`. With energy on
+   (`_renderPlanChart`); events `open-room` / `open-view`. The panel's
+   compact Linked card is slotted into the left column under Huis nu
+   (`slot="links"`, `.hc-main`). With energy on
    there are no tabs below it any more (`_renderHomeTabs` returns nothing);
    without energy the panel keeps the room cards.
 7. **Entity pickers**: always Home Assistant's own `ha-entity-picker`
