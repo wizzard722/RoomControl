@@ -137,6 +137,12 @@ follows these rules; when a rule's state changes, update the tier ADR and
   `planner.status()["solar_use"]` feeds the home card (`_renderSolarCard`,
   styles `.su-*`) and the binary sensor `good_moment`; settings
   `energy.solar_use` {min_w, notify} (card `_renderSolarUse`). Advice only.
+- **Unusual use** (`unusual.py`, Dec 2026): general setting "unusual" (card
+  `unusual` next to Device messages, `_renderUnusual`, texts `un.*`); checks
+  base load (energy_meter nights, kept 35 d), standby per device (daily
+  snapshot of device_learning standby) and unassigned use per hour
+  (energy_meter hours "rest"); one message per episode, mute per device;
+  sends through `DeviceWatch._send` (device_notify channels).
 - **Working agreement:** for a new request or problem, first give an
   analysis (what happens, where in the code) and a proposal (with options
   and a recommendation); build only after the user says so ("bouw").
