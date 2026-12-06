@@ -23,7 +23,7 @@ CONTROLLERS = (
     "memory", "clocks", "vacuums", "locks", "learn", "cover_memory", "device_learning", "device_watch",
     "offpay", "nordpool", "full_control", "smoke", "doorbells", "alarm", "lamp_sync", "room_switches",
     "energy", "planner", "energy_rules", "meter", "predict", "heating_ctl", "tags", "house_watch",
-    "departure", "walk", "unusual",
+    "departure", "walk", "unusual", "weekly",
 )
 LOG_LINES = 50
 

@@ -270,6 +270,40 @@
       "fans": {
         "name": "Ventilator"
       }
+    },
+    "binary_sensor": {
+      "good_moment": {
+        "name": "Goed moment voor stroom",
+        "state_attributes": {
+          "reason": {
+            "name": "Reden",
+            "state": {
+              "none": "Geen",
+              "sun": "Zon",
+              "negative": "Negatieve prijs",
+              "cheap": "Goedkope uren"
+            }
+          },
+          "surplus_w": {
+            "name": "Zonnestroom over"
+          },
+          "next_start": {
+            "name": "Volgende zonperiode vanaf"
+          },
+          "next_end": {
+            "name": "Volgende zonperiode tot"
+          },
+          "next_kw": {
+            "name": "Vermogen volgende zonperiode"
+          },
+          "sun_kwh": {
+            "name": "Zonne-energie over vandaag"
+          },
+          "advice": {
+            "name": "Startadvies"
+          }
+        }
+      }
     }
   },
   "exceptions": {

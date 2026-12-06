@@ -18,7 +18,8 @@
     },
     "binary_sensor": {
       "covers_open": { "default": "mdi:curtains-closed", "state": { "on": "mdi:curtains" } },
-      "room_motion": { "default": "mdi:motion-sensor-off", "state": { "on": "mdi:motion-sensor" } }
+      "room_motion": { "default": "mdi:motion-sensor-off", "state": { "on": "mdi:motion-sensor" } },
+      "good_moment": { "default": "mdi:solar-power-variant-outline", "state": { "on": "mdi:solar-power-variant" } }
     },
     "switch": {
       "dim": { "default": "mdi:brightness-4" },

@@ -270,6 +270,40 @@
       "fans": {
         "name": "Fan"
       }
+    },
+    "binary_sensor": {
+      "good_moment": {
+        "name": "Good moment to use power",
+        "state_attributes": {
+          "reason": {
+            "name": "Reason",
+            "state": {
+              "none": "None",
+              "sun": "Sun",
+              "negative": "Negative price",
+              "cheap": "Cheap hours"
+            }
+          },
+          "surplus_w": {
+            "name": "Solar power to spare"
+          },
+          "next_start": {
+            "name": "Next sun stretch from"
+          },
+          "next_end": {
+            "name": "Next sun stretch until"
+          },
+          "next_kw": {
+            "name": "Next sun stretch power"
+          },
+          "sun_kwh": {
+            "name": "Solar energy to spare today"
+          },
+          "advice": {
+            "name": "Start advice"
+          }
+        }
+      }
     }
   },
   "exceptions": {
