@@ -360,6 +360,25 @@ async def test_hand_learning_dusk_ramp_and_room_entity(hass: HomeAssistant, entr
     await hass.async_block_till_done()
     hass.states.async_set("binary_sensor.d", "off")
     await hass.async_block_till_done()
+    # the lamps went off by themselves and motion returns soon after: the grace is learned
+    learn = rc_data(hass)["learn"]
+    room._idle_off_at = dt_util.utcnow() - timedelta(seconds=40)  # noqa: SLF001
+    with patch.object(learn, "record_motion", return_value=True):
+        room._own_motion_seen(True)  # noqa: SLF001
+    room._own_motion_seen(False)  # noqa: SLF001
+    # a replay by the predictor's usual lamps
+    predictor = rc_data(hass)["predict"]
+    with patch.object(room, "_replay_active", return_value=True), patch.object(predictor, "replay_want", return_value=True), \
+         patch.object(learn, "replay_lamps", return_value=set()), patch.object(room, "_predict_on", return_value=True), patch.object(room, "_usual_lamps", return_value={"light.a"}):
+        room._replay_step()  # noqa: SLF001
+    with patch.object(room, "_replay_active", return_value=True), patch.object(predictor, "replay_want", return_value=False), patch.object(learn, "replay_lamps", return_value={"light.a"}), \
+         patch.object(room, "_predict_on", return_value=True):
+        room._replay_step()  # noqa: SLF001
+    with patch.object(room, "_replay_active", return_value=True), patch.object(room, "_predict_on", return_value=True), \
+         patch.object(predictor, "replay_want", side_effect=RuntimeError):
+        room._replay_step()  # noqa: SLF001
+    learn.room(area.id)["sessions"] = [["a", "b", ["light.a"]], ["a", "b", ["light.a", "light.b"]], ["a", "b"]]
+    assert room._usual_lamps(learn) == {"light.a", "light.b"}  # noqa: SLF001
     # the 1% mode: lamps burn at 1% and come back
     await room.async_set_dim(True)
     await hass.services.async_call("light", "turn_on", {"entity_id": entity_id, "brightness": 200}, blocking=True)
@@ -373,3 +392,25 @@ async def test_hand_learning_dusk_ramp_and_room_entity(hass: HomeAssistant, entr
     assert calls
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
+
+
+async def test_old_bundle_ids_are_renamed(hass: HomeAssistant, entry, area) -> None:
+    from homeassistant.helpers import entity_registry as er
+    from homeassistant.helpers.storage import Store
+
+    from custom_components.roomcontrol.const import DOMAIN, STORAGE_KEY, STORAGE_VERSION
+
+    for entity in ("light.a", "light.b", "light.c"):
+        hass.states.async_set(entity, "off", {"supported_color_modes": ["color_temp"]})
+    await Store(hass, STORAGE_VERSION, STORAGE_KEY).async_save({"rooms": [_room(area.id)], "settings": {}})
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    old = registry.async_get_or_create("light", DOMAIN, f"{DOMAIN}_{area.id}_group_g1", suggested_object_id="plafond",
+                                       original_name="Plafond", config_entry=entry)
+    mine = registry.async_get_or_create("light", DOMAIN, f"{DOMAIN}_{area.id}_group_g2", suggested_object_id="eigen_naam",
+                                        original_name="Sfeer", config_entry=entry)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert registry.async_get(old.entity_id) is None or old.entity_id.startswith("light.roomcontrol_")
+    assert registry.async_get("light.eigen_naam") is not None and mine
+    assert any(e.entity_id.startswith("light.roomcontrol_") for e in registry.entities.values() if e.platform == DOMAIN)
