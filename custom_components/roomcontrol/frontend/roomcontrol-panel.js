@@ -13469,7 +13469,11 @@ static{this.styles=[Me,o`
         align-items: center;
         flex-wrap: wrap;
         gap: var(--vr-space-2);
-        margin-bottom: var(--vr-space-4);
+        margin: 0 var(--vr-space-2) 0 0;
+      }
+      @media (max-width: 600px) {
+        .late-home { order: 5; flex-basis: 100%; }
+        .late-tt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
       }
 
       .late-title {
@@ -14264,6 +14268,7 @@ static{this.styles=[Me,o`
           ${V(`panel.title`,e)}
           <span class="version" title=${V(`panel.version`,e)}>v${this._config?.version??Kt}</span>
         </h1>
+        ${this._config?.rooms?.length?this._renderLateHome():L}
         ${s.length>0?F`
           <button
             class="hidden-btn ${c?`active`:``}"
@@ -14343,7 +14348,6 @@ static{this.styles=[Me,o`
             <small>${V(`panel.no_rooms_hint`,e)}</small>
           </div>
         `:F`
-          ${this._renderLateHome()}
           ${n.length>0?this._settings?.energy_enabled===!1?this._renderOverview(n):F`<vr-settings class="home-c" style="display:block;padding:0;margin-bottom:var(--vr-space-4, 16px)" .page=${`home`} .hass=${this.hass} .narrow=${this.narrow} .settings=${this._settings} .rooms=${n} .textDefaults=${this._config?.text_defaults??{}} @open-room=${e=>this._openRoom(e.detail.areaId)} @open-view=${e=>{this._planTab=e.detail.tab,this._view=e.detail.view}} @settings-changed=${e=>this._saveSettings(e.detail.settings)}></vr-settings>${this._renderOverview(n,!0)}`:L}
           ${n.length>0?this._renderHomeTabs(n,o):F`
             <div class="placeholder">
@@ -14611,7 +14615,7 @@ static{this.styles=[Me,o`
         </g>`})}
     </svg>`}_renderLateHome(){let e=this.hass.language,t=this._settings.late_home_persons??[];if(t.length===0)return L;let n=e=>Object.values(this.hass.states).find(t=>t.entity_id.startsWith(`switch.`)&&t.attributes.person===e);return F`
       <section class="late-home" aria-label=${V(`late.title`,e)}>
-        <span class="late-title"><ha-icon icon="mdi:home-clock-outline"></ha-icon>${V(`late.title`,e)}</span>
+        <span class="late-title" title=${V(`late.title`,e)}><ha-icon icon="mdi:home-clock-outline"></ha-icon><span class="late-tt">${V(`late.title`,e)}</span></span>
         ${t.map(t=>{let r=n(t),i=this.hass.states[t]?.attributes.friendly_name??t,a=this.hass.states[t]?.state===`home`,o=r?.state===`on`;return F`<button
             class="late-btn ${o?`on`:``}"
             aria-pressed=${o?`true`:`false`}
