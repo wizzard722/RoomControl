@@ -44,6 +44,7 @@ if TYPE_CHECKING:
     from .nordpool_prices import NordPoolPrices
     from .offpay import OffPay
     from .planner import Planner
+    from .washdata import WashData
     from .predict import Predictor
     from .room_switches import RoomSwitches
     from .smoke import SmokeManager
@@ -82,6 +83,7 @@ class RoomControlData(TypedDict, total=False):
     room_switches: RoomSwitches
     energy: Energy
     planner: Planner
+    washdata: WashData
     energy_rules: EnergyRules
     meter: EnergyMeter
     predict: Predictor

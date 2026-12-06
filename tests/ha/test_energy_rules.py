@@ -177,3 +177,23 @@ async def test_failures_and_car(hass: HomeAssistant, entry, area) -> None:
     with patch.object(rules, "run", side_effect=RuntimeError):
         rules._tick()
     assert rules._week("r1", now) == {"n": 0, "min": 0}
+
+
+async def test_program_running_not_cut_off(hass: HomeAssistant, entry, area) -> None:
+    """WashData says a program runs: a rule that wants the plug off loses to safety."""
+    rule = {"id": "r1", "name": "Uitstel", "template": "delay", "mode": "auto",
+            "params": {"entity": "switch.wm", "hours": 1,
+                       "ready": dt_util.as_local(dt_util.utcnow() - timedelta(minutes=2)).strftime("%H:%M")}}
+    rules = await _setup(hass, entry, area, [rule])
+    hass.states.async_set("switch.wm", "on")
+    rc_data(hass)["washdata"] = SimpleNamespace(  # type: ignore[typeddict-item]
+        devices=lambda: [{"key": f"{area.id}|switch:switch.wm", "running": True}])
+    now = dt_util.utcnow()
+    rows = [{"start": now + timedelta(hours=h), "end": now + timedelta(hours=h + 1), "price": 0.1 if h == 5 else 0.3}
+            for h in range(-1, 30)]
+    with patch("custom_components.roomcontrol.tariff.buy_now", return_value=0.3), \
+         patch("custom_components.roomcontrol.tariff.buy_rows", return_value=rows):
+        result = rules.run(now)
+    rc_data(hass).pop("washdata")
+    dev = next(d for d in result["devices"] if d["entity"] == "switch.wm")
+    assert dev["why"] == "program_running" and dev["want"] is True

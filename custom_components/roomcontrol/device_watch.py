@@ -166,6 +166,10 @@ class DeviceWatch:
             return
         if not self.watch(key).get("done") or not anyone_home(self.hass):
             return
+        from .washdata import get as washdata  # noqa: PLC0415
+
+        if (wd := washdata(self.hass)) is not None and key in wd.keys():
+            return  # WashData sees the end of the program better: washdata_done
         lang = _lang(self.hass)
         from .tariff import buy_now  # noqa: PLC0415
 
@@ -176,6 +180,26 @@ class DeviceWatch:
         if (price := buy_now(self.hass)) is not None:
             parts.append(f"€ {cycle['kwh'] * price:.2f}".replace(".", "," if lang == "nl" else "."))
         detail = f" ({' · '.join(parts)})"
+        name = self.learning.names.get(key, key)
+        self._send(key, "done", _TEXT[lang]["done"].format(name=name, detail=detail))
+
+    @callback
+    def washdata_done(self, key: str, run: dict[str, Any]) -> None:
+        """WashData saw a program end (and sends no message of its own)."""
+        from .const import energy_enabled  # noqa: PLC0415
+
+        if not energy_enabled(self.hass) or not self.watch(key).get("done") or not anyone_home(self.hass):
+            return
+        lang = _lang(self.hass)
+        from .tariff import buy_now  # noqa: PLC0415
+
+        comma = "," if lang == "nl" else "."
+        parts = [str(run["program"])] if run.get("program") else []
+        if isinstance(kwh := run.get("kwh"), (int, float)):
+            parts.append(f"{_num(kwh)} kWh".replace(".", comma))
+            if (price := buy_now(self.hass)) is not None:
+                parts.append(f"€ {kwh * price:.2f}".replace(".", comma))
+        detail = f" ({' · '.join(parts)})" if parts else ""
         name = self.learning.names.get(key, key)
         self._send(key, "done", _TEXT[lang]["done"].format(name=name, detail=detail))
 

@@ -430,6 +430,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomControlConfigEntry) 
     _data(hass)["energy"] = energy
     await energy.async_load()
     energy.start()
+    from .washdata import WashData  # noqa: PLC0415
+
+    washdata = WashData(hass)
+    _data(hass)["washdata"] = washdata
+    await washdata.async_load()
+    washdata.start()
     from .planner import Planner  # noqa: PLC0415
 
     planner = Planner(hass)
@@ -578,6 +584,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: RoomControlConfigEntry)
             energy.stop()
         if (planner := _data(hass).pop("planner", None)) is not None:
             planner.shutdown()
+        if (washdata := _data(hass).pop("washdata", None)) is not None:
+            washdata.shutdown()
         if (energy_rules := _data(hass).pop("energy_rules", None)) is not None:
             energy_rules.shutdown()
         if (battery := _data(hass).pop("battery", None)) is not None:

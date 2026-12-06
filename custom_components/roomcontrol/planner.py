@@ -223,7 +223,7 @@ class Planner:
                 kwh = kw * hours
             out.append({"key": sw["key"], "kind": kind, "name": sw["name"], "entity": sw["entity"],
                         "kw": round(kw, 3), "kwh": round(kwh, 2), "hours": round(hours, 2), "area": sw["area"],
-                        "meter": sw["meter"], "learn_key": sw["learn_key"]})
+                        "meter": sw["meter"], "learn_key": sw["learn_key"], "washdata": sw.get("washdata")})
         return out
 
     def switches(self) -> list[dict[str, Any]]:
@@ -240,6 +240,10 @@ class Planner:
         learners = getattr(getattr(offpay, "learning", None), "learners", {}) or {}
         out = []
         managed = managed_areas(hass)
+        from .washdata import get as washdata  # noqa: PLC0415
+
+        wd = washdata(hass)
+        wd_devs = {d["key"]: d for d in (wd.devices() if wd else []) if d["key"]}
         for room in rc_data(hass).get("rooms", []):
             area = room.get("area_id")
             if area not in managed:
@@ -264,11 +268,17 @@ class Planner:
                 minutes = sorted(c["min"] for c in cycles[-20:])
                 kwhs = sorted(c["kwh"] for c in cycles[-20:])
                 st = hass.states.get(entity)
+                task_hours = minutes[len(minutes) // 2] / 60 if minutes else None
+                task_kwh = kwhs[len(kwhs) // 2] if kwhs else None
+                wd_dev = wd_devs.get(f"{area}|switch:{entity}")
+                if wd_dev is not None:  # WashData knows the program's real duration and kWh
+                    task_hours = wd_dev["hours"] or task_hours
+                    task_kwh = wd_dev["kwh"] or task_kwh
                 out.append({"key": key, "entity": entity, "area": area, "learn_key": f"{area}|switch:{entity}",
                             "name": (st.attributes.get("friendly_name") if st else None) or entity,
                             "kw": watts / 1000, "meter": bool(part.get("sensor")),
-                            "task_hours": minutes[len(minutes) // 2] / 60 if minutes else None,
-                            "task_kwh": kwhs[len(kwhs) // 2] if kwhs else None,
+                            "task_hours": task_hours, "task_kwh": task_kwh,
+                            "washdata": wd_dev["entry_id"] if wd_dev else None,
                             "planned": bool(conf.get("planned"))})
         return out
 
@@ -708,6 +718,8 @@ class Planner:
                 if run["min"] % 15 == 0:
                     self._save()
                     self._planned_at = None
+            if not want and dev.get("washdata") and key != "car" and self._program_running(dev):
+                want = True  # WashData: a program is running, never cut it off
             if key in self._finishing:
                 if car_charging:
                     want = True
@@ -735,6 +747,12 @@ class Planner:
             self._switched[key] = now
             self.hass.async_create_task(self._switch(dev, want, ("sun" if plan["mode_used"] == "sun" and not in_block else "block")
                                                      if want else "wait"))
+
+    def _program_running(self, dev: dict[str, Any]) -> bool:
+        from .washdata import get as washdata  # noqa: PLC0415
+
+        wd = washdata(self.hass)
+        return wd is not None and wd.running(dev.get("learn_key"))
 
     def _release(self) -> None:
         """Energy management switched off: what RoomControl held off goes back on."""
@@ -780,6 +798,8 @@ class Planner:
             elif learner is not None and learner.data.get("cycles") and offpay is not None:
                 guess = "use" if _short_often(learner.data.get("cycles") or []) else \
                     {"warm": "warm", "task": "task"}.get(offpay.kind(sw["learn_key"])[0], "timer")
+            if sw.get("washdata"):
+                guess = "task"  # WashData follows it: a washing machine, dryer or dishwasher
             kind = guess or "timer"
             need = self.need(sw["key"], kind, sw["learn_key"])
             out.append({"key": sw["key"], "entity": sw["entity"], "area": sw["area"], "name": sw["name"],
@@ -802,6 +822,11 @@ class Planner:
         month = local.strftime("%Y-%m")
         runs = [r for r in self.runs if dt_util.as_local(dt_util.parse_datetime(r["at"]) or now).strftime("%Y-%m") == month]
         priced = [r for r in runs if r.get("cost") is not None and r.get("ref") is not None]
+        from .washdata import get as washdata  # noqa: PLC0415
+
+        wd = washdata(self.hass)
+        wd_list = wd.status() if wd else []
+        wd_by = {d["entry_id"]: d for d in wd_list}
         devices = []
         for plan in self.plans.values():
             dev = plan["device"]
@@ -809,7 +834,8 @@ class Planner:
                 "kind", "name", "entity", "kw", "kwh", "hours")}, "area": dev.get("area"), "meter": dev.get("meter"),
                 "watts_set": self._conf(dev["key"]).get("watts"),
                 "on": self._is_on(dev["entity"]) if dev.get("entity") else None,
-                "hours_set": self._conf(dev["key"]).get("hours"), "kwh_set": self._conf(dev["key"]).get("kwh")})
+                "hours_set": self._conf(dev["key"]).get("hours"), "kwh_set": self._conf(dev["key"]).get("kwh"),
+                "washdata": wd_by.get(dev.get("washdata") or "")})
         battery = None
         hb = rc_data(self.hass).get("battery")
         if hb is not None and hb.configured():
@@ -819,6 +845,7 @@ class Planner:
                            "blocks": [b for b in bst.get("blocks") or [] if b["action"] in ("charge", "discharge")]}
         return {
             "candidates": self._candidates(),
+            "washdata": wd_list,
             "battery": battery,
             "plan_on": cfg.get("plan_on") if cfg.get("plan_on") in PLAN_ON else "price",
             "co2_sensor": cfg.get("co2_sensor") or None,

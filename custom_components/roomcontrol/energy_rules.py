@@ -305,6 +305,14 @@ class EnergyRules:
             rows = []
         return {"surplus_kw": self._surplus_kw(), "price": price, "rows": rows}
 
+    def _program_running(self, entity: str) -> bool:
+        """WashData says a program is running on this switch: never cut it off."""
+        from .washdata import get as washdata  # noqa: PLC0415
+
+        wd = washdata(self.hass)
+        return wd is not None and any(d["running"] and str(d["key"] or "").endswith(f"|switch:{entity}")
+                                      for d in wd.devices())
+
     def _may_not_off(self, entity: str) -> bool:
         for room in rc_data(self.hass).get("rooms") or []:
             for sw in room.get("switches") or []:
@@ -409,6 +417,8 @@ class EnergyRules:
                 safety = {"want": None, "stop": True, "why": "unavailable"}
             elif self._may_not_off(entity) and any(e["want"] is False for e in rule_wants):
                 safety = {"want": True, "why": "may_not_off"}
+            elif any(e["want"] is False for e in rule_wants) and self._program_running(entity):
+                safety = {"want": True, "why": "program_running"}
             own_hold = next((r["guard"]["hold_min"] for r in rules if entity in targets(r) and r["mode"] == "auto"
                              and isinstance(r["guard"].get("hold_min"), (int, float))), None)
             layers: dict[str, Any] = {"safety": safety, "hand": self._hand(entity, now, hold if own_hold is None else own_hold), "limits": None,
