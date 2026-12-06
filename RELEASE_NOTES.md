@@ -1,5 +1,12 @@
 # Release notes
 
+## 4.11.5 – Grouped header
+
+### Header buttons in labelled groups
+
+- The home page header now groups its buttons, each group with a small label in the middle of a line above it: **Home later** (the person buttons), **House** (All dim, Hidden) and **Pages** (EV charging, Energy, Alarm, Layout, Settings). It is now clear that the person buttons belong to Home later, also on a phone, where the label used to be only an icon.
+- The page buttons are 36 px too, so every header button has the same height. On a phone each group gets its own row and its buttons share the width.
+
 ## 4.11.4 – Tidier header
 
 ### Header buttons the same height
