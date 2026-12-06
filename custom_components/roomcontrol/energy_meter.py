@@ -10,7 +10,8 @@ the room's energy sensor (kWh, for Home Assistant's Energy dashboard →
 Individual devices).
 
 Base load ("sluipverbruik"): each night 03:00–05:00 the house's average
-power and that of each metered part, the last 7 nights averaged.
+power and that of each metered part, the last 7 nights averaged (nights
+are kept NIGHTS_KEPT days for unusual.py).
 
 General setting "energy" → "fuse_a": the main fuse per phase (default 25 A),
 for the phase bars.
@@ -36,7 +37,8 @@ Energy → Overzicht 2: per day also
 - "hours": per local hour (24 values each) the house, taken from and
   returned to the grid and the solar panels, in kWh; hours from before
   RoomControl counted are filled in from Home Assistant's Energy dashboard
-  ("filled": those hours);
+  ("filled": those hours); "rest" is the unassigned use (house minus rooms
+  minus car) per hour, for unusual.py;
 - "parts": per room part ("<area>|<key>": a light bundle, switch or meter)
   kWh, minutes on (>= 1 W) and how often it went on ("n").
 "parts" and "filled" are kept PARTS_DAYS days, "hours" HOURS_DAYS days
@@ -67,7 +69,8 @@ VOLT = 230.0
 DEFAULT_FUSE = 25.0
 PARTS_DAYS = 8  # days that keep "parts" and "filled"
 HOURS_DAYS = 29  # days that keep "hours" (four full weeks + today)
-HOUR_KEYS = ("house", "grid_in", "grid_out", "solar", "car")
+HOUR_KEYS = ("house", "grid_in", "grid_out", "solar", "car", "rest")
+NIGHTS_KEPT = 35  # days of base-load nights (unusual.py compares the last nights with four weeks before)
 LIVE_MAX = 6  # Energy → Overview → "On now": devices shown one by one
 
 
@@ -243,7 +246,7 @@ class EnergyMeter:
         if solar:
             _add(day, "solar", sum(solar) / 1000 * hours)
         self._waste(day, rooms, hours, buy, now)
-        self._per_hour(day, local.hour, hours, house_w, detail, solar, car_w)
+        self._per_hour(day, local.hour, hours, house_w, detail, solar, car_w, rooms_w)
         self._per_part(day, rooms, hours, buy)
         self._per_outdoor(day, hours, buy, status)
         self._per_device(status, hours)
@@ -263,7 +266,7 @@ class EnergyMeter:
         if local.minute == 0 and local.second < 31:
             cutoff = (local - timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%d")
             self.days = {k: v for k, v in self.days.items() if k >= cutoff}
-            ncut = (local - timedelta(days=14)).strftime("%Y-%m-%d")
+            ncut = (local - timedelta(days=NIGHTS_KEPT)).strftime("%Y-%m-%d")
             self.nights = {k: v for k, v in self.nights.items() if k >= ncut}
             pcut = (local - timedelta(days=PARTS_DAYS)).strftime("%Y-%m-%d")
             hcut = (local - timedelta(days=HOURS_DAYS)).strftime("%Y-%m-%d")
@@ -318,7 +321,7 @@ class EnergyMeter:
 
     @staticmethod
     def _per_hour(day: dict[str, Any], hour: int, hours: float, house_w: float | None,
-                  detail: dict[str, Any], solar: list[Any], car_w: float = 0.0) -> None:
+                  detail: dict[str, Any], solar: list[Any], car_w: float = 0.0, rooms_w: float = 0.0) -> None:
         """kWh of this tick into the day's hour (car: the same charging watts as the day's "car")."""
         hrs = day.setdefault("hours", {})
         for k in HOUR_KEYS:
@@ -326,6 +329,7 @@ class EnergyMeter:
                 hrs[k] = [0.0] * 24
         if house_w is not None:
             hrs["house"][hour] = round(hrs["house"][hour] + house_w / 1000 * hours, 5)
+            hrs["rest"][hour] = round(hrs["rest"][hour] + max(0.0, house_w - rooms_w - car_w) / 1000 * hours, 5)
         used = [d.get("consumed") for d in detail.values()]
         if used and all(u is not None for u in used):
             hrs["grid_in"][hour] = round(hrs["grid_in"][hour] + sum(used) / 1000 * hours, 5)
