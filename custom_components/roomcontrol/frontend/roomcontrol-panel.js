@@ -1960,9 +1960,8 @@ var e=globalThis,t=e.ShadowRoot&&(e.ShadyCSS===void 0||e.ShadyCSS.nativeShadow)&
       .hc-days { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--divider-color, rgba(0,0,0,.12)); }
       @container (min-width: 900px) {
         .hc { display: grid; gap: 16px; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
-        .hc { grid-template-areas: "chips chips" "house side" "chart side"; grid-template-rows: auto auto 1fr; }
-        .hc > .hc-chips { grid-area: chips; } .hc > .hc-house { grid-area: house; } .hc > .hc-side { grid-area: side; } .hc > .hc-chart { grid-area: chart; } .hc > * { margin: 0; min-width: 0; }
-        .hc > .hc-house:only-child { grid-area: auto; grid-column: 1 / -1; }
+        .hc > .hc-chips { grid-column: 1 / -1; } .hc > * { margin: 0; min-width: 0; }
+        .hc > .hc-house:only-child { grid-column: 1 / -1; }
       }
       @container (min-width: 1500px) { .hc { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
 
@@ -4195,8 +4194,8 @@ return F`<div class="ea hc">
       ${house>0||src[2]>0?F`<span class="ea-src" aria-hidden="true">${src.map((v,i)=>v>0?F`<span class=${[`sun`,`grid`,`back`][i]} style="width:${(v/srcT*100).toFixed(1)}%"></span>`:L)}</span>`:L}
       ${this._hcDays?this._hcDaysChart():L}
     </div>
+    ${this._renderPlanChart(!1)}
   </div>
-  <div class="hc-chart">${this._renderPlanChart(!1)}</div>
 </div>`}_renderEnCost(){queueMicrotask(()=>{this._biFetch(),this._plFetch()});let e=this.hass.language,t=this._bi;if(!t||!t.month)return F`<div class="al-card"><p class="hint">${V(`dbg.loading`,e)}</p></div>`;
 let n=this.settings.energy?.bill??{},mName=new Date(`${t.month}-01T12:00:00`).toLocaleDateString(e,{month:`long`,year:`numeric`}),months=t.months??[],mi=months.indexOf(t.month),
 eur=v=>this._evEur(v),eur0=v=>`€ ${Math.round(v).toLocaleString(e)}`,nf=(v,d=1)=>Number(v??0).toLocaleString(e,{minimumFractionDigits:d,maximumFractionDigits:d}),
