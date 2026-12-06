@@ -450,18 +450,18 @@ class Predictor:
         slots_tl = []
         for q in range(96):
             t = start + timedelta(minutes=15 * q)
-            f = [self._slot(t), *home, *(["nobody"] if not home else [])]
+            feats: list[str] = [self._slot(t), *home, *(["nobody"] if not home else [])]
             in_slot = self.slot_on(area, t, guess=True)
             slots_tl.append(in_slot)
             if in_slot:
-                f.append("slot_on")
+                feats.append("slot_on")
             sun = self.hass.states.get("sun.sun")
             if sun is not None:
                 rising = dt_util.parse_datetime(str(sun.attributes.get("next_rising") or ""))
                 setting = dt_util.parse_datetime(str(sun.attributes.get("next_setting") or ""))
                 if rising and setting and self._dark_at(t, rising, setting):
-                    f.append("dark")
-            timeline.append(round(self._blend(room, day.p(f), in_slot, has_slots) * 100))
+                    feats.append("dark")
+            timeline.append(round(self._blend(room, day.p(feats), in_slot, has_slots) * 100))
         local = dt_util.as_local(now)
         ahead = []
         for h in range(1, 5):
@@ -516,4 +516,4 @@ class Predictor:
         if len(rest) < 3:
             return None
         rest.sort()
-        return round(rest[len(rest) // 2])
+        return int(round(rest[len(rest) // 2]))

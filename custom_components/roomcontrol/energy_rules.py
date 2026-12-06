@@ -102,17 +102,17 @@ def clean_rule(raw: Any) -> dict[str, Any] | None:
     if not isinstance(raw, dict) or raw.get("template") not in TEMPLATES:
         return None
     tpl = raw["template"]
-    given = raw.get("params") if isinstance(raw.get("params"), dict) else {}
+    given: dict[str, Any] = raw["params"] if isinstance(raw.get("params"), dict) else {}
     params = {**TEMPLATES[tpl], **{k: v for k, v in given.items() if k in TEMPLATES[tpl]}}
     if tpl == "negative_price":
         params["entities"] = [e for e in params.get("entities") or [] if isinstance(e, str) and e]
     mode = raw.get("mode") if raw.get("mode") in MODES else "advice"
     if mode == "auto" and tpl == "car_cheap":
         mode = "advice"  # the charging station cannot be switched
-    g = raw.get("guard") if isinstance(raw.get("guard"), dict) else {}
-    guard = {k: (_num(g.get(k), None) if k in g else v) for k, v in GUARD.items()}
+    g: dict[str, Any] = raw["guard"] if isinstance(raw.get("guard"), dict) else {}
+    guard: dict[str, Any] = {k: (_num(g.get(k), None) if k in g else v) for k, v in GUARD.items()}
     for k in ("min_on_min", "min_off_min", "max_switches_h"):
-        if guard[k] is None or guard[k] < 0:
+        if not isinstance(guard[k], (int, float)) or guard[k] < 0:
             guard[k] = GUARD[k]
     return {"id": str(raw.get("id") or new_id()), "name": str(raw.get("name") or tpl),
             "template": tpl, "mode": mode, "params": params, "guard": guard}
@@ -192,7 +192,7 @@ def evaluate(rule: dict[str, Any], ctx: dict[str, Any], state: dict[str, Any], n
     if tpl in ("delay", "car_cheap"):
         block = state.get("block")
         end = dt_util.parse_datetime(block["end"]) if isinstance(block, dict) and block.get("end") else None
-        if end is not None and end <= now:
+        if end is not None and end <= now and isinstance(block, dict):
             state["done"] = block["ready"]  # this window is done until its ready time
             state.pop("block", None)
             block = None
@@ -209,7 +209,7 @@ def evaluate(rule: dict[str, Any], ctx: dict[str, Any], state: dict[str, Any], n
                                       "avg": round(got["avg"], 4), "ready": (ready or got["end"]).isoformat()}
         start, end = dt_util.parse_datetime(block["start"]), dt_util.parse_datetime(block["end"])
         info = {"start": block["start"], "end": block["end"], "eur": block["avg"]}
-        if start <= now < end:
+        if start is not None and end is not None and start <= now < end:
             return {"want": True, "why": "in_block", **info}
         return {"want": False if tpl == "delay" else None, "why": "wait_block", **info}
     return {"want": None, "why": "unknown"}
@@ -254,9 +254,9 @@ class EnergyRules:
 
     async def async_load(self) -> None:
         data = await self._store.async_load() or {}
-        self.state = data.get("state") if isinstance(data.get("state"), dict) else {}
-        self.stats = data.get("stats") if isinstance(data.get("stats"), dict) else {}
-        self.held = data.get("held") if isinstance(data.get("held"), dict) else {}
+        self.state = data["state"] if isinstance(data.get("state"), dict) else {}
+        self.stats = data["stats"] if isinstance(data.get("stats"), dict) else {}
+        self.held = data["held"] if isinstance(data.get("held"), dict) else {}
 
     def _save(self) -> None:
         self._store.async_delay_save(lambda: {"state": self.state, "stats": self.stats, "held": self.held}, 30)
@@ -374,6 +374,7 @@ class EnergyRules:
             st = self.state.setdefault(r["id"], {})
             if st.get("day") != day:
                 st["day"], st["min_today"] = day, 0
+            res: dict[str, Any]
             if r["mode"] == "off" or not enabled:
                 res = {"want": None, "why": "off" if r["mode"] == "off" else "paused"}
             else:
@@ -410,7 +411,7 @@ class EnergyRules:
                 safety = {"want": True, "why": "may_not_off"}
             own_hold = next((r["guard"]["hold_min"] for r in rules if entity in targets(r) and r["mode"] == "auto"
                              and isinstance(r["guard"].get("hold_min"), (int, float))), None)
-            layers = {"safety": safety, "hand": self._hand(entity, now, hold if own_hold is None else own_hold), "limits": None,
+            layers: dict[str, Any] = {"safety": safety, "hand": self._hand(entity, now, hold if own_hold is None else own_hold), "limits": None,
                       "rules": entries, "planning": self._planning(entity)}
             win = arbitrate(entity, layers)
             win.update({"name": self._name(entity), "on": on})
@@ -568,8 +569,8 @@ class EnergyRules:
         from homeassistant.components import persistent_notification  # noqa: PLC0415
 
         nl = (self.hass.config.language or "en").startswith("nl")
-        start = dt_util.as_local(dt_util.parse_datetime(res["start"])).strftime("%H:%M")
-        end = dt_util.as_local(dt_util.parse_datetime(res["end"])).strftime("%H:%M")
+        start = dt_util.as_local(dt_util.parse_datetime(res["start"]) or dt_util.utcnow()).strftime("%H:%M")
+        end = dt_util.as_local(dt_util.parse_datetime(res["end"]) or dt_util.utcnow()).strftime("%H:%M")
         eur = res.get("eur")
         msg = (f"Nu is de goedkoopste tijd om de auto te laden: {start}–{end}" if nl
                else f"Now is the cheapest time to charge the car: {start}–{end}")

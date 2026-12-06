@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 import os
-from typing import Any
+from typing import Any, cast
 
 import voluptuous as vol
 
@@ -118,7 +118,7 @@ def _split_both_slots(data: RoomControlData) -> bool:
             holder[key] = new
             changed = True
 
-    for room in data.get("rooms", []):
+    for room in cast("list[Any]", data.get("rooms", [])):
         if not isinstance(room, dict):
             continue
         for group in room.get("groups", []) or []:

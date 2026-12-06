@@ -151,7 +151,7 @@ class DoorbellManager:
     @callback
     def _on_bell(self, event: Event[EventStateChangedData]) -> None:
         new, old = event.data.get("new_state"), event.data.get("old_state")
-        if not self._is_ring(old, new):
+        if new is None or not self._is_ring(old, new):
             return
         now = dt_util.utcnow()
         last = self._last_ring.get(new.entity_id)

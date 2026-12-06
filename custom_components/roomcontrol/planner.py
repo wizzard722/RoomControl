@@ -54,7 +54,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 import logging
-from typing import Any
+from typing import Any, cast
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
@@ -113,7 +113,7 @@ def _cups(data: dict[str, Any]) -> bool:
 def auto_of(conf: dict[str, Any]) -> bool:
     """Does RoomControl switch it? Old settings: mode cheap or sun."""
     if isinstance(conf.get("auto"), bool):
-        return conf["auto"]
+        return bool(conf["auto"])
     return conf.get("mode") in MODES
 
 
@@ -186,10 +186,10 @@ class Planner:
         battery = _num(cfg.get("battery_kwh"), 8.8)
         car = ((getattr(energy, "last_status", None) or {}).get("car") or {}) if energy else {}
         if car.get("soc_est") is not None:
-            return max(0.0, (100 - car["soc_est"]) / 100 * battery)
+            return float(max(0.0, (100 - car["soc_est"]) / 100 * battery))
         sessions = [s.get("kwh") for s in (getattr(energy, "sessions", None) or [])[-10:] if isinstance(s.get("kwh"), (int, float))]
         if sessions:
-            return sorted(sessions)[len(sessions) // 2]
+            return float(sorted(sessions)[len(sessions) // 2])
         return battery / 2
 
     def devices(self) -> list[dict[str, Any]]:
@@ -253,10 +253,10 @@ class Planner:
                 if not sw["may_off"]:
                     continue
                 key = f"sw:{entity}"
-                conf = plan.get(key) if isinstance(plan.get(key), dict) else {}
+                conf: dict[str, Any] = cast("dict[str, Any]", plan.get(key)) if isinstance(plan.get(key), dict) else {}
                 part = parts.get(f"switch:{entity}") or {}
                 learner = learners.get(f"{area}|switch:{entity}")
-                data = learner.data if learner else {}
+                data: dict[str, Any] = (learner.data if learner else None) or {}
                 power_conf = ((room.get("power") or {}).get(f"switch:{entity}") or {})
                 watts = (_num(conf.get("watts"), 0.0) or _num(data.get("run_w"), 0.0)
                          or _num(power_conf.get("watts"), 0.0) or 1000.0)
@@ -413,7 +413,7 @@ class Planner:
         back = [d.get("produced") or 0 for d in detail.values()]
         if any(u is None for u in used):
             return None
-        return sum(back) - sum(used)
+        return float(sum(back) - sum(used))
 
     def _plan_one(self, dev: dict[str, Any], now: datetime) -> dict[str, Any]:
         from .ev import avg_over, cheapest  # noqa: PLC0415
@@ -800,7 +800,7 @@ class Planner:
         rows = self.quarters(now + timedelta(hours=24))
         local = dt_util.as_local(now)
         month = local.strftime("%Y-%m")
-        runs = [r for r in self.runs if dt_util.as_local(dt_util.parse_datetime(r["at"])).strftime("%Y-%m") == month]
+        runs = [r for r in self.runs if dt_util.as_local(dt_util.parse_datetime(r["at"]) or now).strftime("%Y-%m") == month]
         priced = [r for r in runs if r.get("cost") is not None and r.get("ref") is not None]
         devices = []
         for plan in self.plans.values():

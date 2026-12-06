@@ -91,7 +91,7 @@ def predict(firsts: dict[date, int], use: dict[str, Any] | None = None, which: s
     first_day = min(seen) if seen else today
     days = max(0, (today - first_day).days)
     per = [[q for d, q in firsts.items() if d.weekday() == wd] for wd in range(7)]
-    week = []
+    week: list[dict[str, Any]] = []
     for wd in range(7):
         group = range(5) if wd < 5 else range(5, 7)
         pooled = [q for g in group for q in per[g]]
@@ -137,7 +137,7 @@ def next_need(week: list[dict[str, Any]], now: datetime, fallback_q: int = DEFAU
         day = (local + timedelta(days=i)).date()
         w = week[day.weekday()] if week else {"q": None, "learned": False}
         q = w["q"] if w.get("q") is not None else fallback_q
-        at = dt_util.start_of_local_day(day) + timedelta(minutes=15 * q)
+        at = dt_util.start_of_local_day(day) + timedelta(minutes=15 * (q or 0))
         if at > local:
             return dt_util.as_utc(at), bool(w.get("learned"))
     return now + timedelta(days=1), False

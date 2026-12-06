@@ -46,7 +46,7 @@ from datetime import datetime, timedelta
 import logging
 from typing import Any
 
-from homeassistant.components.media_player import MediaPlayerEntityFeature
+from homeassistant.components.media_player.const import MediaPlayerEntityFeature
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send

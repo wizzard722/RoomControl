@@ -182,8 +182,9 @@ class WalkModel:
                     dirs.append({"from": prev, "to": to, "band": band, "n": n, "k": k,
                                  "pct": round(100 * k / n) if n else None})
         dirs.sort(key=lambda d: (-(d["pct"] or 0), d["band"]))
-        return {"out": out, "into": into, "dirs": dirs[:12],
+        result: dict[str, Any] = {"out": out, "into": into, "dirs": dirs[:12],
                 "entries": sum(self.n.get(area, {}).values()), "stats": self.stats.get(area, {})}
+        return result
 
     def forget(self, area: str | None = None) -> None:
         if area is None:
@@ -317,7 +318,7 @@ class Walk:
                 continue
             chance, n, directed = found
             minimum = cfg.get("min") if isinstance(cfg.get("min"), (int, float)) else DEFAULT_MIN
-            if chance * 100 < minimum:
+            if chance * 100 < (minimum or 0):
                 continue
             self.light_ahead(to, area, round(chance * 100), "direction" if directed else "route", prev)
 
@@ -358,7 +359,8 @@ class Walk:
         if self.model.booted or not self._sensor_room:
             return
         try:
-            from homeassistant.components.recorder import get_instance, history  # noqa: PLC0415
+            from homeassistant.components.recorder import history
+            from homeassistant.helpers.recorder import get_instance  # noqa: PLC0415
 
             end = dt_util.utcnow()
             start = end - timedelta(days=BOOT_DAYS)

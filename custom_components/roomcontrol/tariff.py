@@ -129,7 +129,7 @@ def sensor_rows(hass: HomeAssistant, sensor: str) -> list[dict[str, Any]]:
 def _at(rows: list[dict[str, Any]], when: datetime) -> float | None:
     for r in rows:
         if r["start"] <= when < r["end"]:
-            return r["price"]
+            return float(r["price"])
     return None
 
 

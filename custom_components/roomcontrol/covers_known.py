@@ -41,7 +41,7 @@ class CoverMemory:
 
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
-        self._store: Store = Store(hass, 1, STORAGE_KEY)
+        self._store: Store[Any] = Store(hass, 1, STORAGE_KEY)
         self.known: dict[str, dict[str, Any]] = {}
         self._unsub: CALLBACK_TYPE | None = None
 
@@ -62,7 +62,7 @@ class CoverMemory:
     @staticmethod
     @callback
     def _is_cover(event_data: Any) -> bool:
-        return event_data.get("domain") == "cover"
+        return bool(event_data.get("domain") == "cover")
 
     @callback
     def _on_call(self, event: Event) -> None:
@@ -79,7 +79,7 @@ class CoverMemory:
         reversed_ = inverted_covers(self.hass)
         changed = False
         for entity_id in ids:
-            new = self._after(entity_id, service, data, entity_id in reversed_)
+            new = self._after(entity_id, str(service), data, entity_id in reversed_)
             if new is not None:
                 self.known[entity_id] = new
                 changed = True

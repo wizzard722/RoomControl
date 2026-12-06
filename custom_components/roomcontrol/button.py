@@ -134,7 +134,13 @@ class LockAllButton(RoomEntity, ButtonEntity):
 
         unsub: list[Any] = []
         _follow()
-        self.async_on_remove(lambda: [u() for u in unsub] and None)
+        
+        @callback
+        def _unsub_all() -> None:
+            for u in unsub:
+                u()
+
+        self.async_on_remove(_unsub_all)
         self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CONFIG_UPDATED, _follow))
 
     async def async_press(self) -> None:

@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     from .alarm_auto import AlarmAutomation
     from .battery import HomeBattery
     from .clocks import ClockManager
+    from .debug_log import DebugBuffer
     from .control import FullControl
     from .covers_known import CoverMemory
     from .departure import Departure
@@ -104,6 +105,7 @@ class RoomControlData(TypedDict, total=False):
     fan_applied: dict[FanKey, int]
     fan_cmd_at: dict[FanKey, datetime]
     fan_reverts: dict[FanKey, list[datetime]]
+    house_debug: DebugBuffer
     fan_activity: dict[FanKey, Any]
     arrive_active: set[str]
     vacation_switch: Any

@@ -16,6 +16,7 @@ moment: which rules applied and which one decided (see light._rules_for).
 """
 from __future__ import annotations
 
+from collections.abc import Iterator
 from datetime import timedelta
 from typing import Any
 
@@ -115,7 +116,7 @@ class DebugBuffer:
         self._prune()
         self._save()
 
-    def __iter__(self):  # noqa: ANN204
+    def __iter__(self) -> Iterator[Any]:
         return iter(self.entries)
 
     def __len__(self) -> int:

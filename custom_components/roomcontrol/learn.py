@@ -61,7 +61,8 @@ class LearnStore:
         self._store.async_delay_save(lambda: self._data, SAVE_DELAY)
 
     def room(self, area_id: str) -> dict[str, Any]:
-        return self._data["rooms"].setdefault(area_id, {})
+        room: dict[str, Any] = self._data["rooms"].setdefault(area_id, {})
+        return room
 
     @callback
     def forget(self, area_id: str, what: str) -> None:

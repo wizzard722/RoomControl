@@ -207,9 +207,9 @@ def _now_for(hass: HomeAssistant, opt: str) -> list[dict[str, Any]]:  # noqa: C9
         if (on := _switch_on(hass, f"{DOMAIN}_all_dim")) is not None:
             out.append(_chip("hdbg.n_dim_on" if on else "hdbg.n_dim_off", "on" if on else ""))
     elif opt == "smoke" and (smoke := data.get("smoke")) is not None:
-        st = smoke.status()
-        out.append(_chip("hdbg.n_smoke_on" if st.get("active") else "hdbg.n_smoke_off",
-                         "alarm" if st.get("active") else "green", since=st.get("since")))
+        smoke_st = smoke.status()
+        out.append(_chip("hdbg.n_smoke_on" if smoke_st.get("active") else "hdbg.n_smoke_off",
+                         "alarm" if smoke_st.get("active") else "green", since=smoke_st.get("since")))
     elif opt == "heating":
         from .heating import general_cfg, schedule_name, selector_value  # noqa: PLC0415
 
@@ -232,10 +232,10 @@ def _now_for(hass: HomeAssistant, opt: str) -> list[dict[str, Any]]:  # noqa: C9
             out.append(_chip("hdbg.n_vac_next", "", at=min(nexts).isoformat()))
     elif opt == "ev" and (energy := data.get("energy")) is not None:
         try:
-            st = energy.status()
+            ev_st: dict[str, Any] = energy.status()
         except Exception:  # noqa: BLE001
-            st = {}
-        ev = st.get("car") if isinstance(st.get("car"), dict) else {}
+            ev_st = {}
+        ev = ev_st.get("car") if isinstance(ev_st.get("car"), dict) else {}
         if not ev:
             return out
         charging = bool(ev.get("charging"))
@@ -252,11 +252,11 @@ def _now_for(hass: HomeAssistant, opt: str) -> list[dict[str, Any]]:  # noqa: C9
             out.append(_chip("hdbg.n_price", "", eur=round(price, 3)))
     elif opt == "plan" and (planner := data.get("planner")) is not None:
         try:
-            st = planner.status()
+            plan_st: dict[str, Any] = planner.status()
         except Exception:  # noqa: BLE001
-            st = {}
-        on = [d for d in (st.get("devices") or []) if isinstance(d, dict) and d.get("on")]
-        out.append(_chip("hdbg.n_plan_on" if on else "hdbg.n_plan_idle", "on" if on else "", n=len(on)))
+            plan_st = {}
+        running = [d for d in (plan_st.get("devices") or []) if isinstance(d, dict) and d.get("on")]
+        out.append(_chip("hdbg.n_plan_on" if running else "hdbg.n_plan_idle", "on" if running else "", n=len(running)))
     elif opt == "rules" and (rules := data.get("energy_rules")) is not None:
         last = rules.last or {}
         active = [r for r in last.get("rules") or [] if r.get("want") is True]
@@ -286,7 +286,9 @@ def house_debug(hass: HomeAssistant, page: str | None, day: int | None, item: st
     opts = PAGES.get(page or "", OPTIONS)
     keys = {f"opt:{o}" for o in opts}
     buf = house_log(hass)
-    mine = lambda e: bool(keys & set(e.get("items") or []))  # noqa: E731
+    def mine(e: dict[str, Any]) -> bool:
+        return bool(keys & set(e.get("items") or []))
+
     result: dict[str, Any] = {"now": house_now(hass, opts if not item else [item.split(":", 1)[-1]]), "upcoming": []}
     if day is None:
         result["entries"] = [e for e in buf.newest(0) if mine(e)][:limit]

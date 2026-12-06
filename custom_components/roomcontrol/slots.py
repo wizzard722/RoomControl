@@ -49,12 +49,12 @@ def slot_part(slot: dict[str, Any], now: datetime, phase: str, sun_down: bool) -
         if e_min is None:
             return None
         crosses = e_min <= s_min if s_type == "time" else e_min < 12 * 60
-    if today in days and started and (crosses or t < e_min):
+    if today in days and started and (crosses or e_min is None or t < e_min):
         return "today"
     if yesterday in days and crosses:  # yesterday's slot running into today
         if e_type == "sunrise":
             return "carry" if t < 12 * 60 and sun_down else None
-        return "carry" if t < e_min else None
+        return "carry" if e_min is not None and t < e_min else None
     return None
 
 

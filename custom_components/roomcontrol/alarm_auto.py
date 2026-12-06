@@ -191,7 +191,7 @@ class AlarmAutomation:
         self._rearm_who: list[str] = []
         self._away_at: Any = None
         self._fail_timer: CALLBACK_TYPE | None = None
-        self._loop: asyncio.Task | None = None
+        self._loop: asyncio.Task[None] | None = None
 
     # ── config ─────────────────────────────────────────────────────────────
 
@@ -203,7 +203,8 @@ class AlarmAutomation:
         return rc_data(self.hass).get("settings", {}).get(SETTING_ALARM_ENTITY) or None
 
     def state(self) -> str | None:
-        st = self.hass.states.get(self.panel()) if self.panel() else None
+        panel = self.panel()
+        st = self.hass.states.get(panel) if panel else None
         return st.state if st is not None else None
 
     def persons(self) -> list[str]:
@@ -231,7 +232,8 @@ class AlarmAutomation:
             return None
         if value is None:
             return None
-        unit = (st.attributes.get("unit_of_measurement") or "km").lower()
+        unit = (st.attributes.get("unit_of_measurement") if st is not None else None) or "km"
+        unit = str(unit).lower()
         return value / 1000 if unit == "m" else value * 1.609344 if unit in ("mi", "miles") else value
 
     def auto_distance_sensor(self, person: str) -> str | None:
@@ -305,8 +307,8 @@ class AlarmAutomation:
     @callback
     def _sync(self, *_: Any) -> None:
         cfg = self.cfg()
-        ids = [self.panel(), *self.persons(), *self.distance_sensors().values()]
-        ids = tuple(sorted({i for i in ids if i}))
+        found = [self.panel(), *self.persons(), *self.distance_sensors().values()]
+        ids = tuple(sorted({i for i in found if i}))
         if ids != self._tracked:
             if self._track:
                 self._track()
@@ -384,7 +386,7 @@ class AlarmAutomation:
         if self._rearm_timer is not None:
             return  # someone just came home: the slot's state comes back after the grace
         if target:
-            self.hass.async_create_task(self.set_state(target, f"slot:{slot.get('name') or ''}"))
+            self.hass.async_create_task(self.set_state(target, f"slot:{(slot or {}).get('name') or ''}"))
         elif self.cfg().get("outside", "disarm") == "disarm" and self.state() in ARMED:
             # The last time slot ended. Someone home: disarmed, if the alarm is
             # still in the slot's state (a state set by hand meanwhile stays).
@@ -858,8 +860,8 @@ class AlarmAutomation:
         if self._rearm_timer is not None and self._rearm_at is not None:
             if self.arrive_lights() and self.arrive_lights_go_off():
                 add(self._rearm_at, "arrive_lights_off", "", None)
-            if slot := self.slot_now():
-                add(self._rearm_at, "rearm", slot.get("name") or "", slot.get("state"))
+            if now_slot := self.slot_now():
+                add(self._rearm_at, "rearm", now_slot.get("name") or "", now_slot.get("state"))
         events.sort(key=lambda e: e[0])
         seen: set[tuple[str, str, str]] = set()
         out = []

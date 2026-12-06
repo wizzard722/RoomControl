@@ -135,9 +135,9 @@ def _matches(hass: HomeAssistant, state: State, wanted: dict[str, Any]) -> bool:
         if "position" in wanted:
             return known["position"] is None or abs(known["position"] - wanted["position"]) <= POSITION_TOLERANCE
         if wanted.get("cover") == "open":
-            return known["state"] != CLOSED
+            return bool(known["state"] != CLOSED)
         if wanted.get("cover") == "closed":
-            return known["state"] == CLOSED
+            return bool(known["state"] == CLOSED)
         return True
     if "position" in wanted:
         have = state.attributes.get("current_position")
@@ -177,6 +177,7 @@ class FullControl:
         self._room_of: dict[str, str] = {}
         self._unsub_states: CALLBACK_TYPE | None = None
         self._unsub_signal: CALLBACK_TYPE | None = None
+        self._unsub_memory: CALLBACK_TYPE | None = None
         self._rechecks: dict[str, CALLBACK_TYPE] = {}
         self._reverts: dict[str, list[datetime]] = {}
 
@@ -206,7 +207,7 @@ class FullControl:
 
     @callback
     def stop(self) -> None:
-        if getattr(self, "_unsub_memory", None):
+        if self._unsub_memory is not None:
             self._unsub_memory()
             self._unsub_memory = None
         if self._unsub_signal:

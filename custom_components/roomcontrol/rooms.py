@@ -128,7 +128,7 @@ def supports_kelvin(hass: HomeAssistant, entity_id: str) -> bool:
     """True if the light can take a colour temperature (directly or via colour)."""
     state = hass.states.get(entity_id)
     modes = state.attributes.get("supported_color_modes") if state else None
-    return bool(modes) and any(str(m) in KELVIN_COLOR_MODES for m in modes)
+    return bool(modes) and any(str(m) in KELVIN_COLOR_MODES for m in (modes or ()))
 
 
 @callback
@@ -404,7 +404,7 @@ def motion_group(hass: HomeAssistant, area_id: str) -> list[str]:
     if mine is None:
         return group
     rank = {f: i for i, f in enumerate(sorted({f for f in floors.values() if f is not None}))}
-    return [a for a in group if floors[a] is None or abs(rank[floors[a]] - rank[mine]) <= 1]
+    return [a for a in group if (fa := floors[a]) is None or abs(rank[fa] - rank[mine]) <= 1]
 
 
 @callback
@@ -426,7 +426,7 @@ def cover_state(hass: HomeAssistant, state: Any) -> str:
         state.attributes.get("current_position"), (int, float)
     ):
         return swap_cover(state.state)
-    return state.state
+    return str(state.state)
 
 
 def swap_cover(value: str) -> str:

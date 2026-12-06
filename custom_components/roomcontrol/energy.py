@@ -156,7 +156,7 @@ def _kwh(hass: HomeAssistant, entity: str | None) -> float | None:
         return None
     if value is None:
         return None
-    unit = str(st.attributes.get("unit_of_measurement") or "kWh").lower()
+    unit = str(st.attributes.get("unit_of_measurement") or "kWh").lower() if st is not None else "kwh"
     return value / 1000 if unit == "wh" else value
 
 
@@ -195,8 +195,7 @@ def room_parts(hass: HomeAssistant, room: dict[str, Any]) -> list[dict[str, Any]
         elif conf.get("sensor") and not fixed:
             watts, source = _watts(hass, conf["sensor"]), "sensor"
         else:
-            on = [hass.states.get(e) for e in lamps]
-            on = [s for s in on if s is not None and s.state == STATE_ON]
+            on = [s for s in (hass.states.get(e) for e in lamps) if s is not None and s.state == STATE_ON]
             level = (sum((s.attributes.get("brightness") or 255) for s in on) / (255 * len(on))) if on else 0
             watts, source = (_num(conf.get("watts"), 0) * level if on else 0.0), "watts"
         energy = energy_sensors(hass, conf, lamps)
@@ -220,12 +219,12 @@ def room_parts(hass: HomeAssistant, room: dict[str, Any]) -> list[dict[str, Any]
             watts, source = (_num(conf.get("watts"), 0) if st is not None and st.state == STATE_ON else 0.0), "watts"
         st = hass.states.get(sw["entity_id"])
         energy = energy_sensors(hass, conf, [sw["entity_id"]])
-        kwh = _kwh(hass, energy.get(sw["entity_id"]))
+        sw_kwh = _kwh(hass, energy.get(sw["entity_id"]))
         out.append({"key": key, "kind": "switch",
                     "name": (st.attributes.get("friendly_name") if st else None) or sw["entity_id"],
                     "watts": watts, "source": source, "auto": auto,
                     "sensor": sensor if sensor and sensor != "none" and not fixed else None,
-                    "energy": energy, "kwh": None if kwh is None else round(kwh, 3)})
+                    "energy": energy, "kwh": None if sw_kwh is None else round(sw_kwh, 3)})
     out += room_meters(hass, room, out)
     return out
 
@@ -349,14 +348,14 @@ def room_meters(hass: HomeAssistant, room: dict[str, Any], parts: list[dict[str,
         e_sensor = conf.get("energy_sensor") or (sorted(group["kwh"])[0] if group["kwh"] else None)
         w_sensor = None if w_sensor == "none" else w_sensor
         e_sensor = None if e_sensor == "none" else e_sensor
-        kwh = _kwh(hass, e_sensor)
+        m_kwh = _kwh(hass, e_sensor)
         out.append({"key": key, "kind": "meter", "name": (conf.get("name") or "").strip() or group["name"],
                     "found_name": group["name"], "hidden": bool(conf.get("hidden")), "added": bool(group.get("added")),
                     # No power sensor (only kWh): unknown, it can't be subtracted.
                     "watts": None if conf.get("hidden") or not w_sensor else _watts(hass, w_sensor),
                     "no_power": not w_sensor,
                     "source": "sensor", "auto": not conf.get("sensor"), "sensor": w_sensor,
-                    "energy_sensor": e_sensor, "kwh": None if kwh is None else round(kwh, 3),
+                    "energy_sensor": e_sensor, "kwh": None if m_kwh is None else round(m_kwh, 3),
                     "w_options": sorted(group["w"]), "kwh_options": sorted(group["kwh"])})
     return out
 
@@ -527,7 +526,7 @@ class Energy:
                 from .house_debug import hlog  # noqa: PLC0415
 
                 hlog(self.hass, "ev", "on", "ev_charging", why=f"ev_{car.get('why') or status.get('why') or 'power'}",
-                     names=[car.get("name")] if car.get("name") else None, kw=car.get("kw"), soc=soc)
+                     names=[str(car["name"])] if car.get("name") else None, kw=car.get("kw"), soc=soc)
                 self.charging_since, self.charged_kwh, self.cost, self.priced = now, 0.0, 0.0, False
                 self.grid_kwh = self.solar_kwh = self.saved = 0.0
                 self.soc_from = soc
@@ -580,7 +579,7 @@ class Energy:
         # Enphase's "Net Power Consumption") with no separate "returned" sensor;
         # without solar the house's import always covers the car: all grid.
         net_kw = (sum(used) - sum(b or 0 for b in back)) / 1000  # the house's import from the grid now
-        return min(kwh, max(0.0, net_kw) * hours)
+        return float(min(kwh, max(0.0, net_kw) * hours))
 
     def _debug(self, cfg: dict[str, Any], phase: str, phase_w: Any, on_phase: list[tuple[str, float]],
                est_kw: Any, from_kw: float, car_says: Any, plugged: Any, soc: Any) -> dict[str, Any]:
@@ -802,25 +801,25 @@ class Energy:
         # A short peak (an oven or kettle heating up, a meter that reports a
         # little later than the phase sensor) is not the car: the estimate has
         # to stay over the limit for CHARGE_CONFIRM before a session starts.
-        by_power = above and (self.charging_since is not None or now - self._above_since >= CHARGE_CONFIRM)
+        by_power = above and (self.charging_since is not None or (self._above_since is not None and now - self._above_since >= CHARGE_CONFIRM))
         charging = by_power or charging_state is True
         why = ("power" if by_power else "car") if charging else (
             "no_phase_sensor" if phase_w is None else "confirming" if above else "below_limit")
         if charging and plugged is False and charging_state is not True:
             # The charging cable is not connected: something else draws the power.
             charging, why = False, "unplugged"
-        battery = _num(cfg.get("battery_kwh"), 8.8)
+        car_kwh = _num(cfg.get("battery_kwh"), 8.8)
         # Charging: the estimate when it is plausible, else the charger's maximum.
         kw = (est_kw if est_kw is not None and est_kw >= from_kw else _num(cfg.get("charger_max_kw"), 3.7)) if charging else 0.0
         # The battery level now: the car's last reading plus what went in since
         # (charging losses of about 10% left out).
         soc_est = None
         if soc is not None:
-            soc_est = round(min(100.0, soc + self.kwh_since_soc * CHARGE_EFFICIENCY / battery * 100), 1) if battery else soc
+            soc_est = round(min(100.0, soc + self.kwh_since_soc * CHARGE_EFFICIENCY / car_kwh * 100), 1) if car_kwh else soc
         soc_at = st.last_updated.isoformat() if (st := hass.states.get(cfg.get("soc_sensor") or "")) is not None else None
         full_at = None
         if charging and soc_est is not None and kw:
-            hours = max(0.0, (100 - soc_est) / 100 * battery / kw)
+            hours = max(0.0, (100 - soc_est) / 100 * car_kwh / kw)
             full_at = (dt_util.now() + timedelta(hours=hours)).isoformat()
         out["car"] = {
             "name": (cfg.get("car_name") or "").strip(),
@@ -828,9 +827,9 @@ class Energy:
             "charging": bool(charging), "kw": round(kw, 2) if kw else 0.0,
             "estimate_kw": None if est_kw is None else round(est_kw, 2),
             "from_sensor": charging_state is not None,
-            "soc": soc, "battery_kwh": battery, "soc_est": soc_est, "soc_at": soc_at,
+            "soc": soc, "battery_kwh": car_kwh, "soc_est": soc_est, "soc_at": soc_at,
             "kwh_since_soc": round(self.kwh_since_soc, 2),
-            "kwh": None if soc_est is None else round(soc_est / 100 * battery, 1),
+            "kwh": None if soc_est is None else round(soc_est / 100 * car_kwh, 1),
             "plugged": plugged, "full_at": full_at,
             "since": self.charging_since.isoformat() if self.charging_since else None,
             "charged_kwh": round(self.charged_kwh, 1) if self.charging_since else None,

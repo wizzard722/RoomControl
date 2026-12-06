@@ -349,7 +349,7 @@ class SmokeManager:
                     problem = text(self.hass, "smoke_offline", name=name, hours=OFFLINE_HOURS)
             elif (battery := battery_entity(self.hass, detector)) and (bst := self.hass.states.get(battery)):
                 low = bst.state == "on" if battery.startswith("binary_sensor.") else (
-                    _number(bst.state) is not None and _number(bst.state) < BATTERY_LOW
+                    (lvl := _number(bst.state)) is not None and lvl < BATTERY_LOW
                 )
                 if low:
                     problem = text(self.hass, "smoke_battery", name=name)

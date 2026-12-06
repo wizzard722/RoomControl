@@ -44,7 +44,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 import logging
-from typing import Any
+from typing import Any, cast
 
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
@@ -206,7 +206,7 @@ class RoomSwitches:
         self.vacation_off = [s for s in data.get("vacation_off", []) if isinstance(s, str)]
         self.night_off = [s for s in data.get("night_off", []) if isinstance(s, str)]
         self.slot_off = [s for s in data.get("slot_off", []) if isinstance(s, str)]
-        room_off = data.get("room_off") if isinstance(data.get("room_off"), dict) else {}
+        room_off: dict[str, Any] = cast("dict[str, Any]", data.get("room_off")) if isinstance(data.get("room_off"), dict) else {}
         self.room_off = {a: [s for s in v if isinstance(s, str)] for a, v in room_off.items() if isinstance(v, list)}
 
     def _keep(self) -> None:
@@ -395,7 +395,7 @@ class RoomSwitches:
                 if not sw["may_off"]:
                     continue
                 if sw["off_after"]:
-                    since = st.last_changed
+                    since = st.last_changed if st is not None else dt_util.utcnow()
                     if sw["off_after_from"] == "motion" and (light := lights.get(area)) is not None:
                         last = getattr(light, "_last_motion_at", None)
                         try:

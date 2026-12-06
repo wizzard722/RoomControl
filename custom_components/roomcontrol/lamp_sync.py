@@ -129,12 +129,12 @@ class LampSync:
                     # Not in the entity registry: only a lamp removed from Home
                     # Assistant leaves (a YAML light has no registry entry).
                     if lamp in removed and self.hass.states.get(lamp) is None:
-                        moves.append((lamp, area, None))
+                        moves.append((str(lamp), str(area), None))
                         self._take_out(room, lamp)
                     continue
                 if now == area:
                     continue
-                moves.append((lamp, area, now))
+                moves.append((str(lamp), str(area), now))
                 self._take_out(room, lamp)
                 target = by_area.get(now) if now else None
                 if target is not None and not any(

@@ -122,7 +122,7 @@ class NordPoolPrices:
         cache = rc_data(self.hass).get("nordpool_cache", {}).get(sensor)
         now = dt_util.utcnow()
         tomorrow = dt_util.as_local(now).date() + timedelta(days=1)
-        has_tomorrow = bool(cache) and any(dt_util.as_local(r["start"]).date() == tomorrow for r in cache["rows"])
+        has_tomorrow = cache is not None and any(dt_util.as_local(r["start"]).date() == tomorrow for r in cache["rows"])
         if cache and now - cache["at"] < REFRESH and (has_tomorrow or dt_util.as_local(now).hour < 13):
             return
         self._busy = True
@@ -150,7 +150,10 @@ class NordPoolPrices:
 
                         hlog(self.hass, "contract", "blocked", "prices_failed", text=str(err))
                     continue
-                for row in (response or {}).get(area) or []:
+                area_rows = (response or {}).get(area) if isinstance(response, dict) else None
+                for row in area_rows if isinstance(area_rows, list) else []:
+                    if not isinstance(row, dict):
+                        continue
                     start = dt_util.parse_datetime(str(row.get("start")))
                     end = dt_util.parse_datetime(str(row.get("end")))
                     price = row.get("price")

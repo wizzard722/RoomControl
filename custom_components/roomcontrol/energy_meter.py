@@ -49,7 +49,7 @@ from __future__ import annotations
 
 import calendar
 from datetime import date, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
@@ -79,11 +79,17 @@ def _add(d: dict[str, float], key: str, value: float) -> None:
     d[key] = round(d.get(key, 0.0) + value, 5)
 
 
+def _local_date(value: str) -> str | None:
+    """The local date (YYYY-MM-DD) of an ISO time stamp."""
+    parsed = dt_util.parse_datetime(value)
+    return dt_util.as_local(parsed).date().isoformat() if parsed is not None else None
+
+
 def _upto(hours: Any, now: datetime) -> float | None:
     """kWh of a day's 24 hours up to the clock time of `now` (None without hours)."""
     if not isinstance(hours, list) or len(hours) != 24:
         return None
-    return sum(hours[: now.hour]) + hours[now.hour] * now.minute / 60
+    return float(sum(hours[: now.hour]) + hours[now.hour] * now.minute / 60)
 
 
 def vs_yesterday(today: dict[str, Any], ydays: dict[str, Any], now: datetime) -> dict[str, Any] | None:
@@ -377,7 +383,7 @@ class EnergyMeter:
             from homeassistant.components.energy.data import async_get_manager  # noqa: PLC0415
 
             manager = await async_get_manager(self.hass)
-            sources = (manager.data or {}).get("energy_sources") or []
+            sources: list[Any] = cast("dict[str, Any]", manager.data or {}).get("energy_sources") or []
         except Exception:  # noqa: BLE001 - no Energy dashboard
             return
         ids: dict[str, set[str]] = {"grid_in": set(), "grid_out": set(), "solar": set()}
@@ -400,8 +406,8 @@ class EnergyMeter:
             return
         start = now.replace(hour=0, minute=0, second=0, microsecond=0)
         try:
-            from homeassistant.components.recorder import get_instance  # noqa: PLC0415
             from homeassistant.components.recorder.statistics import statistics_during_period  # noqa: PLC0415
+            from homeassistant.helpers.recorder import get_instance  # noqa: PLC0415
 
             stats = await get_instance(self.hass).async_add_executor_job(
                 statistics_during_period, self.hass, dt_util.as_utc(start), dt_util.as_utc(now), every, "hour", None, {"change"})
@@ -420,7 +426,7 @@ class EnergyMeter:
                     continue
                 seen.add(lt.hour)
                 for k in kinds:
-                    per[k][lt.hour] += max(0.0, r["change"])
+                    per[k][lt.hour] += max(0.0, r["change"] or 0.0)
         self.fill_hours(key, per, seen, now.hour)
 
     def fill_hours(self, key: str, per: dict[str, list[float]], seen: set[int], hour_now: int) -> None:
@@ -631,12 +637,12 @@ class EnergyMeter:
         tips.sort(key=lambda t: -(t.get("per_week") or 0))
         # What went well
         planner = rc_data(self.hass).get("planner")
-        runs = [r for r in (getattr(planner, "runs", None) or []) if dt_util.as_local(dt_util.parse_datetime(r["at"])).date().isoformat() in week]
+        runs = [r for r in (getattr(planner, "runs", None) or []) if _local_date(r["at"]) in week]
         saved_plan = sum((r.get("ref") or 0) - (r.get("cost") or 0) for r in runs if r.get("ref") is not None and r.get("cost") is not None)
         grace = 0
         for light in rc_data(self.hass).get("entities", {}).values():
             for e in list(getattr(getattr(light, "_debug", None), "entries", []) or []):
-                if e.get("kind") == "off" and e.get("reason") == "no_motion" and dt_util.as_local(dt_util.parse_datetime(e["at"])).date().isoformat() in week:
+                if e.get("kind") == "off" and e.get("reason") == "no_motion" and _local_date(e["at"]) in week:
                     grace += 1
         good = []
         car_runs = [r for r in runs if r.get("key") == "car"]
@@ -723,7 +729,7 @@ class EnergyMeter:
                 sws = [dict(sw) for sw in room.get("switches") or []]
                 for sw in sws:
                     if sw.get("entity_id") == act["entity"]:
-                        off_on = sw.get("off_on") if isinstance(sw.get("off_on"), list) else ["all_off", "nobody_home", "smoke"]
+                        off_on: list[str] = sw["off_on"] if isinstance(sw.get("off_on"), list) else ["all_off", "nobody_home", "smoke"]
                         sw["off_on"] = list(dict.fromkeys([*off_on, "nobody_home"]))
                         sw["back_on"] = True
                         break
@@ -756,9 +762,9 @@ class EnergyMeter:
                 parts.setdefault(k, []).append(w)
                 names[k] = (v.get("names") or {}).get(k, k)
         avg = {k: sum(ws) / len(ws) for k, ws in parts.items()}
-        known = [{"key": k, "area": k.split("|", 1)[0], "name": names[k], "watts": round(w, 1)}
+        known: list[dict[str, Any]] = [{"key": k, "area": k.split("|", 1)[0], "name": names[k], "watts": round(w, 1)}
                  for k, w in sorted(avg.items(), key=lambda kv: -kv[1]) if w >= 1]
-        known_w = sum(p["watts"] for p in known)
+        known_w = sum(float(p["watts"]) for p in known)
         return {"watts": round(house, 1), "nights": len(nights), "parts": known[:8],
                 "unassigned": round(max(0.0, house - known_w), 1)}
 
@@ -831,15 +837,15 @@ class EnergyMeter:
             from homeassistant.components.energy.data import async_get_manager  # noqa: PLC0415
 
             manager = await async_get_manager(self.hass)
-            ids = {s["stat_energy_from"] for s in (manager.data or {}).get("energy_sources") or []
-                   if s.get("type") == "gas" and s.get("stat_energy_from")}
+            gas_sources: list[dict[str, Any]] = cast("dict[str, Any]", manager.data or {}).get("energy_sources") or []
+            ids = {s["stat_energy_from"] for s in gas_sources if s.get("type") == "gas" and s.get("stat_energy_from")}
         except Exception:  # noqa: BLE001 - no Energy dashboard
             return {}, False
         if not ids:
             return {}, False
         try:
-            from homeassistant.components.recorder import get_instance  # noqa: PLC0415
             from homeassistant.components.recorder.statistics import statistics_during_period  # noqa: PLC0415
+            from homeassistant.helpers.recorder import get_instance  # noqa: PLC0415
 
             stats = await get_instance(self.hass).async_add_executor_job(
                 statistics_during_period, self.hass, start, end, ids, "hour", None, {"change"})
@@ -852,7 +858,7 @@ class EnergyMeter:
                     continue
                 t = dt_util.utc_from_timestamp(r["start"]) if isinstance(r["start"], (int, float)) else r["start"]
                 key = dt_util.as_local(t).strftime("%Y-%m-%d")
-                out[key] = round(out.get(key, 0.0) + max(0.0, r["change"]), 4)
+                out[key] = round(out.get(key, 0.0) + max(0.0, r["change"] or 0.0), 4)
         return out, True
 
     async def async_bill(self, month: str | None = None) -> dict[str, Any]:
@@ -897,7 +903,7 @@ class EnergyMeter:
             "since": measured[0] if measured else None,
             "months": sorted({k[:7] for k in self.days} | {this_month}),
         }
-        out.update(self._bill_breakdown(month, [r["day"] for r in past]))
+        out.update(self._bill_breakdown(month, [int(r["day"] or 0) for r in past]))
         if current:
             # The average day of the last 14 days (electricity + gas), for the days to come.
             last = [(now - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(1, 15)]
@@ -939,12 +945,12 @@ class EnergyMeter:
                 acc[0] += day.get(key, 0.0)
                 if avg is not None:
                     acc[1] += day.get(key, 0.0) * avg
-        rows = [{"kind": "room", "area": a, "kwh": round(k, 2), "cost": round(c, 2)} for a, (k, c) in rooms.items() if k >= 0.01]
+        rows: list[dict[str, Any]] = [{"kind": "room", "area": a, "kwh": round(k, 2), "cost": round(c, 2)} for a, (k, c) in rooms.items() if k >= 0.01]
         if car[0] >= 0.01:
             rows.append({"kind": "car", "kwh": round(car[0], 2), "cost": round(car[1], 2)})
         if rest[0] >= 0.01:
             rows.append({"kind": "unassigned", "kwh": round(rest[0], 2), "cost": round(rest[1], 2)})
-        rows.sort(key=lambda r: (-r["cost"], -r["kwh"]))
+        rows.sort(key=lambda r: (-float(r["cost"] or 0), -float(r["kwh"] or 0)))
         year, mon = (int(x) for x in month.split("-"))
         prev = f"{year - 1}-12" if mon == 1 else f"{year}-{mon - 1:02d}"
         upto = max(days) if days else 0
@@ -1110,7 +1116,8 @@ class EnergyMeter:
         battery = rc_data(self.hass).get("battery")
         if battery is not None and getattr(battery, "plan", None):
             for b in battery.blocks():
-                if b["action"] in ("charge", "discharge") and dt_util.parse_datetime(b["end"]) > now:
+                end_at = dt_util.parse_datetime(b["end"])
+                if b["action"] in ("charge", "discharge") and end_at is not None and end_at > now:
                     out.append({"at": b["start"], "end": b["end"], "kind": "battery", "action": b["action"], "price": b.get("price")})
         out.sort(key=lambda x: x["at"])
         return out[:6]

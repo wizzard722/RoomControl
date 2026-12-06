@@ -29,7 +29,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 import logging
 from statistics import median
-from typing import Any
+from typing import Any, cast
 
 from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
@@ -157,7 +157,8 @@ class OffPay:
 
     async def _async_history(self, entity: str, days: int = 30) -> list[Any]:
         try:
-            from homeassistant.components.recorder import get_instance, history  # noqa: PLC0415
+            from homeassistant.components.recorder import history
+            from homeassistant.helpers.recorder import get_instance  # noqa: PLC0415
 
             end = dt_util.utcnow()
             states = await get_instance(self.hass).async_add_executor_job(
@@ -364,7 +365,7 @@ class OffPay:
             return (b - a) % (24 * 60)
 
         window = minutes_between(start_min, ready_min)
-        best = None
+        best: dict[str, Any] | None = None
         for step in range(0, window + 1, 15):
             on_min = (start_min + step) % (24 * 60)
             off_h = step / 60
@@ -411,7 +412,7 @@ class OffPay:
                 result = usage(self, key)
                 if not result or not result.get("enough") or not result.get("proposal"):
                     continue
-                off_on = sw.get("off_on") if isinstance(sw.get("off_on"), list) else ["all_off", "nobody_home", "smoke"]
+                off_on: list[str] = cast("list[str]", sw.get("off_on")) if isinstance(sw.get("off_on"), list) else ["all_off", "nobody_home", "smoke"]
                 new = {**sw, "off_on": [m for m in off_on if m not in ("slot", "night")] + ["slot"],
                        "slots": result["proposal"]}
                 if new != sw:
@@ -419,7 +420,7 @@ class OffPay:
                     changed = True
                     light = rc_data(self.hass).get("entities", {}).get(room.get("area_id"))
                     if light is not None and hasattr(light, "_debug"):
-                        st = self.hass.states.get(sw.get("entity_id"))
+                        st = self.hass.states.get(str(sw.get("entity_id")))
                         light._debug.append({"at": now.isoformat(), "kind": "info", "reason": "usage_schedule",
                                              "bundles": [(st.attributes.get("friendly_name") if st else None) or sw.get("entity_id")],
                                              "items": [sw.get("entity_id")]})
@@ -457,7 +458,8 @@ class OffPay:
         from .room_switches import async_turn  # noqa: PLC0415
 
         local = dt_util.as_local(now)
-        off_at, on_at = _hm(TRIAL_OFF), None
+        off_at: tuple[int, int] = _hm(TRIAL_OFF) or (0, 0)
+        on_at: tuple[int, int] | None = None
         for key, trial in list(self.trials.items()):
             entity = self.switches().get(key)
             if entity is None:
@@ -465,7 +467,8 @@ class OffPay:
             start = datetime.fromisoformat(trial["started"]).date()
             on_at = _hm(trial.get("on")) or _hm(DEFAULT_READY)
             minute = local.hour * 60 + local.minute
-            in_window = off_at[0] * 60 + off_at[1] <= minute < on_at[0] * 60 + on_at[1]
+            on_hm = on_at or (0, 0)
+            in_window = off_at[0] * 60 + off_at[1] <= minute < on_hm[0] * 60 + on_hm[1]
             night = (local.date() - start).days
             if night >= TRIAL_NIGHTS and not trial.get("off_now"):
                 self.trials.pop(key, None)  # done

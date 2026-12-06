@@ -76,7 +76,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 import logging
-from typing import Any
+from typing import Any, cast
 
 from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
@@ -157,7 +157,7 @@ def schedule_ids(hass: HomeAssistant, entities: list[str]) -> dict[str, str]:
     """entity → the schedule helper's id (only helpers made in the UI can be edited)."""
     from homeassistant.helpers import entity_registry as er  # noqa: PLC0415
 
-    out = {}
+    out: dict[str, str] = {}
     try:
         reg = er.async_get(hass)
     except (AttributeError, KeyError):
@@ -196,7 +196,7 @@ def holiday_calendar(hass: HomeAssistant) -> str | None:
     """The calendar with holidays: the one set, else the Holiday integration's."""
     chosen = general_cfg(hass).get("holiday_calendar")
     if chosen:
-        return chosen
+        return str(chosen)
     from homeassistant.helpers import entity_registry as er  # noqa: PLC0415
 
     try:
@@ -237,10 +237,14 @@ def metered_outdoor(hass: HomeAssistant, three: bool) -> dict[str, float]:
 def _running(hass: HomeAssistant, climates: list[str]) -> tuple[list[str], dict[str, bool]]:
     states = {c: hass.states.get(c) for c in climates}
     on = [c for c, st in states.items() if st is not None and st.state not in ("off", "unavailable", "unknown")]
-    active = [c for c in on if states[c].attributes.get("hvac_action") in ("heating", "cooling", "drying", "fan")]
-    run = active or [c for c in on if states[c].attributes.get("hvac_action") is None]
-    heating = {c: states[c].attributes.get("hvac_action") == "heating" or (
-        states[c].state == "heat" and states[c].attributes.get("hvac_action") is None) for c in run}
+    def action(c: str) -> Any:
+        st = states[c]
+        return st.attributes.get("hvac_action") if st is not None else None
+
+    active = [c for c in on if action(c) in ("heating", "cooling", "drying", "fan")]
+    run = active or [c for c in on if action(c) is None]
+    heating = {c: action(c) == "heating" or (
+        getattr(states[c], "state", None) == "heat" and action(c) is None) for c in run}
     return run, heating
 
 
@@ -306,7 +310,7 @@ def outdoor_split(hass: HomeAssistant, status: dict[str, Any]) -> list[dict[str,
         pw = phases.get(ph)
         if pw is None:
             return None
-        return pw - on_phase.get(ph, 0.0) - (car_w if car.get("phase", "L1") == ph else 0.0) - metered.get(ph, 0.0)
+        return float(pw - on_phase.get(ph, 0.0) - (car_w if car.get("phase", "L1") == ph else 0.0) - metered.get(ph, 0.0))
 
     runs = {i: _running(hass, [c for c in u.get("units") or [] if isinstance(c, str)]) for i, u in enumerate(units)}
     if ctl is not None:  # learn the unknown use of a phase while its estimated units are off
@@ -345,10 +349,10 @@ def outdoor_split(hass: HomeAssistant, status: dict[str, Any]) -> list[dict[str,
                 ctl.learn_ac(run[0], _fan_key(states[run[0]]), watts)
             learned = {c: ctl.learned_w(c, _fan_key(states[c])) if ctl is not None else None for c in run}
             heur = {c: fan_weight(states[c]) for c in run}
-            ratios = [learned[c] / heur[c] for c in run if learned[c] and heur[c]]
+            ratios = [lw / hw for c in run if (lw := learned[c]) and (hw := heur[c])]
             scale = sorted(ratios)[len(ratios) // 2] if ratios else None
             for c in run:
-                weights[c] = learned[c] if learned[c] else (heur[c] * scale if scale else heur[c])
+                weights[c] = lw if (lw := learned[c]) else ((heur[c] or 0.0) * scale if scale else (heur[c] or 0.0))
             total = sum(weights.values()) or 1.0
             split = {c: round(watts * weights[c] / total, 1) for c in run}
         out.append({"index": i, "name": u.get("name") or f"#{i + 1}", "mode": mode, "phase": ph if mode == "phase" else u.get("phase"),
@@ -382,7 +386,7 @@ def gas_equivalent(hass: HomeAssistant, kwh: float, eur: float | None, device: s
 
 def selector_value(hass: HomeAssistant, entity: str | None) -> int | None:
     st = hass.states.get(entity) if entity else None
-    if st is None:
+    if st is None or not entity:
         return None
     if entity.startswith("input_boolean."):
         return 2 if st.state == "on" else 1 if st.state == "off" else None
@@ -394,7 +398,7 @@ def selector_value(hass: HomeAssistant, entity: str | None) -> int | None:
 
 def selector_range(hass: HomeAssistant, entity: str | None) -> tuple[int, int]:
     st = hass.states.get(entity) if entity else None
-    if st is None or entity.startswith("input_boolean."):
+    if st is None or not entity or entity.startswith("input_boolean."):
         return 1, 2
     try:
         lo = int(round(float(st.attributes.get("min", 1))))
@@ -481,7 +485,8 @@ class Heating:
         self._unk_at[phase] = now
         row = self.unknown.setdefault(phase, [None] * 24)
         h = dt_util.as_local(now).hour
-        row[h] = round(watts if row[h] is None else row[h] * 0.95 + watts * 0.05, 1)
+        prev = row[h]
+        row[h] = round(watts if prev is None else prev * 0.95 + watts * 0.05, 1)
         self._save()
 
     def learn_ac(self, climate: str, key: str, watts: float, now: datetime | None = None) -> None:
@@ -529,7 +534,7 @@ class Heating:
 
     @staticmethod
     def wanted(cfg: dict[str, Any], sit: dict[str, Any]) -> tuple[str | None, int | None]:
-        rules = cfg.get("rules") if isinstance(cfg.get("rules"), dict) else {}
+        rules = cast("dict[str, Any]", cfg.get("rules")) if isinstance(cfg.get("rules"), dict) else {}
         if (cfg.get("holiday_on") and sit.get("disarmed") and sit.get("holiday")
                 and isinstance(rules.get("holiday"), (int, float))):
             return "holiday", int(rules["holiday"])  # the holiday schedule goes before disarmed
@@ -541,7 +546,7 @@ class Heating:
 
     def targets(self) -> list[tuple[str, dict[str, Any], str | None]]:
         """(selector, config with the rules, area or None for the house)."""
-        out = []
+        out: list[tuple[str, dict[str, Any], str | None]] = []
         g = general_cfg(self.hass)
         if g.get("selector"):
             out.append((g["selector"], g, None))
@@ -599,7 +604,7 @@ class Heating:
             h = heating_cfg(room)
             via = (h.get("climate") or "").startswith("climate.roommind_") or bool(
                 self.hass.states.get(f"climate.roommind_{room.get('area_id')}"))
-            slots = h.get("device_slots") if isinstance(h.get("device_slots"), dict) else {}
+            slots = cast("dict[str, Any]", h.get("device_slots")) if isinstance(h.get("device_slots"), dict) else {}
             for climate, items in slots.items():
                 if not isinstance(items, list):
                     continue
@@ -707,6 +712,16 @@ class Heating:
                                      "reason": f"heating_{rule or 'back'}", "bundles": [name], "items": [sel]})
 
 
+def _fname(hass: HomeAssistant, entity: str) -> str | None:
+    st = hass.states.get(entity)
+    return str(st.attributes.get("friendly_name")) if st is not None and st.attributes.get("friendly_name") else None
+
+
+def _is_on(hass: HomeAssistant, entity: str) -> bool:
+    st = hass.states.get(entity)
+    return st is not None and st.state == "on"
+
+
 def schedule_name(hass: HomeAssistant, area: str | None, value: int) -> str:
     """The name of schedule `value`: the room's schedule helper, else the general name."""
     room = next((r for r in rc_data(hass).get("rooms", []) if r.get("area_id") == area), None)
@@ -714,7 +729,7 @@ def schedule_name(hass: HomeAssistant, area: str | None, value: int) -> str:
     if 1 <= value <= len(scheds):
         st = hass.states.get(scheds[value - 1])
         if st is not None:
-            return st.attributes.get("friendly_name") or scheds[value - 1]
+            return str(st.attributes.get("friendly_name") or scheds[value - 1])
     name = (general_cfg(hass).get("names") or {}).get(str(value))
     return f"{value} · {name}" if name else str(value)
 
@@ -751,10 +766,10 @@ def room_status(hass: HomeAssistant, area: str) -> dict[str, Any]:
         "selector": sel, "value": selector_value(hass, sel), "min": lo, "max": hi,
         "names": {str(v): schedule_name(hass, area, v) for v in range(max(1, lo), hi + 1)},
         "held": held,
-        "heaters": [{"entity": e, "name": (hass.states.get(e).attributes.get("friendly_name") if hass.states.get(e) else e),
+        "heaters": [{"entity": e, "name": (_fname(hass, e) or e),
                      "watts": (parts.get(f"switch:{e}") or {}).get("watts"),
-                     "on": bool(hass.states.get(e) and hass.states.get(e).state == "on")} for e in heaters],
-        "gas": {k: gas_equivalent(hass, v["kwh"], v.get("eur"), device, v.get("kwh_hp", 0.0), v.get("eur_hp", 0.0))
+                     "on": _is_on(hass, e)} for e in heaters],
+        "gas": {k: gas_equivalent(hass, v["kwh"], v.get("eur"), device or "", v.get("kwh_hp", 0.0), v.get("eur_hp", 0.0))
                 for k, v in totals.items()},
         "device": device,
         "via_roommind": bool(climate and climate.startswith("climate.roommind_") and st is not None),
@@ -763,7 +778,7 @@ def room_status(hass: HomeAssistant, area: str) -> dict[str, Any]:
         "devices": [_with_share(device_status(hass, c, meter.device_today(area, c) if meter is not None else None), outdoor_now(hass))
                     for c in room_devices(hass, room)],
         "outdoor": outdoor_now(hass),
-        "suggest": [{"entity": c, "name": (hass.states.get(c).attributes.get("friendly_name") if hass.states.get(c) else None) or c}
+        "suggest": [{"entity": c, "name": _fname(hass, c) or c}
                     for c in area_climates(hass, room)],
         "three": int(_num((rc_data(hass).get("settings", {}).get("energy") or {}).get("phases"), 1)) == 3,
     }
@@ -791,6 +806,7 @@ def _with_share(dev: dict[str, Any], units: list[dict[str, Any]]) -> dict[str, A
 
 
 def device_status(hass: HomeAssistant, climate: str, today: dict[str, Any] | None = None) -> dict[str, Any]:
+    ctl_now = rc_data(hass).get("heating_ctl")
     st = hass.states.get(climate)
     a = st.attributes if st is not None else {}
     timer = sleep_timer(hass, climate)
@@ -809,8 +825,8 @@ def device_status(hass: HomeAssistant, climate: str, today: dict[str, Any] | Non
                                           "max": ts.attributes.get("max"), "step": ts.attributes.get("step"),
                                           "unit": ts.attributes.get("unit_of_measurement")},
         "today": today,
-        "learned": {k: round(v[0]) for k, v in ((rc_data(hass).get("heating_ctl").ac_learn.get(climate) or {})
-                                              if rc_data(hass).get("heating_ctl") is not None else {}).items() if v[1] >= 10},
+        "learned": {k: round(v[0]) for k, v in ((ctl_now.ac_learn.get(climate) or {})
+                                              if ctl_now is not None else {}).items() if v[1] >= 10},
     }
 
 

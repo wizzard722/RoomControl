@@ -63,7 +63,7 @@ OPEN_STATES = ("on", "open")
 CLIMATE_IDLE = ("off", "unavailable", "unknown")
 SWITCH_AWAY_MOMENTS = ("nobody_home", "room_away")
 
-_TEXT = {
+_TEXT: dict[str, dict[str, Any]] = {
     "nl": {
         "title": "Je bent weg",
         "title_n": "Je bent weg – {n} dingen staan nog aan of open",
@@ -170,8 +170,8 @@ def departure_items(hass: HomeAssistant, cfg: dict[str, Any] | None = None) -> l
             if learner.run is None:
                 continue
             area, _, part = key.partition("|")
-            room = next((r for r in rooms if r["area_id"] == area), None)
-            watch = (((room or {}).get("power") or {}).get(part) or {}).get("watch") or {}
+            found: dict[str, Any] | None = next((r for r in rooms if r["area_id"] == area), None)
+            watch = (((found or {}).get("power") or {}).get(part) or {}).get("watch") or {}
             if watch.get("cool"):
                 continue  # a fridge or freezer always runs
             since = dt_util.as_local(dt_util.utc_from_timestamp(learner.run["start"]))
@@ -184,7 +184,7 @@ def departure_items(hass: HomeAssistant, cfg: dict[str, Any] | None = None) -> l
     if _item_on(cfg, "switches"):
         for room in rooms:
             for sw in room.get("switches") or []:
-                entity = sw.get("entity_id") if isinstance(sw, dict) else None
+                entity = str(sw["entity_id"]) if isinstance(sw, dict) and sw.get("entity_id") else ""
                 if not entity or sw.get("may_off") is False or entity in seen:
                     continue
                 moments = sw.get("off_on") if isinstance(sw.get("off_on"), list) else ["all_off", "nobody_home", "smoke"]
@@ -203,9 +203,9 @@ def departure_items(hass: HomeAssistant, cfg: dict[str, Any] | None = None) -> l
     if _item_on(cfg, "locks"):
         for room in rooms:
             for lock in room.get("locks") or []:
-                entity = lock.get("entity_id") if isinstance(lock, dict) else lock
-                if isinstance(entity, str) and _state(hass, entity) in ("unlocked", "open", "opening", "unlocking", "jammed"):
-                    add("locks", entity, room["area_id"])
+                lock_id: Any = lock.get("entity_id") if isinstance(lock, dict) else lock  # a lock is a dict or an entity id
+                if isinstance(lock_id, str) and _state(hass, lock_id) in ("unlocked", "open", "opening", "unlocking", "jammed"):
+                    add("locks", lock_id, room["area_id"])
     if _item_on(cfg, "media"):
         for room in rooms:
             for player in room.get("media_players") or []:
@@ -217,6 +217,10 @@ def departure_items(hass: HomeAssistant, cfg: dict[str, Any] | None = None) -> l
 def _line(item: dict[str, Any], lang: str) -> str:
     t = _TEXT[lang]
     kind = item["kind"]
+    return str(_line_text(t, kind, item))
+
+
+def _line_text(t: dict[str, Any], kind: str, item: dict[str, Any]) -> Any:
     if kind == "openings":
         return t["open"].format(name=item["name"])
     if kind == "climate":

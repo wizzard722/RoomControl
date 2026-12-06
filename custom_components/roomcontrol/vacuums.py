@@ -204,7 +204,7 @@ class VacuumManager:
         """The house's debug log (Settings → Debug → Stofzuiger)."""
         from .house_debug import area_name, hlog  # noqa: PLC0415
 
-        hlog(self.hass, "vacuum", kind, reason, names=[area_name(self.hass, area_id)] if area_id else None, **details)
+        hlog(self.hass, "vacuum", kind, reason, names=[str(area_name(self.hass, area_id))] if area_id else None, **details)
 
     async def _moment(self, key: str) -> None:
         """A moment's time has come (or its schedule turned on)."""
@@ -283,9 +283,10 @@ class VacuumManager:
                 return False
             area_id, room, _ = found
         else:
-            room = next((r for r in self._rooms() if r.get("area_id") == area_id), None)
-            if room is None:
+            found_room = next((r for r in self._rooms() if r.get("area_id") == area_id), None)
+            if found_room is None:
                 return False
+            room = found_room
         vac = self.vacuum(room)
         if not vac:
             return False
@@ -349,7 +350,7 @@ class VacuumManager:
         if new is None:
             return
         if entity_id.startswith(("person.", "alarm_control_panel.")):
-            if entity_id.startswith("person.") and new.state == "home" and rc_data(self.hass).pop("vacuum_alarm_hold", None):
+            if entity_id.startswith("person.") and new.state == "home" and rc_data(self.hass).pop("vacuum_alarm_hold", ""):
                 async_dispatcher_send(self.hass, SIGNAL_VACUUM_ALARM)  # someone is home: the real (disarmed) state counts
             self._start_waiting()
         elif entity_id in self.runs and new.state in DONE and (old is None or old.state not in DONE):
@@ -384,7 +385,7 @@ class VacuumManager:
             self.last_clean[run["area_id"]] = dt_util.utcnow().isoformat()
             await self._store.async_save({"last_clean": self.last_clean})
             async_dispatcher_send(self.hass, SIGNAL_VACUUM_UPDATED)
-        hold = rc_data(self.hass).pop("vacuum_alarm_hold", None) if not self.runs else None
+        hold = rc_data(self.hass).pop("vacuum_alarm_hold", "") if not self.runs else None
         self._vlog(run.get("area_id"), "off", "vacuum_done", text="alarm" if run.get("alarm_changed") and not self.anyone_home() else "")
         if self.anyone_home():
             _LOGGER.debug("Vacuum %s done; somebody home, alarm left alone", vac)

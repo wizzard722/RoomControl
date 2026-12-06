@@ -186,7 +186,7 @@ def price_now(hass: HomeAssistant, sensor: str | None, rows: list[dict[str, Any]
     now = dt_util.utcnow()
     for r in rows:
         if r["start"] <= now < r["end"]:
-            return round(r["price"], 4)
+            return float(round(r["price"], 4))
     st = hass.states.get(sensor or "")
     try:
         value = float(st.state) if st is not None else None
@@ -284,7 +284,7 @@ def price_status(hass: HomeAssistant, cfg: dict[str, Any], car: dict[str, Any],
     hours = charge_hours(cfg, car.get("soc"), battery, max_kw)
     need_kwh = hours * max_kw  # all the energy this charge needs, to full
     ready = _ready_by(cfg.get("ready_by"), now)
-    base_kw = float(cfg.get("base_load_w") if isinstance(cfg.get("base_load_w"), (int, float)) else DEFAULT_BASE_LOAD_W) / 1000
+    base_kw = float(cfg["base_load_w"] if isinstance(cfg.get("base_load_w"), (int, float)) else DEFAULT_BASE_LOAD_W) / 1000
     for r in rows:
         r["sun_kw"] = sun_kw_at(sun, r["start"], r["end"]) if sun else 0.0
         r["share"] = grid_share(r["sun_kw"], base_kw, max_kw) if sun else 1.0
@@ -377,8 +377,8 @@ def _fmt_price(value: Any, lang: str) -> str:
 def render(hass: HomeAssistant, text: str, car: dict[str, Any], price: dict[str, Any] | None = None) -> str:
     lang = _lang(hass)
     best = (price or {}).get("cheapest") or {}
-    values = {
-        "name": (car.get("name") or "").strip() or _DEFAULTS[lang]["car"],
+    values: dict[str, str] = {
+        "name": (car.get("name") or "").strip() or str(_DEFAULTS[lang]["car"]),
         "kw": _fmt_kw(car.get("kw"), lang),
         "kwh": _fmt_kwh(car.get("charged_kwh"), lang),
         "soc": "—" if car.get("soc") is None else f"{round(car['soc'])}%",
@@ -396,7 +396,7 @@ def render(hass: HomeAssistant, text: str, car: dict[str, Any], price: dict[str,
 async def async_send(hass: HomeAssistant, cfg: dict[str, Any], message: str, test: bool = False) -> dict[str, Any]:
     """Send one message on the chosen channels. Returns where it went."""
     n = notify_cfg(cfg)
-    title = _DEFAULTS[_lang(hass)]["title"] + (" (test)" if test else "")
+    title = str(_DEFAULTS[_lang(hass)]["title"]) + (" (test)" if test else "")
     result: dict[str, Any] = {"players": [], "services": [], "ha": False, "no_device": []}
     persons = [p for p in n.get("persons") or [] if p]
     if n.get("phone") and not persons:

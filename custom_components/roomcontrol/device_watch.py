@@ -204,7 +204,7 @@ class DeviceWatch:
                     since = d.get("zero_since")
                     if since is None:
                         d["zero_since"] = now.isoformat()
-                    elif not d.get("zero_sent") and (now - dt_util.parse_datetime(since)).total_seconds() >= COOL_OFF_MIN * 60:
+                    elif not d.get("zero_sent") and (now - (dt_util.parse_datetime(since) or now)).total_seconds() >= COOL_OFF_MIN * 60:
                         d["zero_sent"] = True
                         self._send(key, "cool_off", _TEXT[lang]["cool_off"].format(name=name, min=COOL_OFF_MIN))
                 else:

@@ -92,7 +92,7 @@ def _alike(prog: dict[str, Any], minutes: float, kwh: float, sig: list[float]) -
     diff = sum(abs(a - b) for a, b in zip(sig, prog.get("sig") or [0] * SIG_POINTS)) / SIG_POINTS / top
     if diff > 0.25:
         return None
-    return diff + abs(1 - dr) + abs(1 - er)
+    return float(diff + abs(1 - dr) + abs(1 - er))
 
 
 KINDS = ("standby", "warm", "cool", "task")
@@ -110,7 +110,7 @@ def guess_kind(data: dict[str, Any]) -> str:
     first = dt_util.parse_datetime(cycles[0]["start"])
     days = max(1.0, (dt_util.utcnow() - first).total_seconds() / 86400) if first else 1.0
     per_day = len(cycles) / min(days, 30.0) if len(cycles) < 60 else len(cycles) / max(1.0, (
-        dt_util.utcnow() - dt_util.parse_datetime(cycles[-60]["start"])).total_seconds() / 86400)
+        dt_util.utcnow() - (dt_util.parse_datetime(cycles[-60]["start"]) or dt_util.utcnow())).total_seconds() / 86400)
     minutes = sorted(c["min"] for c in cycles)
     median = minutes[len(minutes) // 2]
     if per_day >= 4 and median <= 60:
@@ -355,7 +355,8 @@ class DeviceLearning:
     async def _async_boot(self, key: str, sensor: str) -> None:
         """Replay the history Home Assistant still has of this sensor."""
         try:
-            from homeassistant.components.recorder import get_instance, history  # noqa: PLC0415
+            from homeassistant.components.recorder import history
+            from homeassistant.helpers.recorder import get_instance  # noqa: PLC0415
 
             end = dt_util.utcnow()
             start = end - timedelta(days=30)

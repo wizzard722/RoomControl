@@ -36,7 +36,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 import logging
 import math
-from typing import Any
+from typing import Any, cast
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
@@ -188,11 +188,12 @@ async def _stats(hass: HomeAssistant, ids: set[str], start: datetime, end: datet
     if not ids:
         return {}
     try:
-        from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+        from homeassistant.helpers.recorder import get_instance  # noqa: PLC0415
         from homeassistant.components.recorder.statistics import statistics_during_period  # noqa: PLC0415
 
-        return await get_instance(hass).async_add_executor_job(
+        stats = await get_instance(hass).async_add_executor_job(
             statistics_during_period, hass, start, end, ids, "hour", None, {kind})
+        return cast("dict[str, list[dict[str, Any]]]", stats)
     except Exception as err:  # noqa: BLE001 - no recorder, or old HA
         _LOGGER.debug("Battery simulation: no statistics: %s", err)
         return {}
@@ -210,10 +211,11 @@ async def _dashboard_grid(hass: HomeAssistant) -> tuple[list[str], list[str]]:
         from homeassistant.components.energy.data import async_get_manager  # noqa: PLC0415
 
         manager = await async_get_manager(hass)
-        sources = (manager.data or {}).get("energy_sources") or []
+        sources: list[dict[str, Any]] = cast("dict[str, Any]", manager.data or {}).get("energy_sources") or []
     except Exception:  # noqa: BLE001 - no Energy dashboard
         return [], []
-    imp, exp = [], []
+    imp: list[str] = []
+    exp: list[str] = []
     for src in sources:
         if src.get("type") != "grid":
             continue
@@ -365,7 +367,8 @@ class HomeBattery:
         value = self._float(cfg.get("power_sensor"))
         if value is None:
             return None
-        if str((self.hass.states.get(cfg["power_sensor"]).attributes.get("unit_of_measurement") or "")).lower() == "kw":
+        sensor_state = self.hass.states.get(cfg["power_sensor"])
+        if sensor_state is not None and str(sensor_state.attributes.get("unit_of_measurement") or "").lower() == "kw":
             value *= 1000
         return value if cfg.get("power_sign", "charge_positive") == "charge_positive" else -value
 
@@ -375,7 +378,7 @@ class HomeBattery:
         detail = ((getattr(energy, "last_status", None) or {}).get("phase_detail") or {}) if energy else {}
         if not detail or any(d.get("consumed") is None for d in detail.values()):
             return None
-        return sum(d["consumed"] for d in detail.values()) - sum(d.get("produced") or 0 for d in detail.values())
+        return float(sum(d["consumed"] for d in detail.values()) - sum(d.get("produced") or 0 for d in detail.values()))
 
     # ── the plan ───────────────────────────────────────────────────────────
 
@@ -434,7 +437,7 @@ class HomeBattery:
         """The plan as stretches of one action, with the reason's numbers."""
         out: list[dict[str, Any]] = []
         for i, q in enumerate(self.plan):
-            end = (dt_util.parse_datetime(q["start"]) + timedelta(minutes=15)).isoformat()
+            end = ((dt_util.parse_datetime(q["start"]) or dt_util.utcnow()) + timedelta(minutes=15)).isoformat()
             if out and out[-1]["action"] == q["action"]:
                 out[-1].update(end=end, soc_end=q["soc"])
                 out[-1]["kwh"] += q["power"] / 1000 * 0.25
@@ -584,7 +587,7 @@ class HomeBattery:
             data = await async_hours(self.hass, days)
             cfg = _cfg(self.hass)
             hours = data.pop("hours")
-            rows = []
+            rows: list[dict[str, Any]] = []
             grid_charge = bool(cfg.get("grid_charge", True))
             for size in sizes or SIM_SIZES:
                 p = params(cfg, size.get("kwh"), size.get("kw"))
