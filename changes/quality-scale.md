@@ -11,3 +11,4 @@
 - Diagnostics (Download diagnostics) now also hold the rooms and settings, what each room sees and wants now, and the newest debug log lines, with names and codes redacted.
 - Room curtains have device class Curtain; switches device class Switch.
 - Fix: a new entity could get an ID without the room name (e.g. `fan.roomcontrol_ventilator`) when its platform started before the room's light.
+- RoomControl's entities now go unavailable when all the entities they follow are unavailable (room light, light bundles, curtains, fan, locks, Lock all, lock options), and come back with them.

@@ -21,7 +21,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 
 from .data import RoomControlConfigEntry, rc_data
-from .entity import GeneralEntity, RoomControlEntity, RoomEntity
+from .entity import GeneralEntity, RoomControlEntity, RoomEntity, any_available
 from .const import CONF_COVERS, DOMAIN, SIGNAL_CONFIG_UPDATED
 from .energy import SIGNAL_ENERGY
 from .covers_known import CLOSED, OPEN, PARTLY, SIGNAL_COVERS_KNOWN, known_covers
@@ -160,6 +160,7 @@ class CoversStateSensor(RoomEntity, SensorEntity):
             # Curtains that were never commanded follow the device until then.
             self._unsub = async_track_state_change_event(self.hass, members, self._refresh) if members else None
         known = known_covers(self.hass, self._members)
+        self._attr_available = any_available(self.hass.states.get(c) for c in self._members)
         self._attr_native_value = known["state"] if known else None
         self._attr_extra_state_attributes = {
             "position": known["position"] if known else None,

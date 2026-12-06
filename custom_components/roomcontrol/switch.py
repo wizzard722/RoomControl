@@ -18,7 +18,7 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
 from .data import RoomControlConfigEntry, rc_data
-from .entity import GeneralEntity, RoomControlEntity, RoomEntity
+from .entity import GeneralEntity, RoomControlEntity, RoomEntity, any_available
 from .clocks import SIGNAL_CLOCKS_UPDATED, clock_key, clock_modes, clock_skip, room_clocks
 from .entity_ids import with_roomcontrol_ids
 from .const import (
@@ -912,8 +912,18 @@ class LockOptionSwitch(RoomEntity, SwitchEntity):
     def is_on(self) -> bool:
         return bool(self._lock().get(self.option, LOCK_OPTIONS[self.option][1]))
 
+    @property
+    def available(self) -> bool:
+        """Unavailable while its lock is."""
+        return any_available([self.hass.states.get(self.target)])
+
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CONFIG_UPDATED, self.async_write_ha_state))
+        self.async_on_remove(async_track_state_change_event(self.hass, [self.target], self._lock_changed))
+
+    @callback
+    def _lock_changed(self, _event: Any) -> None:
+        self.async_write_ha_state()
 
     async def _set(self, value: bool) -> None:
         if manager := self._manager():

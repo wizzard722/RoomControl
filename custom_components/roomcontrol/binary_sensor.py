@@ -23,7 +23,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 
 from .data import RoomControlConfigEntry, rc_data
-from .entity import RoomEntity
+from .entity import RoomEntity, any_available
 from .const import CONF_COVERS, DOMAIN, SIGNAL_CONFIG_UPDATED
 from .covers_known import CLOSED, SIGNAL_COVERS_KNOWN, known_covers
 from homeassistant.util import slugify
@@ -132,7 +132,7 @@ class CoversOpenSensor(RoomEntity, BinarySensorEntity):
             # Curtains that were never commanded follow the device until then.
             self._unsub = async_track_state_change_event(self.hass, members, self._refresh) if members else None
         known = known_covers(self.hass, self._members)
-        self._attr_available = known is not None
+        self._attr_available = known is not None and any_available(self.hass.states.get(c) for c in self._members)
         self._attr_is_on = known["state"] != CLOSED if known else None
         self._attr_extra_state_attributes = {
             "state": known["state"] if known else None,  # open / closed / partly_open

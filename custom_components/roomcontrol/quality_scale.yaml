@@ -42,9 +42,7 @@ rules:
   docs-installation-parameters:
     status: done
     comment: "No installation parameters."
-  entity-unavailable:
-    status: todo
-    comment: "Partly done. Review: every entity that mirrors another entity should go unavailable with it."
+  entity-unavailable: done
   integration-owner: done
   log-when-unavailable:
     status: exempt

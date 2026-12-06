@@ -20,7 +20,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 
 from .data import RoomControlConfigEntry, rc_data
-from .entity import RoomEntity
+from .entity import RoomEntity, any_available
 from .entity_ids import with_roomcontrol_ids
 from .const import (
     CONF_COVER_GROUPS,
@@ -147,7 +147,7 @@ class RoomCover(RoomEntity, CoverEntity):
             self._unsub = async_track_state_change_event(self.hass, members, self._refresh) if members else None
 
         states = [s for c in self._members if (s := self.hass.states.get(c)) is not None]
-        self._attr_available = bool(states)
+        self._attr_available = any_available(states)
         # The state RoomControl knows (see covers_known), not the curtains' own.
         known = known_covers(self.hass, self._members)
         self._attr_is_opening = False

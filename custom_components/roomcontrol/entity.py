@@ -7,6 +7,10 @@ device, or an estimated meter.
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
+
+from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.core import State
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.typing import UndefinedType
@@ -14,6 +18,12 @@ from homeassistant.helpers.typing import UndefinedType
 from .const import DOMAIN, GENERAL_DEVICE
 
 MANUFACTURER = "RoomControl"
+
+
+def any_available(states: Iterable[State | None]) -> bool:
+    """At least one of the entities RoomControl follows exists and is not
+    unavailable (entity-unavailable: RoomControl's entity goes with them)."""
+    return any(st is not None and st.state != STATE_UNAVAILABLE for st in states)
 
 
 def room_device(area_id: str) -> DeviceInfo:

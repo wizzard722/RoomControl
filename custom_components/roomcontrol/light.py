@@ -48,7 +48,7 @@ from homeassistant.helpers.event import (
 )
 
 from .data import RoomControlConfigEntry, rc_data
-from .entity import RoomControlEntity, RoomEntity
+from .entity import RoomControlEntity, RoomEntity, any_available
 from .entity_ids import with_roomcontrol_ids
 from .const import (
     CONF_COVERS_CLOSE_AT,
@@ -498,7 +498,7 @@ class LampGroupLight(RoomEntity, LightEntity):
             st.attributes[ATTR_BRIGHTNESS] for st in on
             if isinstance(st.attributes.get(ATTR_BRIGHTNESS), (int, float))
         ]
-        self._attr_available = any(st is not None for st in states)
+        self._attr_available = any_available(states)
         self._attr_is_on = bool(on)
         self._attr_brightness = round(sum(brightness) / len(brightness)) if brightness else None
         colour = _colour_state(self.hass, self._lamps)
@@ -1088,7 +1088,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
     def _recompute(self) -> None:
         states = [self.hass.states.get(e) for e in self._members]
         on = [s for s in states if s is not None and s.state == STATE_ON]
-        self._attr_available = any(s is not None for s in states)
+        self._attr_available = any_available(states)
         self._attr_is_on = bool(on)
         brightnesses = [
             s.attributes[ATTR_BRIGHTNESS]

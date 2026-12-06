@@ -12,7 +12,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 
 from .data import RoomControlConfigEntry, rc_data
-from .entity import RoomEntity
+from .entity import RoomEntity, any_available
 from .entity_ids import with_roomcontrol_ids
 from .const import CONF_FANS_NAME, DEFAULT_FANS_NAME, DOMAIN, SIGNAL_CONFIG_UPDATED
 from .rooms import managed_areas, room_fans, stored_room
@@ -97,7 +97,7 @@ class RoomFan(RoomEntity, FanEntity):
         states = [s for f in self._members if (s := self.hass.states.get(f)) is not None]
         on = [s for s in states if s.state == STATE_ON]
         speeds = [p for s in on if isinstance(p := s.attributes.get("percentage"), (int, float))]
-        self._attr_available = bool(states)
+        self._attr_available = any_available(states)
         self._attr_is_on = bool(on)
         self._attr_percentage = round(sum(speeds) / len(speeds)) if speeds else (0 if not on else None)
         self._attr_extra_state_attributes = {ATTR_ENTITY_ID: list(self._members), "roomcontrol_area": self.area_id}
