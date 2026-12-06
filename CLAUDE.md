@@ -53,6 +53,11 @@ The user approved this layout; new screens and settings follow it.
 6. **Overview pages**: status chips, quick-control tiles (tap = switch),
    action buttons (Dim · Overnemen · Alles uit), a visual (floor plan),
    then "Straks" (upcoming) and "Wat er gebeurde" (recent, with reason).
+   The panel home page (mockup C, Dec 2026) is `vr-settings` with
+   `page="home"` (`_renderHomeC`): "Huis nu" (energy flow + room tiles: tap
+   opens the room, a separate bulb button switches the room light), EV card,
+   Today (folds out cost per day) and the Planning 24-hour chart
+   (`_renderPlanChart`); events `open-room` / `open-view`.
 7. **Entity pickers**: always Home Assistant's own `ha-entity-picker`
    (helper `Hpk(hass, {value, include, label, onChange, add})`, which
    falls back to a plain `<select>` only when the element isn't loaded).

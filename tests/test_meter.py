@@ -58,6 +58,12 @@ async def main():
     check("now", (ov["now"]["grid_w"], ov["now"]["house_w"], ov["now"]["unassigned_w"]), (3500, 3500, 700))
     check("phase amps", ov["phases"][0]["amps"], 15.2)
     check("warning car 16 A → 31 A", ov["warning"], {"phase": "L1", "car_a": 16, "total_a": 31})
+    # home page: the car's battery, plugged state and full time come along
+    E.last_status = {**status(3500), "car": {**status(3500)["car"], "soc": 40, "soc_est": 45.5, "kwh": 4.0, "plugged": True, "full_at": "2026-11-25T18:00:00+01:00"}}
+    with patch.object(EM.dt_util, "utcnow", return_value=t + timedelta(minutes=61)):
+        car = m.overview()["now"]["car"]
+    check("home: car soc (estimate) · kwh · plugged · full", (car["soc"], car["kwh"], car["plugged"], car["full_at"]), (45.5, 4.0, True, "2026-11-25T18:00:00+01:00"))
+    E.last_status = status(3500)
     check("rooms sorted, top parts", (ov["rooms"][0]["area"], ov["rooms"][0]["top"][0]["name"], ov["rooms"][0]["kwh"]), ("keuken", "Oven", 2.4))
     check("base month €", ov["base"]["month"], round(150 / 1000 * 24 * 30 * 0.30, 2))
     check("today keys", sorted(ov["today"]), ["cost_in", "earn_out", "grid_in", "grid_out", "house", "house_cost", "solar", "unassigned"])
