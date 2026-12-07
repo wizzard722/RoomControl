@@ -13627,7 +13627,23 @@ static{this.styles=[Me,o`
       .hgrp-cap::after { margin-left: 4px; }
       .hgrp-row { display: flex; align-items: center; gap: 6px; }
       .hgrp-pages .hgrp-row { gap: 2px; }
-      .hgrp .settings-btn { --mdc-icon-button-size: 36px; }
+      /* Same height for every group: a fixed caption line and a 36 px
+         button row. HA's ha-icon-button can be 48 px (it ignores the mdc
+         size in newer HA); the host is pinned to 36 px and the inner
+         button centred, so the Pages row lines up with Later thuis/Huis. */
+      .hgrp-cap { height: 16px; line-height: 16px; }
+      .hgrp-row { min-height: 36px; }
+      .hgrp .settings-btn {
+        --mdc-icon-button-size: 36px;
+        --ha-icon-button-size: 36px;
+        --mdc-icon-size: 20px;
+        width: 36px;
+        height: 36px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+      }
       @media (max-width: 600px) {
         .home-hdr .hgrp { flex-basis: 100%; }
         .home-hdr .hgrp-row > button { flex: 1 1 0; justify-content: center; }
