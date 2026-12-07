@@ -163,6 +163,15 @@ LUX_CONTROL_DEADBAND = 0.10  # within ±10% of the target: leave it
 LUX_CONTROL_MAX_STEP = 0.25  # change brightness by at most 25% per step
 LUX_CONTROL_START_PCT = 30  # lamps switched on by lux control start here
 HAND_SET_MINUTES = 30  # a brightness set by hand is kept this long, then RoomControl takes over again
+# Periodic lamp check (light.py): every LAMP_CHECK_MINUTES the lamps of the
+# light bundles are compared with what the rules want now and put back when a
+# command got lost or a lamp came back after a power cut. A lamp switched by
+# hand is left alone. Lamps that changed in the last LAMP_CHECK_SETTLE seconds
+# are not checked yet; at most LAMP_CHECK_MAX_FIXES fixes per lamp per hour.
+LAMP_CHECK_MINUTES = 5
+LAMP_CHECK_SETTLE = 60  # s
+LAMP_CHECK_MAX_FIXES = 3
+LAMP_CHECK_BACK_DELAY = 30  # s after a lamp is reachable again
 LUX_CONTROL_MIN_BRIGHTNESS = 3  # of 255 (= 1%, the lowest level): still too light there → off
 # Room option: ignore armed_away here — the room keeps following its time
 # slots (and goes off when a slot ends). Older rooms may have it per bundle.

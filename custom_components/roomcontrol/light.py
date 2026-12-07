@@ -28,7 +28,7 @@ from homeassistant.components.light import (
     LightEntity,
 )
 from homeassistant.components.light.const import ColorMode
-from homeassistant.const import ATTR_ENTITY_ID, STATE_ON
+from homeassistant.const import ATTR_ENTITY_ID, STATE_OFF, STATE_ON
 from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, State, callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
@@ -124,6 +124,10 @@ from .const import (
     LUX_CONTROL_DEADBAND,
     LUX_CONTROL_INTERVAL,
     HAND_SET_MINUTES,
+    LAMP_CHECK_BACK_DELAY,
+    LAMP_CHECK_MAX_FIXES,
+    LAMP_CHECK_MINUTES,
+    LAMP_CHECK_SETTLE,
     LUX_CONTROL_MAX_STEP,
     LUX_CONTROL_MIN_GAP,
     DOMAIN,
@@ -711,6 +715,15 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         # brightness alone (lux control, schemer) for HAND_SET_MINUTES, or until they go off.
         self._hand_set: set[str] = set()
         self._hand_set_at: dict[str, datetime] = {}
+        # Lamps a person switched on or off (wall switch, app, panel lamp):
+        # left as they are until RoomControl itself switches them again.
+        self._hand_switch: dict[str, datetime] = {}
+        self._hand_cmd: dict[str, datetime] = {}  # switched by hand through RoomControl (panel, its lights)
+        # Periodic lamp check: timer, a check soon after a lamp is back, fixes per lamp.
+        self._cancel_lamp_check: CALLBACK_TYPE | None = None
+        self._lamp_check_soon: CALLBACK_TYPE | None = None
+        self._lamp_fixes: dict[str, list[datetime]] = {}
+        self._lamp_gave_up: set[str] = set()
 
     # ── config & subscriptions ─────────────────────────────────────────────
 
@@ -766,6 +779,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         self._setup_daylight()
         self._setup_lux_control()
         self._setup_evening_check()
+        self._setup_lamp_check()
         self._setup_fan_temp()
         # Fans, steps or activity control changed in the panel: re-evaluate.
         self._fan_update(write=False)
@@ -1148,6 +1162,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
             from .profile import note_operator  # noqa: PLC0415
 
             note_operator(self.hass, self._area_id, new.context)  # who did it (comfort profiles)
+        self._note_switch(old, new)
         if smoke_active(self.hass):
             # Smoke: lamps stay as they are (full on), no Dim, level or colour.
             self._recompute()
@@ -1966,6 +1981,8 @@ class RoomControlLight(RoomControlEntity, LightEntity):
             if not lamps:
                 return
         self._dbg("on", reason, lamps)
+        for e in lamps:
+            self._hand_cmd.pop(e, None)  # RoomControl decides again
         _LOGGER.debug("%s: turning on %s (%s)", self.entity_id, lamps, reason)
         self.hass.async_create_task(self._async_call("turn_on", lamps=lamps, levels=levels))
 
@@ -2041,6 +2058,8 @@ class RoomControlLight(RoomControlEntity, LightEntity):
                 self._dbg("blocked", reason, lamps, why="manual")
             return
         self._dbg("off", reason, lamps)
+        for e in lamps:
+            self._hand_cmd.pop(e, None)  # RoomControl decides again
         _LOGGER.debug("%s: turning off %s (%s)", self.entity_id, lamps, reason)
         self._on_by_motion = False
         self.hass.async_create_task(self._async_call("turn_off", lamps=lamps))
@@ -2059,9 +2078,11 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         # Donker: all of them; schemer: only bundles that are on from schemer.
         # Nobody home: only light bundles for "Later thuis".
         late = set(self._late_lamps()) if away else set()
+        # A lamp switched off by hand stays off (until RoomControl switches it again).
         lamps = [
             e for e in self._evening_lamps()
             if (phase == "dark" or self._dusk_bundle(e)) and (not away or e in late)
+            and e not in self._hand_switch
         ]
         if not lamps:
             return False
@@ -2100,6 +2121,168 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         elif not wanted and self._cancel_evening_check is not None:
             self._cancel_evening_check()
             self._cancel_evening_check = None
+
+    # ── periodic lamp check ────────────────────────────────────────────────
+    #
+    # Every LAMP_CHECK_MINUTES (and shortly after a lamp is reachable again)
+    # the lamps are compared with what the rules want now. A lamp that is off
+    # while a running time slot (sun down), "Later thuis" or the motion that
+    # switched it on wants it on goes on; a lamp that is on while RoomControl
+    # last switched it off and nothing holds it on goes off. That catches a
+    # command a lamp missed (Zigbee briefly gone) and a lamp that came back on
+    # by itself after a power cut. Left alone: a lamp switched by hand, lux
+    # control's lamps (it regulates itself), alarm clocks, manual control,
+    # smoke, full control rooms and lamps that changed less than a minute ago.
+
+    @callback
+    def _note_switch(self, old: State | None, new: State | None) -> None:
+        """A lamp went on or off: by RoomControl (its last command, a moment
+        ago) or by hand. Coming back from unavailable is neither."""
+        if new is None or old is None:
+            return
+        states = (STATE_ON, STATE_OFF)
+        if old.state in ("unavailable", "unknown") and new.state in states:
+            self._lamp_check_after(LAMP_CHECK_BACK_DELAY)  # back (power cut?): check it soon
+            return
+        if old.state not in states or new.state not in states or old.state == new.state:
+            return
+        lamp = new.entity_id
+        want = rc_data(self.hass).get("wanted", {}).get(lamp) or {}
+        at = want.get("at")
+        ours = (
+            isinstance(at, datetime) and (dt_util.utcnow() - at).total_seconds() < LAMP_CHECK_SETTLE
+            and not want.get("free") and bool(want.get("on")) == (new.state == STATE_ON)
+        )
+        cmd = self._hand_cmd.get(lamp)
+        if ours and not (cmd is not None and isinstance(at, datetime) and cmd >= at - timedelta(seconds=1)):
+            self._hand_switch.pop(lamp, None)
+            return
+        if lamp not in self._hand_switch:
+            self._dbg("info", "switched_by_hand", [lamp], state=new.state)
+        self._hand_switch[lamp] = dt_util.utcnow()
+
+    @callback
+    def _setup_lamp_check(self) -> None:
+        if self._members and self._cancel_lamp_check is None:
+            self._cancel_lamp_check = async_track_time_interval(
+                self.hass, self._lamp_check, timedelta(minutes=LAMP_CHECK_MINUTES)
+            )
+        elif not self._members and self._cancel_lamp_check is not None:
+            self._cancel_lamp_check()
+            self._cancel_lamp_check = None
+
+    @callback
+    def _lamp_check_after(self, seconds: float) -> None:
+        if self._lamp_check_soon is not None:
+            return
+
+        @callback
+        def _run(_now: Any) -> None:
+            self._lamp_check_soon = None
+            self._lamp_check()
+
+        self._lamp_check_soon = async_call_later(self.hass, seconds, _run)
+
+    def _lamp_check_skip(self) -> bool:
+        """The whole room is left alone now."""
+        return bool(self._manual or self._room.get(CONF_FULL_CONTROL) or self._alarm_mode() == "home")
+
+    def _lamp_held_on(self) -> set[str]:
+        """Lamps something keeps on now (they may burn even if the last command was off)."""
+        held = set(self._evening_lamps()) | set(self._lux_lamps_now()) | self._clock_lamps()
+        held |= self._after_clock | self._replay_on
+        if self._late_home_holds():
+            held |= set(self._late_lamps())
+        if self._walk:
+            held |= set(self._walk.get("lamps") or [])
+        if self._any_motion() or self._cancel_motion_off is not None or self._media_active():
+            held |= set(self._motion_lamps()) | set(self._door_lamps())
+        return held
+
+    def lamp_expected(self) -> dict[str, tuple[bool, str]]:
+        """What the rules want of each lamp now, (on?, rule); lamps the rules
+        leave free (or that are left alone) are missing."""
+        if not self._members or self._lamp_check_skip():
+            return {}
+        wanted_all = rc_data(self.hass).get("wanted", {})
+        clocks = rc_data(self.hass).get("clocks")
+        free = set(self._lux_lamps_now()) | self._clock_lamps()
+        if clocks is not None:
+            free |= clocks.lamps_ringing(self._area_id)
+        out: dict[str, tuple[bool, str]] = {}
+        # On: a running time slot after sunset (as _keep_evening_on).
+        phase = self._phase()
+        if phase != "light":
+            away = not presence_allows(self.hass, self._room)
+            late = set(self._late_lamps()) if away else set()
+            for e in self._evening_lamps():
+                if (phase == "dark" or self._dusk_bundle(e)) and (not away or e in late):
+                    out[e] = (True, "slot")
+        # On: "Later thuis" / coming home in the dark, once it switched them on.
+        if self._late_pending and self._late_home_holds() and self._sun_down():
+            for e in self._late_lamps():
+                out.setdefault(e, (True, "late"))
+        # On: motion switched them on and the motion (or its grace period) still runs.
+        if self._on_by_motion and (self._any_motion() or self._cancel_motion_off is not None):
+            for e in set(self._motion_lamps()) | set(self._door_lamps()):
+                if (wanted_all.get(e) or {}).get("on"):
+                    out.setdefault(e, (True, "motion"))
+        # Off: RoomControl switched it off last and nothing holds it on.
+        held = self._lamp_held_on()
+        for e in self._members:
+            want = wanted_all.get(e) or {}
+            if e not in out and "on" in want and not want.get("on") and not want.get("free") and e not in held:
+                out[e] = (False, "off")
+        blocked = self._alarm_blocked()
+        return {
+            e: v for e, v in out.items()
+            if e not in free and e not in self._hand_set and not (v[0] and e in blocked)
+        }
+
+    @callback
+    def _lamp_check(self, _now: Any = None) -> None:
+        """Put lamps back that are not as the rules want (see above)."""
+        expected = self.lamp_expected()
+        if not expected:
+            return
+        now = dt_util.utcnow()
+        wanted_all = rc_data(self.hass).get("wanted", {})
+        hour = timedelta(hours=1)
+        turn_on: list[str] = []
+        late_on: list[str] = []
+        turn_off: list[str] = []
+        for lamp, (on, rule) in expected.items():
+            st = self.hass.states.get(lamp)
+            if st is None or st.state not in (STATE_ON, STATE_OFF) or (st.state == STATE_ON) == on:
+                continue
+            if lamp in self._hand_switch:
+                continue  # switched by hand: leave it
+            at = (wanted_all.get(lamp) or {}).get("at")
+            recent = [
+                t for t in (st.last_changed, at) if isinstance(t, datetime)
+                and (now - t).total_seconds() < LAMP_CHECK_SETTLE
+            ]
+            if recent:
+                continue  # still settling: next time
+            fixes = [t for t in self._lamp_fixes.get(lamp, []) if now - t < hour]
+            if len(fixes) >= LAMP_CHECK_MAX_FIXES:
+                if lamp not in self._lamp_gave_up:
+                    self._lamp_gave_up.add(lamp)
+                    self._dbg("info", "check_gave_up", [lamp])
+                    _LOGGER.warning("%s: %s does not follow its commands; not trying again for now", self.entity_id, lamp)
+                self._lamp_fixes[lamp] = fixes
+                continue
+            self._lamp_gave_up.discard(lamp)
+            self._lamp_fixes[lamp] = [*fixes, now]
+            (turn_off if not on else late_on if rule == "late" else turn_on).append(lamp)
+        if late_on:
+            # Straight to the lamps, as "Later thuis" does: presence doesn't stop this.
+            self._dbg("on", "check", late_on)
+            self.hass.async_create_task(self._async_call("turn_on", lamps=late_on))
+        if turn_on:
+            self._auto_on("check", lamps=turn_on, levels=self._phase_levels(turn_on))
+        if turn_off:
+            self._auto_off("check", lamps=turn_off)
 
     @callback
     def _evaluate_conditions(self) -> bool:
@@ -3835,7 +4018,15 @@ class RoomControlLight(RoomControlEntity, LightEntity):
 
     async def async_call_lamps(self, service: str, lamps: list[str], **data: Any) -> None:
         """Switch some of the room's lamps, with fixed levels and daylight colour."""
+        self._mark_hand(lamps)
         await self._async_call(service, lamps=lamps, **data)
+
+    def _mark_hand(self, lamps: list[str] | None) -> None:
+        """Switched by hand through RoomControl (panel, its lights in Home
+        Assistant): the periodic check leaves these lamps as they are."""
+        now = dt_util.utcnow()
+        for e in self._members if lamps is None else lamps:
+            self._hand_cmd[e] = now
 
     # ── manual control ─────────────────────────────────────────────────────
 
@@ -4134,6 +4325,12 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         if self._cancel_evening_check:
             self._cancel_evening_check()
             self._cancel_evening_check = None
+        if self._cancel_lamp_check:
+            self._cancel_lamp_check()
+            self._cancel_lamp_check = None
+        if self._lamp_check_soon:
+            self._lamp_check_soon()
+            self._lamp_check_soon = None
         if self._cancel_manual:
             self._cancel_manual()
             self._cancel_manual = None
@@ -4220,10 +4417,12 @@ class RoomControlLight(RoomControlEntity, LightEntity):
     async def async_turn_on(self, **kwargs: Any) -> None:
         lamps = self.lamps_allowed(list(self._members), by_hand=True)
         data = {ATTR_BRIGHTNESS: kwargs[ATTR_BRIGHTNESS]} if ATTR_BRIGHTNESS in kwargs else {}
+        self._mark_hand(lamps)
         await self._async_call("turn_on", lamps=lamps, **data, **_colour_request(kwargs))
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         self._on_by_motion = False
+        self._mark_hand(None)
         await self._async_call("turn_off")
         # All off: the room's switches that go off with it.
         from .room_switches import async_switch_off, switches_for  # here: avoids an import cycle

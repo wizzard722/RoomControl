@@ -8,7 +8,7 @@ async def main():
     hass = HomeAssistant(tempfile.mkdtemp()); await hass.async_start()
     S=hass.states.async_set
     S("light.a","off"); S("light.b","off"); S("light.c","off")
-    e=RoomControlLight.__new__(RoomControlLight); e.hass=hass; e.entity_id="light.rc"
+    e=RoomControlLight.__new__(RoomControlLight); e.hass=hass; e.entity_id="light.rc"; e._hand_cmd={}
     RoomControlLight._members=property(lambda self: ["light.a","light.b","light.c"])
     ROOM={"groups":[{"id":"g1","lights":["light.a"],"late_home":True},{"id":"g2","lights":["light.b"]},{"id":"g3","lights":["light.c"],"late_home":False}]}
     RoomControlLight._room=property(lambda self: ROOM)

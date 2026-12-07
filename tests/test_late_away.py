@@ -12,7 +12,7 @@ async def main():
     hass.data["roomcontrol"]={"settings":{"persons":["person.p"]}}
     RoomControlLight._room=property(lambda self: ROOM); RoomControlLight._manual=property(lambda self: False)
     RoomControlLight._members=property(lambda self: ["light.a","light.b"])
-    e=RoomControlLight.__new__(RoomControlLight); e.hass=hass; e.entity_id="light.rc"
+    e=RoomControlLight.__new__(RoomControlLight); e.hass=hass; e.entity_id="light.rc"; e._hand_cmd={}
     ACT=["light.a","light.b"]
     e._own_active=lambda: list(ACT); e._evening_lamps=lambda: [x for x in ACT]; e._lux_lamps_now=lambda: []
     e._late_pending=False; e._dbg=lambda *a,**k: None; e._on_by_motion=False; e._any_motion=lambda *a,**k: False
