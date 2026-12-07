@@ -60,7 +60,9 @@ def test_evaluate_templates() -> None:
     assert evaluate(neg, {"price": -0.01}, {}, now)["want"] is True
     assert evaluate(neg, {"price": 0.2}, {}, now)["why"] == "price_above"
     rows = [{"start": now + timedelta(hours=h), "end": now + timedelta(hours=h + 1), "price": 0.5 - 0.1 * (h % 5)} for h in range(-1, 20)]
-    delay = _rule("delay", entity="switch.d", hours=2.0, ready="23:59")
+    # ready 10 h from now (a fixed "23:59" fails late in the evening: no 2-h block left)
+    ready = dt_util.as_local(now + timedelta(hours=10)).strftime("%H:%M")
+    delay = _rule("delay", entity="switch.d", hours=2.0, ready=ready)
     state: dict = {}
     res = evaluate(delay, {"rows": []}, state, now)
     assert res["why"] == "no_prices"
