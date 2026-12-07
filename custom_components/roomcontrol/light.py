@@ -156,6 +156,7 @@ from .rooms import (
     room_locks,
     room_motion_sensors,
     room_lux,
+    room_lux_readings,
     room_lux_sensors,
     group_motion_sensors,
     anyone_home,
@@ -1451,11 +1452,15 @@ class RoomControlLight(RoomControlEntity, LightEntity):
     def _lux_candidates(self) -> list[str]:
         """Lamps lux control drives when someone is in the room: bundles with lux
         control whose time slot is not running (a running slot decides itself),
-        target lux on, a lux sensor, not paused for the alarm. Day and night alike."""
+        target lux on, a lux sensor with a usable value, not paused for the alarm.
+        Day and night alike. Without a usable lux value (sensor unavailable, or
+        its value old: see rooms.lux_sensor_reading) lux control steps aside and
+        the other rules (motion, sun down, time slot) drive the lamps."""
         room = self._room
         if (
             self._alarm_mode() == "home" or self._target_lux() <= 0
             or not room_lux_sensors(room) or self._lux_paused_by_alarm()
+            or room_lux(self.hass, room) is None
         ):
             return []
         lamps = set(self._lux_control_lamps())
@@ -1517,6 +1522,8 @@ class RoomControlLight(RoomControlEntity, LightEntity):
             why = "manual"
         elif self._alarm_mode() == "home" or self._lux_paused_by_alarm():
             why = "alarm"
+        elif room_lux(self.hass, self._room) is None:
+            why = "no_lux"  # sensor without a (recent) value: motion and sun down decide
         elif not cand:
             why = "slot" if lamps & set(self._own_active()) else "clock"
         elif not any(self._lux_presence(e) for e in cand):
@@ -1614,7 +1621,8 @@ class RoomControlLight(RoomControlEntity, LightEntity):
                                  "end": end.get("time") if end.get("type", "time") == "time" else end.get("type")}
             if lamp in self._lux_control_lamps():
                 lux, target = self._lux_now(), self._target_lux()
-                d["lux"] = {"lux": lux, "target": round(target) if target else 0}
+                d["lux"] = {"lux": lux, "target": round(target) if target else 0,
+                            "sensors": room_lux_readings(self.hass, self._room)}
                 if lamp in self._lux_lamps_now():
                     on.append("lux")
             if lamp in self._motion_lamps():
@@ -1886,6 +1894,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
             "someone_home": presence_allows(self.hass, room),
             "manual": self._manual,
             "lux": round(lux) if lux is not None else None,
+            "lux_sensors": room_lux_readings(self.hass, room),
             "dark_from": room.get(CONF_DARK_LUX),
             "target_lux": self._target_lux(),
             "motion": self._any_motion(),

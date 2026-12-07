@@ -4,10 +4,12 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.util import dt as dt_util
 
 from .data import rc_data
 from .slots import hm_minutes
 from .const import (
+    LUX_STALE_HOURS,
     CONF_COVERS,
     CONF_COVERS_INVERTED,
     CONF_DOOR_SENSORS,
@@ -275,15 +277,48 @@ def combine_lux(values: list[float], mode: str | None) -> float | None:
 
 
 @callback
+def lux_sensor_reading(hass: HomeAssistant, sensor: str) -> dict[str, Any]:
+    """One lux sensor as RoomControl sees it: name, state, value, minutes since
+    it last reported and whether the value counts ("ok"). A value the sensor has
+    not reported for LUX_STALE_HOURS is old (a sensor that stopped, e.g. an
+    empty battery, keeps showing its last value) and does not count."""
+    state = hass.states.get(sensor)
+    if state is None:
+        return {"entity": sensor, "name": sensor, "state": None, "value": None, "age": None, "ok": False}
+    try:
+        value: float | None = float(state.state)
+    except ValueError:
+        value = None
+    seen = getattr(state, "last_reported", None) or state.last_updated
+    age = max(0, round((dt_util.utcnow() - seen).total_seconds() / 60))
+    stale = value is not None and age >= LUX_STALE_HOURS * 60
+    return {
+        "entity": sensor,
+        "name": state.attributes.get("friendly_name") or sensor,
+        "state": state.state,
+        "value": round(value) if value is not None else None,
+        "age": age,
+        "stale": stale,
+        "ok": value is not None and not stale,
+    }
+
+
+@callback
+def room_lux_readings(hass: HomeAssistant, room: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """Every lux sensor of the room with its reading (see lux_sensor_reading)."""
+    return [lux_sensor_reading(hass, s) for s in room_lux_sensors(room)]
+
+
+@callback
 def room_lux(hass: HomeAssistant, room: dict[str, Any] | None) -> float | None:
-    """The room's lux: its sensors combined; sensors without a number are skipped."""
+    """The room's lux: its sensors combined. Sensors without a number, or whose
+    value is old (not reported for LUX_STALE_HOURS), are skipped; none left → None."""
     values: list[float] = []
     for sensor in room_lux_sensors(room):
         state = hass.states.get(sensor)
-        try:
-            values.append(float(state.state)) if state else None
-        except ValueError:
-            pass
+        if state is None or not lux_sensor_reading(hass, sensor)["ok"]:
+            continue
+        values.append(float(state.state))
     return combine_lux(values, (room or {}).get(CONF_LUX_MODE))
 
 

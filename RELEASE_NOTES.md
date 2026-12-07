@@ -1,5 +1,11 @@
 # Release notes
 
+## 4.11.6 – Light sensor fallback
+
+### Lux control steps aside when the light sensor stops reporting
+- Lights with lux control stayed off when the room's light sensor was unavailable, or kept showing an old value after it stopped reporting (e.g. an empty battery): lux control waited for a value and motion was not allowed to switch them. Now a lux value that is missing or has not been reported for 3 hours does not count: lux control steps aside and motion, sun down and time slots switch the lamps as usual.
+- The diagnosis ("Rules now") shows each light sensor with its value and how long ago it reported, and says when the value is old; the lux chip says "light sensor has no recent value".
+
 ## 4.11.5 – Grouped header
 
 ### Header buttons in labelled groups

@@ -7,7 +7,7 @@ DOMAIN = "roomcontrol"
 TITLE = "RoomControl"
 # Must match manifest.json "version" and the panel's EXPECTED_BACKEND_VERSION;
 # the panel warns when they differ (e.g. HA not restarted after an update).
-VERSION = "4.11.5"
+VERSION = "4.11.6"
 
 # Only used by version-1 config entries (one entry per area), for migration.
 CONF_AREA_ID = "area_id"
@@ -156,6 +156,7 @@ CONF_LUX_CONTROL_OFF_ALARM = "lux_control_off_alarm"
 # Room's standard brightness (percent): lamps switched on go to this level;
 # once it is dark (sun down) this is used instead of lux control.
 CONF_DEFAULT_BRIGHTNESS = "default_brightness"
+LUX_STALE_HOURS = 3  # a lux value not reported for this long is old and does not count
 LUX_CONTROL_INTERVAL = 60  # s, regular check besides every lux reading
 LUX_CONTROL_MIN_GAP = 30  # s between two adjustments (let the sensor settle)
 LUX_CONTROL_DEADBAND = 0.10  # within ±10% of the target: leave it
