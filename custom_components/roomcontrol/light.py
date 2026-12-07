@@ -624,6 +624,9 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         # Curtains that follow dark/light: last wanted state (True = open)
         self._covers_open: bool | None = None
         self._covers_init = False
+        # Wanted state saved before a restart: a change of daylight or opening
+        # time missed while Home Assistant was down is caught up once it runs.
+        self._covers_restored: bool | None = None
         self._cancel_cover_time: CALLBACK_TYPE | None = None
         # Lux control: periodic check and when we last adjusted
         self._cancel_lux_interval: CALLBACK_TYPE | None = None
@@ -2484,8 +2487,31 @@ class RoomControlLight(RoomControlEntity, LightEntity):
             self._covers_open = wanted
             return
         previous, self._covers_open = self._covers_open, wanted
-        if wanted is None or wanted == previous or self._manual:
+        # Manual control (Overnemen) is about the lamps: the curtains still
+        # follow their setting. Only smoke keeps them as they are (open).
+        if wanted is None or wanted == previous or smoke_active(self.hass):
             return
+        if (mem := rc_data(self.hass).get("memory")) is not None:
+            mem.changed()
+        self._move_covers(wanted)
+
+    @callback
+    def _covers_catch_up(self, _hass: Any = None) -> None:
+        """Home Assistant has started: if the curtains should have moved while
+        it was down (wanted now differs from what was wanted before the
+        restart), move them once. Otherwise they stay as they are, so curtains
+        opened by hand stay open."""
+        restored, self._covers_restored = self._covers_restored, None
+        if restored is None or self.hass.states.get(self._sun_entity()) is None:
+            return
+        wanted = self._covers_wanted_open()
+        if wanted is None or wanted == restored or wanted != self._covers_open or smoke_active(self.hass):
+            return
+        self._dbg("info", "covers_catch_up")
+        self._move_covers(wanted)
+
+    def _move_covers(self, wanted: bool) -> None:
+        """Open (True) or close (False) the following curtains."""
         covers = self._following_covers()
         if not covers:
             return
@@ -4207,6 +4233,8 @@ class RoomControlLight(RoomControlEntity, LightEntity):
             "alarm_last_off": iso(self._alarm_last_off),
             "idle_off_at": iso(self._idle_off_at),
             "last_motion_at": iso(self._last_motion_at),
+            # Not yet caught up after a restart: keep the older wanted state.
+            "covers_open": self._covers_restored if self._covers_restored is not None else self._covers_open,
         }
 
     @callback
@@ -4242,6 +4270,8 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         self._alarm_last_off = when("alarm_last_off")
         self._idle_off_at = when("idle_off_at")
         self._last_motion_at = when("last_motion_at") or self._last_motion_at
+        if isinstance(data.get("covers_open"), bool):
+            self._covers_restored = data["covers_open"]
         for entry in data.get("debug") or []:  # before 2.5.0 the log was kept here
             if isinstance(entry, dict):
                 self._debug.append(entry)
@@ -4256,6 +4286,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         self._prev_dim_lamps = self._dim_bundle_lamps()
         self._check_idle()  # e.g. lights already on without motion at startup
         self.async_on_remove(async_at_started(self.hass, self._alarm_startup))
+        self.async_on_remove(async_at_started(self.hass, self._covers_catch_up))
         self.async_on_remove(
             async_dispatcher_connect(self.hass, SIGNAL_CONFIG_UPDATED, self._on_config_updated)
         )
