@@ -917,8 +917,12 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         """Slots start or end: their lamps go on (at their level) or off
         (unless someone is moving and motion may keep them on)."""
         active = set(self._own_active())
-        # First check (startup / config loaded): the lamps take the state their slots ask for right away.
+        # First check (startup / config loaded): the lamps take the state their slots ask for right away,
+        # except lamps switched by hand before the restart (a slot that really starts later does switch them).
+        first = self._own_prev is None
         previous, self._own_prev = (self._own_prev or set()), active
+        if first:
+            previous = active & set(self._hand_switch)
         if self._manual or self._alarm_mode() == "home":
             return False
         if not presence_allows(self.hass, self._room):
@@ -2162,6 +2166,8 @@ class RoomControlLight(RoomControlEntity, LightEntity):
             return
         if lamp not in self._hand_switch:
             self._dbg("info", "switched_by_hand", [lamp], state=new.state)
+            if (mem := rc_data(self.hass).get("memory")) is not None:
+                mem.changed()  # kept across a restart: save soon
         self._hand_switch[lamp] = dt_util.utcnow()
 
     @callback
@@ -2305,7 +2311,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
                 return False
             if self._phase() != "light" and self._keep_evening_on():
                 return True
-            lamps = self._evening_lamps()
+            lamps = [e for e in self._evening_lamps() if e not in self._hand_switch]  # by hand: left alone
             def is_on(e: str) -> bool:
                 return (st := self.hass.states.get(e)) is not None and st.state == STATE_ON
             if lamps and not any(is_on(e) for e in lamps):
@@ -4229,6 +4235,10 @@ class RoomControlLight(RoomControlEntity, LightEntity):
             "on_by_motion": self._on_by_motion,
             "grace_until": iso(self._grace_until),
             "hand_set": sorted(self._hand_set),
+            # Lamps switched by hand: still left alone after the restart.
+            "hand_switch": {e: t.isoformat() for e, t in self._hand_switch.items()},
+            # RoomControl's last command per lamp (the periodic check's "off").
+            "wanted": self._wanted_memory(),
             "replay_on": sorted(self._replay_on),
             "alarm_last_off": iso(self._alarm_last_off),
             "idle_off_at": iso(self._idle_off_at),
@@ -4236,6 +4246,34 @@ class RoomControlLight(RoomControlEntity, LightEntity):
             # Not yet caught up after a restart: keep the older wanted state.
             "covers_open": self._covers_restored if self._covers_restored is not None else self._covers_open,
         }
+
+    def _wanted_memory(self) -> dict[str, dict[str, Any]]:
+        wanted_all = rc_data(self.hass).get("wanted", {})
+        out: dict[str, dict[str, Any]] = {}
+        for e in self._members:
+            want = wanted_all.get(e)
+            if isinstance(want, dict) and "on" in want and not want.get("free"):
+                at = want.get("at")
+                out[e] = {"on": bool(want["on"]), "brightness": want.get("brightness"),
+                          "at": at.isoformat() if isinstance(at, datetime) else None}
+        return out
+
+    def _restore_lamp_check(self, data: dict[str, Any]) -> None:
+        """Lamps switched by hand and RoomControl's last command per lamp,
+        from before the restart (a lamp RoomControl commanded since keeps that)."""
+        hand = data.get("hand_switch")
+        if isinstance(hand, dict):
+            for e, t in hand.items():
+                when = dt_util.parse_datetime(t) if isinstance(t, str) else None
+                if isinstance(e, str) and when is not None:
+                    self._hand_switch.setdefault(e, when)
+        wanted_all = rc_data(self.hass).setdefault("wanted", {})
+        stored = data.get("wanted")
+        if isinstance(stored, dict):
+            for e, want in stored.items():
+                if isinstance(e, str) and isinstance(want, dict) and e not in wanted_all:
+                    at = dt_util.parse_datetime(want["at"]) if isinstance(want.get("at"), str) else None
+                    wanted_all[e] = {"on": bool(want.get("on")), "brightness": want.get("brightness"), "at": at}
 
     @callback
     def _restore_memory(self) -> None:
@@ -4267,6 +4305,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         self._hand_set = {e for e in data.get("hand_set") or [] if isinstance(e, str)}
         self._hand_set_at = {e: now for e in self._hand_set}  # the time is not stored: a fresh period
         self._replay_on = {e for e in data.get("replay_on") or [] if isinstance(e, str)}
+        self._restore_lamp_check(data)
         self._alarm_last_off = when("alarm_last_off")
         self._idle_off_at = when("idle_off_at")
         self._last_motion_at = when("last_motion_at") or self._last_motion_at

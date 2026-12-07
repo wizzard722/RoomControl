@@ -10,6 +10,9 @@
   itself switches it again. This now also holds during a time slot after
   sunset: a bundle switched off by hand is no longer switched back on every
   minute.
+- Both survive a restart of Home Assistant: lamps switched by hand stay
+  left alone (a time slot running at startup doesn't switch them back on),
+  and RoomControl's last command per lamp is remembered for the check.
 - Left alone: lux control's lamps, alarm clocks, manual control, smoke,
   armed home, rooms with full control, lamps that changed less than a minute
   ago and brightness. A lamp that keeps refusing is tried at most 3 times an

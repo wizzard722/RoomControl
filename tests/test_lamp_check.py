@@ -30,7 +30,7 @@ clock = Clock(); L.dt_util = clock; C.dt_util = clock
 ALWAYS = {"days": list(range(7)), "start": {"type": "time", "time": "00:00"}, "end": {"type": "time", "time": "00:00"},
           "holiday": "normal"}
 
-async def setup(slot=True, full=False):
+async def setup(slot=True, full=False, memory=None, start="off"):
     clock.ahead = timedelta(0)
     hass = HomeAssistant(tempfile.mkdtemp())
     await ar.async_load(hass); await dr.async_load(hass); await er.async_load(hass); await hass.async_start()
@@ -46,12 +46,14 @@ async def setup(slot=True, full=False):
     hass.services.async_register("light", "turn_on", on); hass.services.async_register("light", "turn_off", off)
     hass.states.async_set("sun.sun", "below_horizon", {"elevation": -10})
     a = ar.async_get(hass).async_create("Huiskamer")
-    hass.states.async_set(lamp, "off"); hass.states.async_set("binary_sensor.m", "off")
+    hass.states.async_set(lamp, start); hass.states.async_set("binary_sensor.m", "off")
     g = {"id": "g1", "lights": [lamp], **({"own_times": True, "slots": [ALWAYS]} if slot else {})}
     room = {"area_id": a.id, "lights": [{"entity_id": lamp}], "motion_sensors": ["binary_sensor.m"],
             "motion_off_delay": 60, "groups": [g], **({"full_control": True} if full else {})}
     hass.data[DOMAIN] = {"rooms": [room], "settings": {"persons": ["person.a"]}, "entities": {}}
     hass.states.async_set("person.a", "home")
+    from roomcontrol.memory import Memory
+    mem = Memory(hass); mem.data = dict(memory or {}); hass.data[DOMAIN]["memory"] = mem
     e = L.RoomControlLight(hass, a.id); e.hass = hass; e.entity_id = "light.rc_h"; e._members = [lamp]
     e.async_write_ha_state = lambda: None
     await e.async_added_to_hass()
@@ -127,6 +129,27 @@ async def main():
     clock.ahead += timedelta(minutes=2)
     e._keep_evening_on(); await later(hass, e)
     check("panel off stays off", st(hass, lamp), "off")
+    saved = {e._memory_key(): e._memory_data()}
+    check("memory: hand switch kept", list(saved[e._memory_key()]["hand_switch"]), [lamp])
+    check("memory: last command kept", saved[e._memory_key()]["wanted"][lamp]["on"], False)
+    await hass.async_stop()
+
+    # 4b. After a restart: the lamp switched off by hand stays off (slot + dark).
+    hass, e, lamp, lost, calls = await setup(memory=saved)
+    check("restart: hand switch restored", (lamp in e._hand_switch, st(hass, lamp)), (True, "off"))
+    await later(hass, e)
+    check("restart: check leaves it", st(hass, lamp), "off")
+    await hass.async_stop()
+
+    # 4c. After a restart: RoomControl's last "off" is known; a lamp on after the power came back goes off.
+    hass, e, lamp, lost, calls = await setup(slot=False)
+    e._auto_off("no motion", lamps=[lamp]); await settle(hass)
+    saved = {e._memory_key(): e._memory_data()}
+    await hass.async_stop()
+    hass, e, lamp, lost, calls = await setup(slot=False, memory=saved, start="on")  # on by itself while down
+    check("restart: last off restored", e.lamp_expected(), {lamp: (False, "off")})
+    await later(hass, e)
+    check("restart: power-on lamp off again", st(hass, lamp), "off")
     await hass.async_stop()
 
     # 5. A lamp that keeps missing its commands: at most LAMP_CHECK_MAX_FIXES tries an hour.
