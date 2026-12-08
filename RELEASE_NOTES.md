@@ -1,5 +1,13 @@
 # Release notes
 
+## 5.4.0 – Object settings panel
+
+### Settings panel for the selected object in the layout
+
+- In edit mode, tapping stairs, a lamp, a sensor, a screen or a door sensor now shows its settings in the panel on the right.
+- Stairs: set the width and length in metres, turn them a quarter, remove them, and connect them to a room on the floor above or below. The connection is saved as a stairs link between the floors.
+- Lamps: clone the lamp or remove a clone. Screens: make them narrower or wider. Door sensors: flip the swing direction.
+
 ## 5.3.7 – Resize snaps to walls
 
 ### Layout: resizing snaps to walls
