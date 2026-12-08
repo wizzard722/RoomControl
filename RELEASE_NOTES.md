@@ -1,5 +1,12 @@
 # Release notes
 
+## 5.3.0 – Zoom the layout
+
+### Layout: zoom in, fit to the house
+
+- The layout has a zoom bar: zoom out, zoom level, zoom in, "House" (fits the house outline to the screen) and "All" (back to the whole plan). Pinch with two fingers or use Ctrl/⌘ + scroll wheel to zoom around that point; scroll or swipe to move around. The view keeps its own height and scrolls inside.
+- Lamps, sensors, door badges and room names keep a readable size: when you zoom in they stay the same size on screen, so crowded rooms spread out; on small screens they shrink less than the plan.
+
 ## 5.2.4 – House button
 
 ### Layout: house card behind a button
