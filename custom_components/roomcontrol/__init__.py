@@ -228,6 +228,7 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     websocket_api.async_register_command(hass, ws_weekly)
     websocket_api.async_register_command(hass, ws_unusual)
     websocket_api.async_register_command(hass, ws_walk)
+    websocket_api.async_register_command(hass, ws_screens)
     websocket_api.async_register_command(hass, ws_profiles)
     websocket_api.async_register_command(hass, ws_battery_sim)
     websocket_api.async_register_command(hass, ws_battery_test)
@@ -497,6 +498,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomControlConfigEntry) 
     await walk.async_load()
     _data(hass)["walk"] = walk
     walk.start()
+    from .screens import Screens  # noqa: PLC0415
+
+    screens = Screens(hass)
+    await screens.async_load()
+    _data(hass)["screens"] = screens
+    screens.start()
 
     async def _walk_boot(_hass: HomeAssistant) -> None:
         await walk.async_boot()
@@ -563,6 +570,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: RoomControlConfigEntry)
             house_watch.stop()
         if (departure := _data(hass).pop("departure", None)) is not None:
             departure.stop()
+        if (screens := _data(hass).pop("screens", None)) is not None:
+            screens.stop()
         if (weekly := _data(hass).pop("weekly", None)) is not None:
             weekly.stop()
         if (unusual := _data(hass).pop("unusual", None)) is not None:
@@ -1353,6 +1362,41 @@ def ws_walk(
     if msg.get("forget"):
         walk.forget(msg["area_id"])
     connection.send_result(msg["id"], walk.status(msg["area_id"]))
+
+
+@websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/screens",
+        vol.Required("area_id"): str,
+        vol.Optional("entity_id"): str,
+        vol.Optional("command"): vol.In(["up", "down", "stop"]),
+        vol.Optional("resume"): bool,
+        vol.Optional("answer"): vol.In(["yes", "no"]),
+    }
+)
+@async_response
+async def ws_screens(
+    hass: HomeAssistant,
+    connection: ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Screens of a room: status; Up / Stop / Down by hand; "Weer automatisch"; the TV question."""
+    screens = _data(hass).get("screens")
+    if screens is None:
+        connection.send_result(msg["id"], {})
+        return
+    area = msg["area_id"]
+    if msg.get("command") and msg.get("entity_id"):
+        try:
+            await screens.async_command(area, msg["entity_id"], msg["command"], connection.context(msg))
+        except ValueError as err:
+            connection.send_error(msg["id"], "not_found", str(err))
+            return
+    if msg.get("resume"):
+        screens.resume(area, msg.get("entity_id"))
+    if msg.get("answer"):
+        screens.answer(area, msg["answer"] == "yes")
+    connection.send_result(msg["id"], screens.status(area))
 
 
 @websocket_command(

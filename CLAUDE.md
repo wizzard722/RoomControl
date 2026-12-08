@@ -145,6 +145,14 @@ follows these rules; when a rule's state changes, update the tier ADR and
   snapshot of device_learning standby) and unassigned use per hour
   (energy_meter hours "rest"); one message per episode, mute per device;
   sends through `DeviceWatch._send` (device_notify channels).
+- **Screens** (`screens.py`, Dec 2026, mockup B): room option "screens"
+  (items with kind zip/venetian/awning/shutter, facing, down; heat / tv /
+  always / night / open_at), general setting "screens" (weather sources,
+  wind, thresholds). Order: wind > by hand (until sunset) > dark > morning >
+  sun on the window + sunny + (too warm via RoomMind | TV glare, asked |
+  always). By hand = a cover call not carrying the module's own context, or
+  a move without any call. WS `roomcontrol/screens`; panel `_renderScreens`,
+  `_scrCard` (room), `_renderScreensGen` (general), styles `.scr-*`.
 - **Working agreement:** for a new request or problem, first give an
   analysis (what happens, where in the code) and a proposal (with options
   and a recommendation); build only after the user says so ("bouw").

@@ -48,6 +48,7 @@ if TYPE_CHECKING:
     from .washdata import WashData
     from .predict import Predictor
     from .room_switches import RoomSwitches
+    from .screens import Screens
     from .smoke import SmokeManager
     from .tags import Tags
     from .vacuums import VacuumManager
@@ -95,6 +96,7 @@ class RoomControlData(TypedDict, total=False):
     departure: Departure
     unusual: Unusual
     walk: Walk
+    screens: Screens
     weekly: Weekly
     battery: HomeBattery
     # Shared state between modules.

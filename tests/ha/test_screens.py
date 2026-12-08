@@ -1,0 +1,309 @@
+"""Screens: follow the sun on their window, by hand until sunset, wind first, TV question."""
+from __future__ import annotations
+
+from datetime import timedelta
+from typing import Any
+from unittest.mock import MagicMock
+
+from homeassistant.core import Context, HomeAssistant, ServiceCall
+from homeassistant.util import dt as dt_util
+
+import custom_components.roomcontrol as roomcontrol
+from custom_components.roomcontrol import screens as S
+from custom_components.roomcontrol.data import rc_data
+
+from .conftest import setup_rc
+
+SUN = "sun.test"
+ZUID = "cover.screen_zuid"
+WEST = "cover.screen_west"
+LUIFEL = "cover.luifel"
+
+
+def _sun(hass: HomeAssistant, azimuth: float = 180, elevation: float = 40, state: str = "above_horizon",
+         rising: bool = False) -> None:
+    now = dt_util.utcnow()
+    hass.states.async_set(SUN, state, {"azimuth": azimuth, "elevation": elevation, "rising": rising,
+                                       "next_setting": (now + timedelta(hours=4)).isoformat(),
+                                       "next_rising": (now + timedelta(hours=14)).isoformat()})
+
+
+async def _setup(hass: HomeAssistant, entry: Any, area: Any, room_cfg: dict[str, Any] | None = None,
+                 general: dict[str, Any] | None = None) -> tuple[S.Screens, list[tuple[str, dict[str, Any], str]]]:
+    calls: list[tuple[str, dict[str, Any], str]] = []
+
+    async def cover(call: ServiceCall) -> None:
+        calls.append((call.service, dict(call.data), call.context.id))
+        entity = call.data["entity_id"]
+        entity = entity[0] if isinstance(entity, list) else entity
+        st = hass.states.get(entity)
+        attrs = dict(st.attributes) if st else {}
+        if call.service == "set_cover_position":
+            attrs["current_position"] = call.data["position"]
+            hass.states.async_set(entity, "closed" if call.data["position"] == 0 else "open", attrs)
+        elif call.service in ("open_cover", "close_cover"):
+            hass.states.async_set(entity, "open" if call.service == "open_cover" else "closed", attrs)
+
+    hass.states.async_set(ZUID, "open", {"current_position": 100, "supported_features": 15})
+    hass.states.async_set(WEST, "open", {"current_position": 100, "supported_features": 15 | 128})
+    hass.states.async_set(LUIFEL, "closed", {"supported_features": 3})
+    hass.states.async_set("weather.knmi", "sunny", {"cloud_coverage": 10, "wind_speed": 10, "wind_gust_speed": 20,
+                                                    "wind_speed_unit": "km/h"})
+    hass.states.async_set("climate.roommind_" + area.id, "heat",
+                          {"current_temperature": 23.0, "temperature": 21.0, "hvac_action": "idle"})
+    _sun(hass)
+    room = {"area_id": area.id, "lights": [], "screens": {
+        "items": [{"entity_id": ZUID, "kind": "zip", "facing": 180, "down": 85},
+                  {"entity_id": WEST, "kind": "venetian", "facing": 270, "tilt": 40},
+                  {"entity_id": LUIFEL, "kind": "awning", "facing": 180},
+                  {"entity_id": ""}, "bad"],
+        **(room_cfg or {})}}
+    await setup_rc(hass, entry, rooms=[room], settings={
+        "sun_entity": SUN, "persons": ["person.a"], "person_notify": {"person.a": "notify.mobile_a"},
+        "screens": {"sources": ["sensor.dood", "weather.knmi"], "down_min": 0, "up_min": 0, **(general or {})}})
+    for service in ("set_cover_position", "open_cover", "close_cover", "stop_cover", "set_cover_tilt_position"):
+        hass.services.async_register("cover", service, cover)
+    scr: S.Screens = rc_data(hass)["screens"]
+    return scr, calls
+
+
+def _pos(calls: list[tuple[str, dict[str, Any], str]], entity: str) -> list[Any]:
+    return [(c[0], c[1].get("position", c[1].get("tilt_position"))) for c in calls
+            if c[1].get("entity_id") == entity]
+
+
+def test_helpers() -> None:
+    assert S.angle_off(350, 10) == 20 and S.angle_off(180, 180) == 0
+    assert S.sun_on_window(180, 200, 30, {}) and not S.sun_on_window(180, 300, 30, {})
+    assert not S.sun_on_window(180, 180, 5, {}) and not S.sun_on_window(180, None, 30, {})
+    assert S.level_to_position("zip", 85) == 15 and S.level_to_position("awning", 85) == 85
+    assert S.position_to_level("zip", 15) == 85 and S.position_to_level("awning", 40) == 40
+    assert S._kmh("10", "m/s") == 36 and S._kmh("x", "km/h") is None and S._num(True) is None
+    assert S.wind_limit({"wind_kmh": {"zip": 70}}, "zip") == 70 and S.wind_limit({}, "awning") == 30
+    assert S.wind_sources({"sources": ["sensor.x", "weather.a"]}) == ["weather.a"]
+    assert S.wind_sources({"wind": ["sensor.w"]}) == ["sensor.w"]
+    assert S._g({"elev_min": True}, "elev_min") == 12 and S._parse(None) is None
+    assert S.screens_cfg({"screens": []}) == {} and S._clamp(150, 1) == 100
+
+
+async def test_sources(hass: HomeAssistant) -> None:
+    hass.states.async_set("sensor.irr", "610", {"unit_of_measurement": "W/m²"})
+    hass.states.async_set("sensor.lux", "12000", {"unit_of_measurement": "lx"})
+    hass.states.async_set("sensor.text", "hoog")
+    hass.states.async_set("weather.owm", "cloudy", {"cloud_coverage": 80})
+    hass.states.async_set("weather.cond", "sunny", {})
+    hass.states.async_set("weather.odd", "strange", {})
+    assert S.sunny(hass, {"sources": ["sensor.text", "sensor.irr"]})["ok"] is True
+    assert S.sunny(hass, {"sources": ["sensor.lux"]})["ok"] is False
+    assert S.sunny(hass, {"sources": ["weather.owm"]})["kind"] == "cloud"
+    assert S.sunny(hass, {"sources": ["weather.odd", "weather.cond"]})["kind"] == "condition"
+    assert S.sunny(hass, {})["ok"] is None
+    later = dt_util.utcnow() + timedelta(hours=4)
+    assert S.sunny(hass, {"sources": ["sensor.irr"]}, later)["ok"] is None  # too old
+    hass.states.async_set("sensor.wind", "15", {"unit_of_measurement": "m/s"})
+    hass.states.async_set("weather.calm", "sunny", {})
+    assert S.wind_now(hass, {"wind": ["weather.calm", "sensor.wind"]})["kmh"] == 54
+    assert S.wind_now(hass, {"wind": ["sensor.none"]})["kmh"] is None
+
+
+async def test_follow_sun_heat_hand_wind_and_night(hass: HomeAssistant, entry: Any, area: Any) -> None:
+    scr, calls = await _setup(hass, entry, area)
+    assert scr.applied[ZUID] == "up" and scr.applied[LUIFEL] == "up"
+    scr.tick()
+    await hass.async_block_till_done()
+    # south sun, sunny, room above target + 1 °C: south screen down to 85 %, awning out
+    assert ("set_cover_position", 15) in _pos(calls, ZUID)
+    assert ("open_cover", None) in _pos(calls, LUIFEL)
+    assert _pos(calls, WEST) == []  # sun not on the west window
+    assert scr.status(area.id)["items"][0]["want"] == "down"
+    # a move RoomControl made is not "by hand"
+    assert ZUID not in scr.hand
+    # by hand: someone raises the south screen → stays up, even with sun
+    calls.clear()
+    await hass.services.async_call("cover", "open_cover", {"entity_id": ZUID}, blocking=True, context=Context())
+    await hass.async_block_till_done()
+    assert ZUID in scr.hand
+    scr.tick()
+    await hass.async_block_till_done()
+    assert [c for c in _pos(calls, ZUID) if c[0] != "open_cover"] == []
+    assert scr.status(area.id)["items"][0]["reason"] == "hand"
+    # wind: gusts over the zip limit → up, even by hand; a screen put down during wind goes up again
+    hass.states.async_set(ZUID, "open", {"current_position": 50, "supported_features": 15})
+    hass.states.async_set("weather.knmi", "sunny", {"cloud_coverage": 10, "wind_speed": 30,
+                                                    "wind_gust_speed": 65, "wind_speed_unit": "km/h"})
+    calls.clear()
+    scr.tick()
+    await hass.async_block_till_done()
+    assert ("set_cover_position", 100) in _pos(calls, ZUID)
+    assert ("close_cover", None) in _pos(calls, LUIFEL)  # the awning goes in at 30 km/h
+    calls.clear()
+    scr.tick()
+    await hass.async_block_till_done()
+    assert _pos(calls, ZUID) == []  # already up / not again within 3 min
+    # calm again: the lock stays until calm_min has passed
+    hass.states.async_set("weather.knmi", "sunny", {"cloud_coverage": 10, "wind_speed": 5,
+                                                    "wind_speed_unit": "km/h"})
+    now = dt_util.utcnow()
+    assert scr._wind_on("zip", 5, now)
+    assert not scr._wind_on("zip", 5, now + timedelta(minutes=21))
+    assert scr.status(area.id)["items"][1]["reason"] == "wind"  # the venetian blind: not calm long enough yet
+    scr.wind_since.clear()
+    # sunset: by hand ends, closed for the night
+    scr.hand[ZUID] = (now - timedelta(minutes=1)).isoformat()
+    _sun(hass, azimuth=300, elevation=-2, state="below_horizon")
+    await hass.async_block_till_done()
+    assert ZUID not in scr.hand
+    assert ("set_cover_position", 0) in _pos(calls, ZUID)
+    assert ("set_cover_tilt_position", 0) in _pos(calls, WEST)
+    log = rc_data(hass)["entities"][area.id].debug_log(50)
+    reasons = {e["reason"] for e in log}
+    assert {"screens_down_heat", "screens_hand", "screens_hand_end", "screens_closed_dark", "screens_up_wind"} <= reasons
+
+
+async def test_remote_resume_cloud_and_morning(hass: HomeAssistant, entry: Any, area: Any) -> None:
+    scr, calls = await _setup(hass, entry, area, {"heat": False, "always": True, "open_at": "time",
+                                                  "open_time": "23:59"})
+    # a remote: the screen moves without a service call → by hand
+    hass.states.async_set(ZUID, "open", {"current_position": 60, "supported_features": 15})
+    await hass.async_block_till_done()
+    assert ZUID in scr.hand
+    hass.states.async_set(ZUID, "open", {"current_position": 50, "supported_features": 15})
+    await hass.async_block_till_done()  # the same move, within the window
+    scr.resume(area.id)
+    await hass.async_block_till_done()
+    assert ZUID not in scr.hand and ("set_cover_position", 15) in _pos(calls, ZUID)
+    # clouds: up
+    hass.states.async_set("weather.knmi", "cloudy", {"cloud_coverage": 90})
+    calls.clear()
+    scr.tick()
+    await hass.async_block_till_done()
+    assert ("set_cover_position", 100) in _pos(calls, ZUID)
+    # morning before the opening time: closed; by hand at night lasts until the opening
+    _sun(hass, azimuth=100, elevation=5, rising=True)
+    calls.clear()
+    scr.evaluate(area.id)
+    await hass.async_block_till_done()
+    assert ("set_cover_position", 0) in _pos(calls, ZUID)
+    _sun(hass, state="below_horizon", elevation=-5)
+    scr.set_hand(ZUID, "screens_hand")
+    assert scr.hand[ZUID] > dt_util.utcnow().isoformat()
+    scr.set_hand("cover.unknown", "screens_hand")
+    # evening, sun too low and not on the window: no opinion
+    _sun(hass, azimuth=300, elevation=5)
+    want, reason, _d = scr.wanted(area.id, rc_data(hass)["rooms"][0], S.screen_items(rc_data(hass)["rooms"][0])[0])
+    assert (want, reason) == (None, "hand")
+    scr.hand.clear()
+    want, reason, _d = scr.wanted(area.id, rc_data(hass)["rooms"][0], S.screen_items(rc_data(hass)["rooms"][0])[0])
+    assert (want, reason) == (None, "evening")
+
+
+async def test_tv_question(hass: HomeAssistant, entry: Any, area: Any) -> None:
+    sent: list[dict[str, Any]] = []
+
+    async def notify(call: ServiceCall) -> None:
+        sent.append({"service": call.service, **call.data})
+
+    hass.services.async_register("notify", "mobile_a", notify)
+    hass.services.async_register("notify", "tv", notify)
+    hass.states.async_set("person.a", "home")
+    hass.states.async_set("media_player.tv", "on")
+    scr, calls = await _setup(hass, entry, area, {"heat": False, "tv": "media_player.tv",
+                                                  "tv_notify": "notify.tv"})
+    _sun(hass, azimuth=180, elevation=20)
+    scr.tick()
+    await hass.async_block_till_done()
+    assert [s["service"] for s in sent] == ["mobile_a", "tv"]
+    assert sent[0]["data"]["actions"][0]["action"] == f"{S.ACTION_YES}_{area.id}"
+    assert _pos(calls, ZUID) == [] and scr.ask[area.id]["state"] == "asking"
+    scr.tick()  # not asked twice
+    await hass.async_block_till_done()
+    assert len(sent) == 2
+    hass.bus.async_fire("mobile_app_notification_action", {"action": f"{S.ACTION_YES}_{area.id}"})
+    await hass.async_block_till_done()
+    assert ("set_cover_position", 15) in _pos(calls, ZUID)
+    # "no": not asked again until sunset
+    hass.bus.async_fire("mobile_app_notification_action", {"action": f"{S.ACTION_NO}_{area.id}"})
+    await hass.async_block_till_done()
+    assert scr.ask[area.id]["state"] == "no"
+    # no answer: silent; the TV going off clears it
+    scr.ask[area.id] = {"state": "asking", "at": (dt_util.utcnow() - timedelta(minutes=5)).isoformat()}
+    assert scr._ask_state(area.id, dt_util.utcnow()) == "silent"
+    hass.states.async_set("media_player.tv", "off")
+    scr.tick()
+    assert area.id not in scr.ask
+    scr.ask[area.id] = {"state": "no", "until": (dt_util.utcnow() - timedelta(minutes=1)).isoformat()}
+    assert scr._ask_state(area.id, dt_util.utcnow()) is None
+    # straight down without asking
+    hass.states.async_set("media_player.tv", "playing")
+    rc_data(hass)["rooms"][0]["screens"]["tv_ask"] = False
+    item = S.screen_items(rc_data(hass)["rooms"][0])[0]
+    assert scr.wanted(area.id, rc_data(hass)["rooms"][0], item)[1] == "tv"
+
+
+async def test_heat_rules_ws_store_and_unload(hass: HomeAssistant, entry: Any, area: Any) -> None:
+    scr, calls = await _setup(hass, entry, area, {"temp_sensor": "sensor.t"})
+    room = rc_data(hass)["rooms"][0]
+    hass.states.async_set("climate.roommind_" + area.id, "heat",
+                          {"current_temperature": 20.0, "temperature": 21.0, "hvac_action": "heating"})
+    heat = scr.heat(room)
+    assert heat["heating"] and not heat["too_warm"]
+    item = S.screen_items(room)[0]
+    assert scr.wanted(area.id, room, item)[1] == "free_heat"
+    # warming fast while at the target
+    hass.states.async_set("climate.roommind_" + area.id, "heat",
+                          {"current_temperature": 21.0, "temperature": 21.0, "hvac_action": "idle"})
+    now = dt_util.utcnow()
+    scr._temps[area.id] = __import__("collections").deque([(now - timedelta(minutes=40), 20.3)])
+    assert scr.heat(room, now)["too_warm"]
+    # no thermostat: the room's own sensor and the general maximum
+    hass.states.async_set("climate.roommind_" + area.id, "unavailable")
+    hass.states.async_set("sensor.t", "25")
+    heat = scr.heat(room)
+    assert heat["source"] == "sensor.t" and heat["limit"] == 24 and heat["too_warm"]
+    room["heating"] = {"climate": "climate.own"}
+    assert S.room_climate(hass, room) == "climate.own"
+    # auto off
+    room["screens"]["auto"] = False
+    assert scr.wanted(area.id, room, item)[1] == "off"
+    room["screens"]["auto"] = True
+    # panel: Up / Down / Stop by hand, resume, answer, errors
+    connection = MagicMock()
+    connection.context.return_value = Context()
+    for command in ("down", "stop", "up"):
+        roomcontrol.ws_screens(hass, connection, {"id": 1, "type": "roomcontrol/screens", "area_id": area.id,
+                                                  "entity_id": ZUID, "command": command})
+        await hass.async_block_till_done()
+    assert [c[0] for c in calls[-3:]] == ["set_cover_position", "stop_cover", "open_cover"]
+    assert ZUID in scr.hand
+    roomcontrol.ws_screens(hass, connection, {"id": 2, "type": "roomcontrol/screens", "area_id": area.id,
+                                              "entity_id": LUIFEL, "command": "down"})
+    await hass.async_block_till_done()
+    assert calls[-1][0] == "open_cover"
+    roomcontrol.ws_screens(hass, connection, {"id": 3, "type": "roomcontrol/screens", "area_id": area.id,
+                                              "resume": True, "answer": "no"})
+    await hass.async_block_till_done()
+    result = connection.send_result.call_args[0][1]
+    assert len(result["items"]) == 3 and result["ask"]["state"] == "no" and result["sunny"]["ok"] is True
+    roomcontrol.ws_screens(hass, connection, {"id": 4, "type": "roomcontrol/screens", "area_id": "x",
+                                              "entity_id": ZUID, "command": "up"})
+    await hass.async_block_till_done()
+    assert connection.send_error.called
+    # windows of the sun on a window: with a location there is a stretch for the south
+    hass.config.latitude, hass.config.longitude = 52.1, 5.1
+    assert S.sun_windows(hass, 180, {})
+    # stored and read back
+    scr.hand[ZUID] = "2099-01-01T00:00:00+00:00"
+    scr._save()
+    await hass.async_block_till_done()
+    again = S.Screens(hass)
+    await scr._store.async_save({"hand": scr.hand, "applied": scr.applied, "ask": scr.ask})
+    await again.async_load()
+    assert again.hand[ZUID].startswith("2099")
+    assert again._from_state(LUIFEL, "awning") in ("up", "down") and again._from_state("cover.none", "zip") is None
+    rc_data(hass).pop("screens")
+    roomcontrol.ws_screens(hass, connection, {"id": 5, "type": "roomcontrol/screens", "area_id": area.id})
+    await hass.async_block_till_done()
+    assert connection.send_result.call_args[0][1] == {}
+    rc_data(hass)["screens"] = scr
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert scr._track is None
