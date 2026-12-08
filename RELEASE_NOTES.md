@@ -1,5 +1,11 @@
 # Release notes
 
+## 5.2.2 – Tiny item menu
+
+### Layout: tiny item menu
+
+- The menu that opens when you tap a lamp, screen or sensor is now a small strip of icon buttons (clone, remove clone, narrower, width, wider, done), with the names as tooltips.
+
 ## 5.2.1 – Icons beside the wall
 
 ### Layout: icons stay just inside the wall, no compass next to the house
