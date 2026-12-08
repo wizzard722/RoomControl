@@ -1,5 +1,11 @@
 # Release notes
 
+## 5.2.4 – House button
+
+### Layout: house card behind a button
+
+- The "House from the BAG" card is folded away behind a "House" button next to "Own room" while editing the layout; tap it to open or close the card. The check step after fetching still opens by itself.
+
 ## 5.2.3 – Square rooms
 
 ### Layout: square corners, no stray link lines
