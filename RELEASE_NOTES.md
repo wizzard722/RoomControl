@@ -1,5 +1,12 @@
 # Release notes
 
+## 5.0.2 – Roads and south up
+
+### House: roads, south up, rooms inside the outline
+- "Is this right?" also shows the roads, paths and street names around the house (BGT at PDOK, fetched in the same single request as the building), and the front facade is now guessed as the free wall that looks at the nearest road (a road counts before a path), the address point only when no road is near.
+- The picture is drawn with south up by default (like Helios), with sunrise and sunset times at the ends of a wide sun arc; **Turn ¼** turns the picture, and the saved outline in the Indeling, by 90°.
+- Indeling: rooms snap against the walls of the outline (within 30 px), and **Fit rooms into the outline** scales the rooms of the current floor so they fit exactly inside it.
+
 ## 5.0.1 – Sun around the house
 
 ### House: the sun around the house

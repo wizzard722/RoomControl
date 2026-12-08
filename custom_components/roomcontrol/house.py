@@ -32,6 +32,12 @@ from .data import rc_data
 
 SETTING_HOUSE = "house"
 BAG_URL = "https://api.pdok.nl/kadaster/bag/ogc/v2/collections"
+BGT_URL = "https://api.pdok.nl/kadaster/bgt/ogc/v1/collections"
+# BGT wegdeel "functie" → what we draw; the front looks at a road first
+ROAD_KINDS = (("rijbaan", "road"), ("woonerf", "road"), ("ov-baan", "road"), ("inrit", "drive"),
+              ("fietspad", "bike"), ("voetgangersgebied", "foot"), ("voetpad", "foot"), ("trap", "foot"),
+              ("parkeervlak", "park"))
+STREET_M = 25.0
 # about 45 m around the home (latitude / longitude degrees)
 BOX_LAT = 0.0004
 BOX_LON = 0.00065
@@ -157,12 +163,44 @@ def turn_of(edges: list[dict[str, Any]]) -> float:
     return round(r - 90.0 if r > 45.0 else r, 1)
 
 
-def front_of(edges: list[dict[str, Any]], points: list[Point]) -> int:
-    """The front facade: the free wall (no neighbour against it, ≥ 2 m)
-    nearest the address point(s), else the longest free wall."""
+def road_kind(functie: Any) -> str | None:
+    """BGT wegdeel functie → road | drive | bike | foot | park (None: not drawn)."""
+    f = str(functie or "").lower()
+    return next((kind for key, kind in ROAD_KINDS if key in f), None)
+
+
+def street_dist(edge: dict[str, Any], ccw: bool, roads: list[tuple[str, list[Point]]]) -> float | None:
+    """How far in front of a wall (along its outward normal from the middle)
+    the first road or path starts; a road counts 8 m nearer than a path."""
+    (ax, ay), (bx, by) = edge["a"], edge["b"]
+    dx, dy = bx - ax, by - ay
+    n = math.hypot(dx, dy) or 1.0
+    nx, ny = ((dy, -dx) if ccw else (-dy, dx))
+    nx, ny = nx / n, ny / n
+    mx, my = (ax + bx) / 2, (ay + by) / 2
+    best: float | None = None
+    for kind, ring in roads:
+        if kind == "park":
+            continue
+        for step in range(1, int(STREET_M) + 1):
+            if inside((mx + nx * step, my + ny * step), ring):
+                d = step - (8.0 if kind == "road" else 0.0)
+                best = d if best is None or d < best else best
+                break
+    return best
+
+
+def front_of(edges: list[dict[str, Any]], points: list[Point],
+             street: list[float | None] | None = None) -> int:
+    """The front facade: the free wall (no neighbour against it, ≥ 2 m) that
+    looks at the nearest road (BGT), else the one nearest the address
+    point(s), else the longest free wall."""
     free = [i for i, e in enumerate(edges) if e["shared"] < 0.5 and e["len"] >= 2.0] or list(range(len(edges)))
     if not free:
         return 0
+    seen = [i for i in free if street and street[i] is not None]
+    if seen and street:
+        return min(seen, key=lambda i: float(street[i] or 0.0))
     if points:
         return min(free, key=lambda i: min(seg_dist(p, edges[i]["a"], edges[i]["b"]) for p in points))
     return max(free, key=lambda i: edges[i]["len"])
@@ -177,8 +215,47 @@ def to_plan(ring: list[Point], rotate: float) -> list[list[float]]:
     return [[round(x - mx, 2), round(y - my, 2)] for x, y in pts]
 
 
+def parse_roads(features: list[dict[str, Any]], lon0: float, lat0: float) -> list[tuple[str, list[Point]]]:
+    """Current BGT wegdelen as (kind, ring in metres)."""
+    out: list[tuple[str, list[Point]]] = []
+    for f in features:
+        raw_props = f.get("properties")
+        props: dict[str, Any] = raw_props if isinstance(raw_props, dict) else {}
+        if props.get("eind_registratie") or props.get("termination_date"):
+            continue
+        kind = road_kind(props.get("functie"))
+        if kind is None:
+            continue
+        for raw in rings(f.get("geometry")):
+            pts = [to_local(float(c[0]), float(c[1]), lon0, lat0) for c in raw if isinstance(c, list) and len(c) >= 2]
+            if len(pts) >= 3:
+                out.append((kind, pts))
+    return out
+
+
+def parse_labels(features: list[dict[str, Any]], lon0: float, lat0: float) -> list[dict[str, Any]]:
+    """Street names (BGT openbareruimtelabel): one per name, the nearest."""
+    best: dict[str, dict[str, Any]] = {}
+    for f in features:
+        raw_props = f.get("properties")
+        props: dict[str, Any] = raw_props if isinstance(raw_props, dict) else {}
+        geo = f.get("geometry")
+        c = geo.get("coordinates") if isinstance(geo, dict) and geo.get("type") == "Point" else None
+        name = props.get("openbareruimtenaam")
+        if props.get("eind_registratie") or not isinstance(name, str) or not name or not isinstance(c, list):
+            continue
+        x, y = to_local(float(c[0]), float(c[1]), lon0, lat0)
+        hoek = props.get("hoek")
+        item = {"name": name, "at": [round(x, 1), round(y, 1)],
+                "angle": float(hoek) if isinstance(hoek, (int, float)) and not isinstance(hoek, bool) else 0.0}
+        if name not in best or math.hypot(x, y) < math.hypot(*best[name]["at"]):
+            best[name] = item
+    return list(best.values())
+
+
 def buildings(features: list[dict[str, Any]], lon0: float, lat0: float,
-              addresses: list[Point] | None = None) -> dict[str, Any]:
+              addresses: list[Point] | None = None,
+              roads: list[tuple[str, list[Point]]] | None = None) -> dict[str, Any]:
     """The buildings around the home, worked out (pure; see the module doc).
 
     Returns {"home": index of the building on the home location (or nearest,
@@ -203,7 +280,9 @@ def buildings(features: list[dict[str, Any]], lon0: float, lat0: float,
         rotate = turn_of(edges)
         mine = [p for p in addresses or [] if inside(p, ring)]
         plan = to_plan(ring, rotate)
-        front = front_of(edges, mine)
+        ccw = area(ring) > 0
+        street = [street_dist(e, ccw, roads) if e["shared"] < 0.5 else None for e in edges] if roads else None
+        front = front_of(edges, mine, street)
         out.append({
             "id": str(props.get("identificatie") or props.get("id") or i),
             "year": props.get("bouwjaar") if isinstance(props.get("bouwjaar"), int) else None,
@@ -221,13 +300,15 @@ def buildings(features: list[dict[str, Any]], lon0: float, lat0: float,
         near = min(range(len(shapes)), key=lambda i: ring_dist((0.0, 0.0), shapes[i][1]))
         if ring_dist((0.0, 0.0), shapes[near][1]) <= 30.0:
             home = near
-    return {"home": home, "buildings": out}
+    return {"home": home, "buildings": out,
+            "roads": [{"kind": k, "ring": [[round(x, 1), round(y, 1)] for x, y in r]} for k, r in roads or []]}
 
 
-async def _get(session: aiohttp.ClientSession, collection: str, lon: float, lat: float) -> list[dict[str, Any]]:
-    params = {"f": "json", "limit": "100",
+async def _get(session: aiohttp.ClientSession, collection: str, lon: float, lat: float,
+               base: str = BAG_URL, limit: int = 100) -> list[dict[str, Any]]:
+    params = {"f": "json", "limit": str(limit),
               "bbox": f"{lon - BOX_LON:.6f},{lat - BOX_LAT:.6f},{lon + BOX_LON:.6f},{lat + BOX_LAT:.6f}"}
-    async with session.get(f"{BAG_URL}/{collection}/items", params=params,
+    async with session.get(f"{base}/{collection}/items", params=params,
                            timeout=aiohttp.ClientTimeout(total=20)) as resp:
         resp.raise_for_status()
         data = await resp.json(content_type=None)
@@ -241,10 +322,9 @@ async def async_fetch_bag(hass: HomeAssistant) -> dict[str, Any]:
     session = async_get_clientsession(hass)
     try:
         panden = await _get(session, "pand", lon, lat)
-        try:
-            vbo = await _get(session, "verblijfsobject", lon, lat)
-        except (aiohttp.ClientError, TimeoutError, asyncio.TimeoutError, ValueError):
-            vbo = []
+        vbo = await _optional(_get(session, "verblijfsobject", lon, lat))
+        wegen = await _optional(_get(session, "wegdeel", lon, lat, BGT_URL, 500))
+        labels = await _optional(_get(session, "openbareruimtelabel", lon, lat, BGT_URL, 100))
     except (aiohttp.ClientError, TimeoutError, asyncio.TimeoutError, ValueError) as err:
         raise HouseError("network") from err
     points: list[Point] = []
@@ -253,7 +333,17 @@ async def async_fetch_bag(hass: HomeAssistant) -> dict[str, Any]:
         c = geo.get("coordinates") if isinstance(geo, dict) and geo.get("type") == "Point" else None
         if isinstance(c, list) and len(c) >= 2:
             points.append(to_local(float(c[0]), float(c[1]), lon, lat))
-    result = buildings(panden, lon, lat, points)
+    result = buildings(panden, lon, lat, points, parse_roads(wegen, lon, lat))
     if result["home"] is None:
         raise HouseError("not_found")
+    result["labels"] = parse_labels(labels, lon, lat)
     return result
+
+
+async def _optional(job: Any) -> list[dict[str, Any]]:
+    """Extra layers (address points, roads, street names): [] when they fail."""
+    try:
+        out: list[dict[str, Any]] = await job
+    except (aiohttp.ClientError, TimeoutError, asyncio.TimeoutError, ValueError):
+        return []
+    return out
