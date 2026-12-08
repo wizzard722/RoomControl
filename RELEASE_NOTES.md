@@ -1,5 +1,10 @@
 # Release notes
 
+## 5.0.5 – Front label only
+
+### House check: only the front facade is labelled
+- The check picture no longer labels the other facades with their direction (it read like a stray "O"); only the front facade keeps "front · W". Every free facade can still be tapped to make it the front.
+
 ## 5.0.4 – Parcel and gardens
 
 ### House: the whole parcel with front and back garden
