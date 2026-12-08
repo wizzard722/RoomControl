@@ -1,5 +1,11 @@
 # Release notes
 
+## 5.5.1 – Room shape in the sun compass
+
+### Screens compass shows the room from the layout
+
+- The sun compass on a room's Screens card now draws the room's own shape from the layout (Indeling), turned to north up, instead of the whole house. A screen placed on a wall in the layout is drawn on that wall. Without a layout the card shows the house outline or a square, as before.
+
 ## 5.5.0 – Second staircase
 
 ### More than one staircase in a room
