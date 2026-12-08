@@ -1,5 +1,13 @@
 # Release notes
 
+## 5.0.8 – Sheds and back path
+
+### Sheds on the parcel edge and the back path
+
+- A building that stands only partly on your parcel (for example a row of sheds shared with the neighbours) now counts as a shed; only the part on your parcel is kept.
+- "Mark shed" in the check step: tap a building to mark it as a shed, or tap again to unmark it.
+- "Add back path": when a footpath or a narrow path parcel runs behind the garden (BGT / BRK), one button adds that strip to your parcel. The parcel size grows with it.
+
 ## 5.0.7 – Sheds and floors
 
 ### Indeling: parcel on the ground floor only, sheds and garages
