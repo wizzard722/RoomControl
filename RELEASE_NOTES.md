@@ -1,5 +1,11 @@
 # Release notes
 
+## 5.3.2 – Stairs against the wall
+
+### Layout: stairs against the wall
+
+- Stairs now move in 10 cm steps and snap flush against a wall of their room when you drag them close to it (also when turned).
+
 ## 5.3.1 – Smaller doors and stairs
 
 ### Layout: smaller doors, handles and stairs
