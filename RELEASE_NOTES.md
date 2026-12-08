@@ -1,5 +1,11 @@
 # Release notes
 
+## 5.0.4 – Parcel and gardens
+
+### House: the whole parcel with front and back garden
+- The check picture also fetches the cadastral parcels (BRK at PDOK, in the same single request): your whole parcel in green with a dashed boundary, labelled "front garden" and "back garden" on either side of the house, and its registered size (m²) under the building details. Neighbouring parcels are shown lighter, with a thin boundary.
+- Facade labels now sit just inside the house so they don't clash with the garden labels.
+
 ## 5.0.3 – Flat map look
 
 ### House: a flat map look

@@ -52,6 +52,7 @@ def _row(turn: float = 3.0) -> list[dict[str, Any]]:
 
 
 def _bgt(mock: AiohttpClientMocker) -> None:
+    mock.get(f"{H.BRK_URL}/perceel/items", json={"features": []})
     mock.get(f"{H.BGT_URL}/wegdeel/items", json={"features": []})
     mock.get(f"{H.BGT_URL}/openbareruimtelabel/items", json={"features": []})
 
@@ -218,6 +219,11 @@ async def test_fetch_roads(hass: HomeAssistant, aioclient_mock: AiohttpClientMoc
                        json={"features": [{"geometry": {"type": "Point", "coordinates": _ll(*_rot(-4.0, 0.5, 3.0))}}]})
     aioclient_mock.get(f"{H.BGT_URL}/wegdeel/items", json={"features": _roads()})
     aioclient_mock.get(f"{H.BGT_URL}/openbareruimtelabel/items", status=500)
+    aioclient_mock.get(f"{H.BRK_URL}/perceel/items", json={"features": [
+        {"properties": {"kadastrale_grootte_waarde": 162}, "geometry": {"type": "MultiPolygon", "coordinates": [[
+            [_ll(-16, -2.7), _ll(7, -2.7), _ll(7, 2.7), _ll(-16, 2.7), _ll(-16, -2.7)]]]}},
+        {"properties": {}, "geometry": _poly([(-16, 2.7), (7, 2.7), (7, 8.1), (-16, 8.1)], 0)}]})
     out = await H.async_fetch_bag(hass)
+    assert [lot["m2"] for lot in out["lots"]] == [162.0, 124.0]
     home = out["buildings"][out["home"]]
     assert round(home["edges"][home["front"]]["facing"]) == 93 and out["labels"] == [] and len(out["roads"]) == 3

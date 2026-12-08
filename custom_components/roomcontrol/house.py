@@ -1,8 +1,9 @@
 """The house from the BAG (Dutch register of buildings), fetched at PDOK.
 
 Only on request (a button in the Indeling): the home location (zone.home)
-goes to PDOK once, and the buildings ("panden") around it come back as
-polygons. RoomControl works out per building its outer walls: length, the
+goes to PDOK once, and the buildings ("panden", BAG), the roads and street
+names (BGT) and the parcels (BRK, the whole lot with front and back
+garden) around it come back. RoomControl works out per building its outer walls: length, the
 compass direction each wall faces, and whether a neighbour is built against
 it. It also guesses the front facade (the free wall nearest the address
 point of the home, else the longest free wall) and how far to turn the plan
@@ -33,6 +34,7 @@ from .data import rc_data
 SETTING_HOUSE = "house"
 BAG_URL = "https://api.pdok.nl/kadaster/bag/ogc/v2/collections"
 BGT_URL = "https://api.pdok.nl/kadaster/bgt/ogc/v1/collections"
+BRK_URL = "https://api.pdok.nl/kadaster/brk-kadastrale-kaart/ogc/v1/collections"
 # BGT wegdeel "functie" → what we draw; the front looks at a road first
 ROAD_KINDS = (("rijbaan", "road"), ("woonerf", "road"), ("ov-baan", "road"), ("inrit", "drive"),
               ("fietspad", "bike"), ("voetgangersgebied", "foot"), ("voetpad", "foot"), ("trap", "foot"),
@@ -233,6 +235,22 @@ def parse_roads(features: list[dict[str, Any]], lon0: float, lat0: float) -> lis
     return out
 
 
+def parse_lots(features: list[dict[str, Any]], lon0: float, lat0: float) -> list[dict[str, Any]]:
+    """Cadastral parcels (BRK perceel): ring in metres and the registered size (m²)."""
+    out: list[dict[str, Any]] = []
+    for f in features:
+        raw_props = f.get("properties")
+        props: dict[str, Any] = raw_props if isinstance(raw_props, dict) else {}
+        size = props.get("kadastrale_grootte_waarde")
+        for raw in rings(f.get("geometry")):
+            pts = [to_local(float(c[0]), float(c[1]), lon0, lat0) for c in raw if isinstance(c, list) and len(c) >= 2]
+            if len(pts) >= 3:
+                out.append({"ring": [[round(x, 2), round(y, 2)] for x, y in pts],
+                            "m2": float(size) if isinstance(size, (int, float)) and not isinstance(size, bool)
+                            else round(abs(area(pts)))})
+    return out
+
+
 def parse_labels(features: list[dict[str, Any]], lon0: float, lat0: float) -> list[dict[str, Any]]:
     """Street names (BGT openbareruimtelabel): one per name, the nearest."""
     best: dict[str, dict[str, Any]] = {}
@@ -325,6 +343,7 @@ async def async_fetch_bag(hass: HomeAssistant) -> dict[str, Any]:
         vbo = await _optional(_get(session, "verblijfsobject", lon, lat))
         wegen = await _optional(_get(session, "wegdeel", lon, lat, BGT_URL, 500))
         labels = await _optional(_get(session, "openbareruimtelabel", lon, lat, BGT_URL, 100))
+        lots = await _optional(_get(session, "perceel", lon, lat, BRK_URL, 100))
     except (aiohttp.ClientError, TimeoutError, asyncio.TimeoutError, ValueError) as err:
         raise HouseError("network") from err
     points: list[Point] = []
@@ -337,6 +356,7 @@ async def async_fetch_bag(hass: HomeAssistant) -> dict[str, Any]:
     if result["home"] is None:
         raise HouseError("not_found")
     result["labels"] = parse_labels(labels, lon, lat)
+    result["lots"] = parse_lots(lots, lon, lat)
     return result
 
 
