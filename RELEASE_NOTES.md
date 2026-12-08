@@ -1,5 +1,13 @@
 # Release notes
 
+## 5.1.0 – See-through rooms and lamp clones
+
+### Layout: see-through rooms, clone lamps, back path by default
+
+- Rooms in the layout are now see-through and tinted by kind: indoor rooms blue, gardens green (dashed), sheds and garages brown. The parcel, the house outline and the shed show through.
+- Clone a lamp: in edit mode tap a lamp, then the copy button. The clone appears next to it; drag it into place. Every clone switches and shows the same lamp; tap a clone and the cross to remove it. Clones are stored with the lamp (`copies`) and also show on the room overview.
+- "Add back path" is now on by default when a path behind the garden is found (any BGT path, drive or parking strip, or a narrow path parcel).
+
 ## 5.0.9 – Rooms fitted right away
 
 ### Rooms fitted right away
