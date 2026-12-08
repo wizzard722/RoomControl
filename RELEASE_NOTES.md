@@ -1,5 +1,12 @@
 # Release notes
 
+## 5.0.6 – Parcel in the Indeling
+
+### Indeling: the whole parcel, gardens and rooms fitted in one go
+- "Use this" now also keeps your parcel; the Indeling draws it as a green dashed area around the house outline (fetch again once to get it for a house saved earlier).
+- **Fit rooms into the outline** now works on every floor at once: rooms whose name says front or back garden ("Voortuin", "Achtertuin", "tuin", "front/back garden") are placed in that part of the parcel, on the front or back side of the house; the other rooms are scaled, keeping how they were drawn relative to each other, into the shape of the house. The outline and parcel move to the top left, so the page zooms to the parcel.
+- The Indeling labels only the front facade, like the check picture.
+
 ## 5.0.5 – Front label only
 
 ### House check: front label only, compass rose
