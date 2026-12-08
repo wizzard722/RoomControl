@@ -1,5 +1,11 @@
 # Release notes
 
+## 5.0.1 – Sun around the house
+
+### House: the sun around the house
+- "Klopt dit?" and the Indeling show today's sun path around the house (sunrise to sunset, worked out in the panel from Home Assistant's home location) with the sun now as a dot; in the Indeling around the north arrow.
+- A free facade turns yellow while the sun is on it.
+
 ## 5.0.0 – House outline from the BAG
 
 ### House outline from the BAG
