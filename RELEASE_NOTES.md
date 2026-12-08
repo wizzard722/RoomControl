@@ -2,8 +2,9 @@
 
 ## 5.0.5 – Front label only
 
-### House check: only the front facade is labelled
+### House check: front label only, compass rose
 - The check picture no longer labels the other facades with their direction (it read like a stray "O"); only the front facade keeps "front · W". Every free facade can still be tapped to make it the front.
+- A proper compass rose with N, E, S and W (in Dutch N, O, Z, W), eight ticks and a north needle: bottom-left in the check picture, and next to the outline in the Indeling with the sun arc around it.
 
 ## 5.0.4 – Parcel and gardens
 

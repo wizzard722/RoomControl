@@ -15073,6 +15073,10 @@ function hsUp(R,t){let n=((R%360)+360)%360,dg=Math.abs(Math.round(((n-scrDir(n))
 function hsTime(d,t){return d.toLocaleTimeString(t,{hour:`2-digit`,minute:`2-digit`})}
 function hsIn([x,y],r){let h=!1;for(let i=0,j=r.length-1;i<r.length;j=i++){let[a,b]=r[i],[c,d]=r[j];(b>y)!==(d>y)&&x<a+(y-b)*(c-a)/(d-b)&&(h=!h)}return h}
 function hsHit([ox,oy],[dx,dy],r){let m=1/0;for(let i=0;i<r.length;i++){let[ax,ay]=r[i],[bx,by]=r[(i+1)%r.length],ex=bx-ax,ey=by-ay,dn=dx*ey-dy*ex;if(Math.abs(dn)<1e-9)continue;let t=((ax-ox)*ey-(ay-oy)*ex)/dn,u=((ax-ox)*dy-(ay-oy)*dx)/dn;t>0&&u>=0&&u<=1&&t<m&&(m=t)}return m}
+function hsComp(R,k,t){let r=2.4*k,lb=[[0,`scr.dir_0`,1],[90,`scr.dir_90`,0],[180,`scr.dir_180`,0],[270,`scr.dir_270`,0]];return I`<circle r=${r} class="hs-cmp"></circle><g transform=${`rotate(${-R})`}>
+  ${[0,45,90,135,180,225,270,315].map(a=>{let x=a*Math.PI/180,o=r*.98,i=r*(a%90?.86:.8);return I`<line class="hs-tick" x1=${i*Math.sin(x)} y1=${-i*Math.cos(x)} x2=${o*Math.sin(x)} y2=${-o*Math.cos(x)} stroke-width=${.07*k}></line>`})}
+  <path d=${`M0 ${-r*.62} L${.32*k} 0 L0 ${-.18*k} L${-.32*k} 0 Z`} fill="var(--primary-color,#0288d1)"></path><path d=${`M0 ${r*.62} L${.32*k} 0 L0 ${.18*k} L${-.32*k} 0 Z`} fill="var(--secondary-text-color,#888)" opacity=".5"></path>
+  ${lb.map(([a,key,n])=>{let x=a*Math.PI/180,d=r+.75*k,px=d*Math.sin(x),py=-d*Math.cos(x);return I`<text x=${px} y=${py} dy=".35em" transform=${`rotate(${R} ${px} ${py})`} text-anchor="middle" font-size=${.95*k} font-weight=${n?`700`:`500`} fill=${n?`var(--primary-color,#0288d1)`:`var(--secondary-text-color,#666)`}>${V(key,t)}</text>`})}</g>`}
 function hsFace(i,h){return h&&HS_SIDES[i.side]!=null?(h.front+HS_SIDES[i.side])%360:Number(i.facing??180)}
 const HS_STYLE=F`<style>
   .hs-card{flex:1 1 100%;border:1px solid var(--vr-border,var(--divider-color,#e0e0e0));border-radius:12px;background:var(--vr-surface,var(--card-background-color,#fff));padding:12px 14px;display:grid;gap:8px;min-width:0;margin:0 0 12px}
@@ -15096,6 +15100,8 @@ const HS_STYLE=F`<style>
   .hs-lot-edge{fill:none;stroke:#558b2f;stroke-width:.14;stroke-dasharray:.5 .25}
   .hs-lots{fill:none;stroke:color-mix(in srgb,var(--secondary-text-color,#888) 45%,transparent);stroke-width:.05;stroke-dasharray:.3 .25}
   .hs-gl{font-size:1.05px;fill:color-mix(in srgb,#558b2f 62%,var(--primary-text-color,#212121));font-style:italic;font-weight:600;pointer-events:none;paint-order:stroke;stroke:color-mix(in srgb,#7cb342 28%,var(--card-background-color,#fff));stroke-width:.3px}
+  .hs-cmp{fill:color-mix(in srgb,var(--card-background-color,#fff) 88%,transparent);stroke:var(--divider-color,#c9ced4);stroke-width:.08}
+  .hs-tick{stroke:var(--secondary-text-color,#888)}
   .hs-ray{stroke:#f9a825;stroke-width:.12;stroke-dasharray:.35 .3;opacity:.9}
   .hs-rise{fill:#f9a825}
   .hs-hz{stroke:#f9a825;stroke-width:.12}
@@ -15128,13 +15134,13 @@ const HS_STYLE=F`<style>
 </style>`;
 (()=>{const P=customElements.get(`roomcontrol-panel`)?.prototype,RD=customElements.get(`vr-room-detail`)?.prototype;if(!P||!RD)return;
 P._hsCfg=function(){let h=this._settings?.house;return hsOk(h)?h:null};
-P._hsExt=function(){let h=this._hsCfg();if(!h)return[0,0];let[w,d]=hsSize(h);return[(h.x??20)+w*40+100,(h.y??20)+d*40+40]};
+P._hsExt=function(){let h=this._hsCfg();if(!h)return[0,0];let[w,d]=hsSize(h);return[(h.x??20)+w*40+110,(h.y??20)+Math.max(d*40,60)+40]};
 P._hsSvg=function(){let h=this._hsCfg();if(!h)return L;let t=this.hass.language,x0=h.x??20,y0=h.y??20,R=h.rotate??0,pts=h.outline.map(([x,y])=>[x0+x*40,y0+y*40]),n=pts.length,[w]=hsSize(h),fe=h.front_edge;
 let lbl=pts.map((a,i)=>{let e=h.edges?.[i];if(!e||e.shared>=.5||e.len<1.5)return L;let b=pts[(i+1)%n],r=(e.facing-R)*Math.PI/180,sn=Math.sin(r),mx=(a[0]+b[0])/2+sn*14,my=(a[1]+b[1])/2-Math.cos(r)*14,f=i===fe,rt=Math.abs(sn)>.5?(sn>0?90:-90):0;return I`<text class="lay-house-lbl" x=${mx} y=${my} dy=".35em" transform=${`rotate(${rt} ${mx} ${my})`} text-anchor="middle" font-weight=${f?`600`:`400`}>${f?`${V(`house.front_lbl`,t)} · `:``}${hsDir(e.facing,t)}</text>`});
 let sun=hsSunNow(this.hass),day=hsDay(this.hass),lit=pts.map((a,i)=>{let e=h.edges?.[i];if(!e||e.shared>=.5||!hsLit(e.facing,sun))return L;let b=pts[(i+1)%n];return I`<line class="lay-house-lit" x1=${a[0]} y1=${a[1]} x2=${b[0]} y2=${b[1]}></line>`});
-let fr=typeof fe==`number`&&pts[fe]?I`<line class="lay-house-front" x1=${pts[fe][0]} y1=${pts[fe][1]} x2=${pts[(fe+1)%n][0]} y2=${pts[(fe+1)%n][1]}></line>`:L,cx=x0+w*40+50,cy=y0+26;
+let fr=typeof fe==`number`&&pts[fe]?I`<line class="lay-house-front" x1=${pts[fe][0]} y1=${pts[fe][1]} x2=${pts[(fe+1)%n][0]} y2=${pts[(fe+1)%n][1]}></line>`:L,cx=x0+w*40+56,cy=y0+36;
 return I`<g aria-hidden="true">${lit}<polygon class="lay-house-wall" points=${pts.map(p=>p.join(`,`)).join(` `)}></polygon>${fr}${lbl}
-  <g transform=${`translate(${cx} ${cy})`}>${day.length?I`<polyline class="hs-arc" points=${hsArc(day,R,25)}></polyline>`:L}${sun&&sun.el>0?I`<circle class="hs-sun" cx=${hsEll(sun.az,R,25)[0]} cy=${hsEll(sun.az,R,25)[1]} r="5"></circle>`:L}<circle r="17" fill="var(--card-background-color,#fff)" stroke="var(--divider-color,#c9ced4)"></circle><g transform=${`rotate(${-R})`}><path d="M0 -12 L4.5 3 L0 0 L-4.5 3 Z" fill="var(--primary-color,#0288d1)"></path><text y="-20" dy=".35em" transform=${`rotate(${R} 0 -20)`} text-anchor="middle" font-size="11" font-weight="600" fill="var(--primary-color,#0288d1)">${V(`scr.dir_0`,t)}</text></g></g></g>`};
+  <g transform=${`translate(${cx} ${cy})`}>${day.length?I`<polyline class="hs-arc" points=${hsArc(day,R,32)}></polyline>`:L}${sun&&sun.el>0?I`<circle class="hs-sun" cx=${hsEll(sun.az,R,32)[0]} cy=${hsEll(sun.az,R,32)[1]} r="5"></circle>`:L}${hsComp(R,7,t)}</g></g>`};
 P._hsFetch=async function(){this._hsBusy=!0,this._hsErr=null,this.requestUpdate();try{let r=await this.hass.callWS({type:`roomcontrol/house_bag`});this._hsNew=r,this._hsPick=r.home,this._hsFront=r.buildings?.[r.home]?.front??0,this._hsTurn=this._hsTurn??180}catch(e){this._hsErr=e?.code===`not_found`?`not_found`:`network`}finally{this._hsBusy=!1,this.requestUpdate()}};
 P._hsUse=function(){let r=this._hsNew,b=r?.buildings?.[this._hsPick];if(!b)return;let o=this._settings?.house??{},fi=this._hsFront??b.front,e=b.edges[fi],k=Math.round((this._hsTurn??180)/90);this._saveSettings({...this._settings,house:{source:`bag`,bag_id:b.id,year:b.year??void 0,front:e.facing,front_edge:fi,rotate:((b.rotate+k*90)%360+360)%360,outline:hsRot(b.outline,k),edges:b.edges,x:o.x??20,y:o.y??20,fetched:new Date().toISOString().slice(0,10)}}),this._hsNew=null,this.requestUpdate()};
 P._hsSaveTurn=function(){let h=this._hsCfg();h&&this._saveSettings({...this._settings,house:{...h,rotate:(((h.rotate??0)+90)%360+360)%360,outline:hsRot(h.outline,1)}})};
@@ -15163,7 +15169,7 @@ return F`<div class="hs-fig"><svg viewBox="-18 -13 36 26" role="img" aria-label=
   ${pts.map((a,i)=>{let q=pts[(i+1)%n],e=b.edges[i],f=i===fi,r=(e.facing-R)*Math.PI/180,sn=Math.sin(r),mx=(a[0]+q[0])/2-sn*1.1,my=(a[1]+q[1])/2+Math.cos(r)*1.1,rt=Math.abs(sn)>.5?(sn>0?90:-90):0;return I`${e.shared<.5&&hsLit(e.facing,sun)?I`<line class="hs-wall lit" x1=${a[0]} y1=${a[1]} x2=${q[0]} y2=${q[1]}></line>`:L}<line class="hs-wall ${f?`f`:``}" x1=${a[0]} y1=${a[1]} x2=${q[0]} y2=${q[1]}></line>
     ${e.shared<.5&&e.len>=1.5?I`<line class="hs-hit" x1=${a[0]} y1=${a[1]} x2=${q[0]} y2=${q[1]} @click=${()=>{this._hsFront=i,this.requestUpdate()}}></line>${f?I`<text x=${mx} y=${my} dy=".35em" transform=${`rotate(${rt} ${mx} ${my})`} font-size="1.1" text-anchor="middle" fill=${f?`#f9a825`:`var(--secondary-text-color)`} font-weight=${f?`700`:`400`} style="pointer-events:none">${V(`house.front_lbl`,t)} · ${hsDir(e.facing,t)}</text>`:L}`:L}`})}
   </g>
-  <g transform="translate(-15.5 -9.5)"><circle r="1.9" fill="var(--card-background-color,#fff)" stroke="var(--divider-color,#c9ced4)" stroke-width=".08"></circle><g transform=${`rotate(${-R})`}><path d="M0 -1.4 L.55 .4 L0 0 L-.55 .4 Z" fill="var(--primary-color,#0288d1)"></path><text y="-2.3" dy=".35em" transform=${`rotate(${R} 0 -2.3)`} text-anchor="middle" font-size="1.1" font-weight="600" fill="var(--primary-color,#0288d1)">${V(`scr.dir_0`,t)}</text></g></g>
+  <g transform="translate(-14.2 9.2)">${hsComp(R,.95,t)}</g>
 </svg></div>`};
 P._hsCard=function(){if(!this._layEdit)return L;let h=this._hsCfg();if(!h&&!hsNL(this.hass)&&!this._hsNew)return L;let t=this.hass.language,r=this._hsNew,head=F`<div class="hs-h"><span class="ic"><ha-icon icon="mdi:home-import-outline"></ha-icon></span><span>${V(r?`house.check`:`house.title`,t)}</span></div>`;
 if(r){let b=r.buildings[this._hsPick],fi=this._hsFront??b.front,e=b.edges[fi],[w,d]=b.size??[0,0],nb=b.edges.filter(x=>x.shared>=.5).length,sz=V(b.year?`house.building`:`house.building_noyear`,t).replace(`{year}`,String(b.year)).replace(`{w}`,hsNum(w,t)).replace(`{h}`,hsNum(d,t));
