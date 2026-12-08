@@ -1,5 +1,12 @@
 # Release notes
 
+## 5.3.3 – Door swing
+
+### Layout: door swing direction
+
+- Every door between rooms has a "Opens" choice in the room's link list: default, to the other side, hinge on the other end, or both flipped. The leaf and its arc are drawn that way.
+- Door sensors on an outside wall get two buttons in their menu to flip the hinge and the side they open to.
+
 ## 5.3.2 – Stairs against the wall
 
 ### Layout: stairs against the wall
