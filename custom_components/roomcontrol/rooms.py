@@ -362,8 +362,10 @@ def inverted_covers(hass: HomeAssistant) -> set[str]:
 # "landings": [area_id] (rooms with a landing; consecutive floors get stairs),
 # "items": {entity_id: {"rx", "ry"}} (lamp/sensor place in its room, 0..1),
 # "extra": {id: {"name", "floor"}} (rooms drawn only in the panel, not in Home
-# Assistant), "stairs": {area_id: {"rx", "ry", "w", "h", "rot"}} (the stairs
-# drawn in a landing)}. A room's "points" (optional) is its outline.
+# Assistant), "stairs": {key: {"rx", "ry", "w", "h", "rot", "to"}} (the
+# stairs drawn in a room: key area_id for a landing's stairs, "area_id~n" for
+# more stairs in the same room; "to" = {floor_id: area_id it leads to}, kept in
+# step with the room's "stairs" links)}. A room's "points" (optional) is its outline.
 # A link works both ways and is information only (it switches nothing).
 SETTING_LAYOUT = "layout"
 LINK_KINDS = ("door", "open", "stairs")

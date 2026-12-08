@@ -1,5 +1,12 @@
 # Release notes
 
+## 5.5.0 – Second staircase
+
+### More than one staircase in a room
+
+- A room or landing can now hold a second (or third) staircase: "Add stairs" in the room panel or in the stairs panel.
+- Every staircase has its own size, position and turn, and connects on its own to a room on the floor above or below. The room's stairs links follow from all its staircases together; removing a staircase removes the links only it made.
+
 ## 5.4.0 – Object settings panel
 
 ### Settings panel for the selected object in the layout
