@@ -48,6 +48,9 @@ General setting "screens":
   "spread": 75, "down_min": 10, "up_min": 20, "calm_min": 20,
   "wind_kmh": {kind: km/h}, "heat_margin": 1.0, "heat_max": 24,
   "glare_elev": 35, "ask_min": 3}
+A screen's "side" (front | back | left | right) gives its direction when the
+house is known (general setting "house" from the BAG, see house.py);
+otherwise its own "facing".
 """
 from __future__ import annotations
 
@@ -65,6 +68,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, SETTING_SUN_ENTITY, SIGNAL_CONFIG_UPDATED
 from .data import rc_data
+from .house import house_cfg, house_front
 from .person_notify import person_notify_service
 from .rooms import household_persons
 
@@ -110,14 +114,24 @@ def screens_cfg(room: dict[str, Any] | None) -> dict[str, Any]:
     return cfg if isinstance(cfg, dict) else {}
 
 
-def screen_items(room: dict[str, Any] | None) -> list[dict[str, Any]]:
-    """The room's screens with a valid entity, defaults filled in."""
+SIDES = {"front": 0.0, "back": 180.0, "left": 90.0, "right": 270.0}
+
+
+def screen_items(room: dict[str, Any] | None, front: float | None = None) -> list[dict[str, Any]]:
+    """The room's screens with a valid entity, defaults filled in.
+
+    A screen on a side of the house ("side": front | back | left | right, left
+    and right as seen standing in front of the house) faces the house's front
+    direction turned by that side; without a front direction (or a side) its
+    own "facing" counts."""
     out: list[dict[str, Any]] = []
     for item in screens_cfg(room).get("items") or []:
         if not isinstance(item, dict) or not isinstance(item.get("entity_id"), str) or not item["entity_id"]:
             continue
         kind = item.get("kind") if item.get("kind") in KINDS else "zip"
         facing = item.get("facing")
+        if front is not None and item.get("side") in SIDES:
+            facing = (front + SIDES[item["side"]]) % 360.0
         out.append({**item, "kind": kind, "facing": float(facing) if isinstance(facing, (int, float)) else 180.0,
                     "down": _clamp(item.get("down"), 100), "tilt": _clamp(item.get("tilt"), 50)})
     return out
@@ -130,9 +144,10 @@ def _clamp(value: Any, default: int) -> int:
 def all_screens(hass: HomeAssistant) -> dict[str, tuple[str, dict[str, Any]]]:
     """Every screen: entity id → (area id, item)."""
     out: dict[str, tuple[str, dict[str, Any]]] = {}
+    front = house_front(house_cfg(hass))
     for room in rc_data(hass).get("rooms", []):
         if room.get("area_id") and not room.get("hidden"):
-            for item in screen_items(room):
+            for item in screen_items(room, front):
                 out.setdefault(item["entity_id"], (room["area_id"], item))
     return out
 
@@ -571,7 +586,7 @@ class Screens:
         room = self._room(area)
         if room is None:
             return
-        for item in screen_items(room):
+        for item in screen_items(room, house_front(house_cfg(self.hass))):
             want, reason, detail = self.wanted(area, room, item, now)
             self._decide(area, item, want, "resume" if force and want is not None and reason != "wind" else reason,
                          detail, now)
@@ -784,7 +799,7 @@ class Screens:
         g = general_cfg(self.hass)
         azimuth, elevation, down, rising = self._sun()
         items = []
-        for item in screen_items(room):
+        for item in screen_items(room, house_front(house_cfg(self.hass))):
             entity = item["entity_id"]
             st = self.hass.states.get(entity)
             want, reason, detail = self.wanted(area, room, item, now, act=False)
@@ -801,7 +816,7 @@ class Screens:
             })
         ask = self.ask.get(area)
         return {
-            "items": items,
+            "items": items, "front": house_front(house_cfg(self.hass)),
             "sun": {"azimuth": azimuth, "elevation": elevation, "down": down, "rising": rising},
             "sunny": sunny(self.hass, g, now), "wind": wind_now(self.hass, g, now),
             "heat": self.heat(room, now) if room else None,

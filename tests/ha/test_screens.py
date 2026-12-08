@@ -9,7 +9,7 @@ from homeassistant.core import Context, HomeAssistant, ServiceCall
 from homeassistant.util import dt as dt_util
 
 import custom_components.roomcontrol as roomcontrol
-from custom_components.roomcontrol import screens as S
+from custom_components.roomcontrol import house as H, screens as S
 from custom_components.roomcontrol.data import rc_data
 
 from .conftest import setup_rc
@@ -84,6 +84,12 @@ def test_helpers() -> None:
     assert S.wind_sources({"wind": ["sensor.w"]}) == ["sensor.w"]
     assert S._g({"elev_min": True}, "elev_min") == 12 and S._parse(None) is None
     assert S.screens_cfg({"screens": []}) == {} and S._clamp(150, 1) == 100
+    room = {"screens": {"items": [{"entity_id": "cover.a", "side": "front", "facing": 270},
+                                  {"entity_id": "cover.b", "side": "left"}, {"entity_id": "cover.c", "side": "right"},
+                                  {"entity_id": "cover.d", "side": "back"}, {"entity_id": "cover.e", "facing": 45}]}}
+    assert [i["facing"] for i in S.screen_items(room, H.house_front({"front": 90}))] == [90, 180, 0, 270, 45]
+    assert [i["facing"] for i in S.screen_items(room, H.house_front({}))] == [270, 180, 180, 180, 45]
+    assert H.house_front({"front": True}) is None and H.house_front({"front": 450}) == 90
 
 
 async def test_sources(hass: HomeAssistant) -> None:

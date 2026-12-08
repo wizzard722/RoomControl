@@ -153,6 +153,14 @@ follows these rules; when a rule's state changes, update the tier ADR and
   always). By hand = a cover call not carrying the module's own context, or
   a move without any call. WS `roomcontrol/screens`; panel `_renderScreens`,
   `_scrCard` (room), `_renderScreensGen` (general), styles `.scr-*`.
+- **House from the BAG** (`house.py`, Dec 2026, 5.0.0): WS `roomcontrol/house_bag`
+  fetches panden + verblijfsobjecten around zone.home at PDOK (OGC API, only on
+  the user's button press, NL only: `hsNL`), works out walls (facing, shared
+  with a neighbour), the front facade and the plan turn; the panel saves the
+  chosen one as general setting `house` {front, front_edge, rotate, outline (m),
+  edges, x, y}. Indeling draws it on every floor (`_hsSvg`, card `_hsCard`,
+  40 px = 1 m); screens use `side` (front/back/left/right) via `house_front`,
+  panel `_scrSide`/`hsFace`. Outside NL the screens keep their own `facing`.
 - **Working agreement:** for a new request or problem, first give an
   analysis (what happens, where in the code) and a proposal (with options
   and a recommendation); build only after the user says so ("bouw").

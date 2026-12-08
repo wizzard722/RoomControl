@@ -1,0 +1,259 @@
+"""The house from the BAG (Dutch register of buildings), fetched at PDOK.
+
+Only on request (a button in the Indeling): the home location (zone.home)
+goes to PDOK once, and the buildings ("panden") around it come back as
+polygons. RoomControl works out per building its outer walls: length, the
+compass direction each wall faces, and whether a neighbour is built against
+it. It also guesses the front facade (the free wall nearest the address
+point of the home, else the longest free wall) and how far to turn the plan
+so the walls run square on the screen. Nothing is stored here: the panel
+shows the result, the user checks it, and the panel saves the chosen house
+as the general setting "house":
+ {"source": "bag", "bag_id": BAG id (redacted in diagnostics), "year": bouwjaar, "front": degrees the
+  front facade faces, "front_edge": wall index, "rotate": degrees north is
+  turned (the compass direction of "up" on the plan), "outline": [[x, y], …]
+  in metres on the plan (y down), "edges": [{"facing", "len", "shared"}],
+  "x", "y": where the outline sits in the Indeling (px)}.
+Outside the Netherlands there is no BAG: the screens keep their own
+direction.
+"""
+from __future__ import annotations
+
+import asyncio
+import math
+from typing import Any
+
+import aiohttp
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
+from .data import rc_data
+
+SETTING_HOUSE = "house"
+BAG_URL = "https://api.pdok.nl/kadaster/bag/ogc/v2/collections"
+# about 45 m around the home (latitude / longitude degrees)
+BOX_LAT = 0.0004
+BOX_LON = 0.00065
+GONE = ("gesloopt", "niet gerealiseerd", "ten onrechte")
+TOUCH_M = 0.6
+
+Point = tuple[float, float]
+
+
+class HouseError(Exception):
+    """The house could not be fetched ("network" | "not_found")."""
+
+
+def house_cfg(hass: HomeAssistant) -> dict[str, Any]:
+    """The general setting "house" ({} when not set)."""
+    cfg = rc_data(hass).get("settings", {}).get(SETTING_HOUSE)
+    return cfg if isinstance(cfg, dict) else {}
+
+
+def house_front(cfg: dict[str, Any]) -> float | None:
+    """The direction the front of the house faces (degrees), or None."""
+    front = cfg.get("front")
+    return float(front) % 360.0 if isinstance(front, (int, float)) and not isinstance(front, bool) else None
+
+
+def to_local(lon: float, lat: float, lon0: float, lat0: float) -> Point:
+    """Longitude / latitude to metres east and north of (lon0, lat0)."""
+    return ((lon - lon0) * 111_320.0 * math.cos(math.radians(lat0)), (lat - lat0) * 110_540.0)
+
+
+def rings(geometry: Any) -> list[list[list[float]]]:
+    """The outer rings of a GeoJSON Polygon / MultiPolygon."""
+    if not isinstance(geometry, dict):
+        return []
+    coords = geometry.get("coordinates")
+    if geometry.get("type") == "Polygon" and isinstance(coords, list) and coords:
+        return [coords[0]]
+    if geometry.get("type") == "MultiPolygon" and isinstance(coords, list):
+        return [p[0] for p in coords if isinstance(p, list) and p]
+    return []
+
+
+def area(ring: list[Point]) -> float:
+    """Signed area (positive = counter-clockwise, x east / y north)."""
+    return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(ring, ring[1:] + ring[:1], strict=True)) / 2.0
+
+
+def inside(p: Point, ring: list[Point]) -> bool:
+    """Point in polygon (even-odd)."""
+    x, y = p
+    hit = False
+    for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1], strict=True):
+        if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+            hit = not hit
+    return hit
+
+
+def seg_dist(p: Point, a: Point, b: Point) -> float:
+    """Distance from p to the segment a–b."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    n = dx * dx + dy * dy
+    t = 0.0 if n == 0 else max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / n))
+    return math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
+
+
+def ring_dist(p: Point, ring: list[Point]) -> float:
+    """Distance from p to the boundary of a ring."""
+    return min(seg_dist(p, a, b) for a, b in zip(ring, ring[1:] + ring[:1], strict=True))
+
+
+def simplify(ring: list[Point], turn: float = 8.0, short: float = 0.3) -> list[Point]:
+    """Drop the closing point, points on a straight line and tiny steps."""
+    pts = list(ring)
+    if len(pts) > 1 and math.dist(pts[0], pts[-1]) < 1e-6:
+        pts.pop()
+    changed = True
+    while changed and len(pts) > 3:
+        changed = False
+        for i in range(len(pts)):
+            a, b, c = pts[i - 1], pts[i], pts[(i + 1) % len(pts)]
+            if math.dist(a, b) < short:
+                del pts[i]
+                changed = True
+                break
+            h1 = math.atan2(b[1] - a[1], b[0] - a[0])
+            h2 = math.atan2(c[1] - b[1], c[0] - b[0])
+            bend = abs((math.degrees(h2 - h1) + 180.0) % 360.0 - 180.0)
+            if bend < turn:
+                del pts[i]
+                changed = True
+                break
+    return pts
+
+
+def bearing(dx: float, dy: float) -> float:
+    """Compass direction of a vector (east, north), 0 = N, 90 = E."""
+    return round(math.degrees(math.atan2(dx, dy)) % 360.0, 1)
+
+
+def walls(ring: list[Point], others: list[list[Point]]) -> list[dict[str, Any]]:
+    """Per wall: start / end, length, the direction it faces, and the share
+    of it that a neighbouring building is built against."""
+    ccw = area(ring) > 0
+    out: list[dict[str, Any]] = []
+    for a, b in zip(ring, ring[1:] + ring[:1], strict=True):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        nx, ny = (dy, -dx) if ccw else (-dy, dx)
+        samples = [(a[0] + dx * t, a[1] + dy * t) for t in (0.2, 0.35, 0.5, 0.65, 0.8)]
+        near = min(TOUCH_M, 0.15 * math.hypot(dx, dy))  # a neighbour's corner is not "against" the wall
+        touch = sum(1 for p in samples if others and min(ring_dist(p, o) for o in others) < near)
+        out.append({"a": a, "b": b, "len": round(math.hypot(dx, dy), 2), "facing": bearing(nx, ny),
+                    "shared": round(touch / len(samples), 2)})
+    return out
+
+
+def turn_of(edges: list[dict[str, Any]]) -> float:
+    """How far north is turned on the plan: the compass direction of "up",
+    chosen so the longest wall runs square (between −45 and 45 degrees)."""
+    if not edges:
+        return 0.0
+    longest = max(edges, key=lambda e: float(e["len"]))
+    r = float(longest["facing"]) % 90.0
+    return round(r - 90.0 if r > 45.0 else r, 1)
+
+
+def front_of(edges: list[dict[str, Any]], points: list[Point]) -> int:
+    """The front facade: the free wall (no neighbour against it, ≥ 2 m)
+    nearest the address point(s), else the longest free wall."""
+    free = [i for i, e in enumerate(edges) if e["shared"] < 0.5 and e["len"] >= 2.0] or list(range(len(edges)))
+    if not free:
+        return 0
+    if points:
+        return min(free, key=lambda i: min(seg_dist(p, edges[i]["a"], edges[i]["b"]) for p in points))
+    return max(free, key=lambda i: edges[i]["len"])
+
+
+def to_plan(ring: list[Point], rotate: float) -> list[list[float]]:
+    """World metres (east, north) to plan metres (right, down) with "up" at
+    compass direction `rotate`, moved so the outline starts at 0, 0."""
+    r = math.radians(rotate)
+    pts = [(x * math.cos(r) - y * math.sin(r), -(x * math.sin(r) + y * math.cos(r))) for x, y in ring]
+    mx, my = min(p[0] for p in pts), min(p[1] for p in pts)
+    return [[round(x - mx, 2), round(y - my, 2)] for x, y in pts]
+
+
+def buildings(features: list[dict[str, Any]], lon0: float, lat0: float,
+              addresses: list[Point] | None = None) -> dict[str, Any]:
+    """The buildings around the home, worked out (pure; see the module doc).
+
+    Returns {"home": index of the building on the home location (or nearest,
+    None when nothing is within 30 m), "buildings": [{"id", "year", "ring"
+    (world metres, home = 0, 0), "edges", "front", "rotate", "outline",
+    "size"}]}."""
+    shapes: list[tuple[dict[str, Any], list[Point]]] = []
+    for f in features:
+        props = f.get("properties") if isinstance(f, dict) else None
+        props = props if isinstance(props, dict) else {}
+        if any(g in str(props.get("status", "")).lower() for g in GONE):
+            continue
+        for raw in rings(f.get("geometry") if isinstance(f, dict) else None):
+            pts = simplify([to_local(float(c[0]), float(c[1]), lon0, lat0) for c in raw
+                            if isinstance(c, list) and len(c) >= 2])
+            if len(pts) >= 3 and abs(area(pts)) >= 4.0:
+                shapes.append((props, pts))
+    out: list[dict[str, Any]] = []
+    for i, (props, ring) in enumerate(shapes):
+        others = [s[1] for j, s in enumerate(shapes) if j != i]
+        edges = walls(ring, others)
+        rotate = turn_of(edges)
+        mine = [p for p in addresses or [] if inside(p, ring)]
+        plan = to_plan(ring, rotate)
+        front = front_of(edges, mine)
+        out.append({
+            "id": str(props.get("identificatie") or props.get("id") or i),
+            "year": props.get("bouwjaar") if isinstance(props.get("bouwjaar"), int) else None,
+            "ring": [[round(x, 2), round(y, 2)] for x, y in ring],
+            "edges": [{"facing": e["facing"], "len": e["len"], "shared": e["shared"]} for e in edges],
+            "front": front, "rotate": rotate, "outline": plan,
+            "size": [round(max(p[0] for p in plan), 1), round(max(p[1] for p in plan), 1)],
+        })
+    home: int | None = None
+    for i, (_, ring) in enumerate(shapes):
+        if inside((0.0, 0.0), ring):
+            home = i
+            break
+    if home is None and shapes:
+        near = min(range(len(shapes)), key=lambda i: ring_dist((0.0, 0.0), shapes[i][1]))
+        if ring_dist((0.0, 0.0), shapes[near][1]) <= 30.0:
+            home = near
+    return {"home": home, "buildings": out}
+
+
+async def _get(session: aiohttp.ClientSession, collection: str, lon: float, lat: float) -> list[dict[str, Any]]:
+    params = {"f": "json", "limit": "100",
+              "bbox": f"{lon - BOX_LON:.6f},{lat - BOX_LAT:.6f},{lon + BOX_LON:.6f},{lat + BOX_LAT:.6f}"}
+    async with session.get(f"{BAG_URL}/{collection}/items", params=params,
+                           timeout=aiohttp.ClientTimeout(total=20)) as resp:
+        resp.raise_for_status()
+        data = await resp.json(content_type=None)
+    feats = data.get("features") if isinstance(data, dict) else None
+    return [f for f in feats or [] if isinstance(f, dict)]
+
+
+async def async_fetch_bag(hass: HomeAssistant) -> dict[str, Any]:
+    """Fetch the buildings around the home location at PDOK (only on request)."""
+    lat, lon = float(hass.config.latitude), float(hass.config.longitude)
+    session = async_get_clientsession(hass)
+    try:
+        panden = await _get(session, "pand", lon, lat)
+        try:
+            vbo = await _get(session, "verblijfsobject", lon, lat)
+        except (aiohttp.ClientError, TimeoutError, asyncio.TimeoutError, ValueError):
+            vbo = []
+    except (aiohttp.ClientError, TimeoutError, asyncio.TimeoutError, ValueError) as err:
+        raise HouseError("network") from err
+    points: list[Point] = []
+    for f in vbo:
+        geo = f.get("geometry")
+        c = geo.get("coordinates") if isinstance(geo, dict) and geo.get("type") == "Point" else None
+        if isinstance(c, list) and len(c) >= 2:
+            points.append(to_local(float(c[0]), float(c[1]), lon, lat))
+    result = buildings(panden, lon, lat, points)
+    if result["home"] is None:
+        raise HouseError("not_found")
+    return result

@@ -15,7 +15,7 @@ from .data import RoomControlConfigEntry, rc_data
 
 TO_REDACT = {
     "car_name", "name", "names", "notify", "persons", "person", "latitude", "longitude",
-    "code", "text", "texts", "message", "title", "who", "friendly_name", "label",
+    "code", "text", "texts", "message", "title", "who", "friendly_name", "label", "bag_id",
 }
 
 # Controllers (data.py) that run while the entry is loaded.

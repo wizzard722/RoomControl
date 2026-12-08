@@ -229,6 +229,7 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     websocket_api.async_register_command(hass, ws_unusual)
     websocket_api.async_register_command(hass, ws_walk)
     websocket_api.async_register_command(hass, ws_screens)
+    websocket_api.async_register_command(hass, ws_house_bag)
     websocket_api.async_register_command(hass, ws_profiles)
     websocket_api.async_register_command(hass, ws_battery_sim)
     websocket_api.async_register_command(hass, ws_battery_test)
@@ -1397,6 +1398,24 @@ async def ws_screens(
     if msg.get("answer"):
         screens.answer(area, msg["answer"] == "yes")
     connection.send_result(msg["id"], screens.status(area))
+
+
+@websocket_command({vol.Required("type"): f"{DOMAIN}/house_bag"})
+@async_response
+async def ws_house_bag(
+    hass: HomeAssistant,
+    connection: ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """The buildings around the home from the BAG at PDOK (only on the user's request)."""
+    from .house import HouseError, async_fetch_bag  # noqa: PLC0415
+
+    try:
+        result = await async_fetch_bag(hass)
+    except HouseError as err:
+        connection.send_error(msg["id"], str(err), str(err))
+        return
+    connection.send_result(msg["id"], result)
 
 
 @websocket_command(
