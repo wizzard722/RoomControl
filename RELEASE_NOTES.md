@@ -1,5 +1,12 @@
 # Release notes
 
+## 5.2.1 – Icons beside the wall
+
+### Layout: icons stay just inside the wall, no compass next to the house
+
+- A lamp or sensor dragged against a wall now stays just inside the room, right next to the wall, instead of sitting on top of it.
+- The small compass and sun arc next to the house outline in the layout are gone; the layout fits the parcel without the extra space for them.
+
 ## 5.2.0 – Screens and doors on the wall
 
 ### Layout: screens and door sensors on the wall, item menu, fine grid
