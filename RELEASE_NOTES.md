@@ -1,5 +1,11 @@
 # Release notes
 
+## 5.3.4 – Snap to the shed
+
+### Layout: rooms snap to the shed and the parcel
+
+- On the ground floor, rooms now also snap to the walls of the shed or garage from the BAG and to the parcel boundary, the same way they snap to the house outline.
+
 ## 5.3.3 – Door swing
 
 ### Layout: door swing direction
