@@ -1,5 +1,12 @@
 # Release notes
 
+## 5.0.9 – Rooms fitted right away
+
+### Rooms fitted right away
+
+- "Use this" now fits the rooms into the house, the gardens and the shed straight away; you can still drag them afterwards.
+- "Fit rooms into the outline" keeps a shed room inside the parcel when the shed building sticks out of it.
+
 ## 5.0.8 – Sheds and back path
 
 ### Sheds on the parcel edge and the back path
