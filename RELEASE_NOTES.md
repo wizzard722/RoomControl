@@ -1,5 +1,13 @@
 # Release notes
 
+## 5.3.1 – Smaller doors and stairs
+
+### Layout: smaller doors, handles and stairs
+
+- Doors are 0.8 m wide by default (open passages 1.2 m) instead of 0.9 / 1.5 m. Each door or passage has its own width choice (0.6–2 m) in the room's link list.
+- The resize handle in the corner of a room is smaller and keeps its size on screen when you zoom.
+- New stairs start at 0.9 × 2.7 m; stairs can be resized down to 0.5 m in 10 cm steps. "Fit rooms into the outline" now scales the stairs along with their room.
+
 ## 5.3.0 – Zoom the layout
 
 ### Layout: zoom in, fit to the house
