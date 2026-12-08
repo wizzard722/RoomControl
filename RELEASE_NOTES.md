@@ -1,5 +1,11 @@
 # Release notes
 
+## 5.3.6 – Select the stairs
+
+### Layout: select the stairs on their own
+
+- Tapping the stairs while editing now selects only the stairs: the wall and corner handles of the room hide, so the handles you grab are the stairs' own (resize and turn). Tap the room to get its handles back.
+
 ## 5.3.5 – Plain house walls
 
 ### Layout: plain house walls
