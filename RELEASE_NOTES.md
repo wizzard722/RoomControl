@@ -1,5 +1,11 @@
 # Release notes
 
+## 5.3.7 – Resize snaps to walls
+
+### Layout: resizing snaps to walls
+
+- Dragging a wall or corner handle of a room now also snaps to the house outline, the shed and the parcel (not only to other rooms), and the snap distance stays about the same on screen when you zoom in.
+
 ## 5.3.6 – Select the stairs
 
 ### Layout: select the stairs on their own
