@@ -1,5 +1,11 @@
 # Release notes
 
+## 5.0.3 – Flat map look
+
+### House: a flat map look
+- "Is this right?" now looks like a flat map: a soft green ground, roads in white with a faint kerb, footpaths, cycle paths and parking bays in their own light colours, buildings in a warm beige with the house in blue, and street names along the road.
+- The sun: a solid arc with sunrise and sunset markers and times, the sun as a glowing disc and a dashed ray from the sun to the house. Works in light and dark themes.
+
 ## 5.0.2 – Roads and south up
 
 ### House: roads, south up, rooms inside the outline
