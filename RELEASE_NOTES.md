@@ -1,5 +1,11 @@
 # Release notes
 
+## 5.3.5 – Plain house walls
+
+### Layout: plain house walls
+
+- The layout no longer colours the front wall orange, the sunny walls yellow or labels the front ("front · W"); the house outline is one colour. The front still counts for screens and shows in the house check.
+
 ## 5.3.4 – Snap to the shed
 
 ### Layout: rooms snap to the shed and the parcel
