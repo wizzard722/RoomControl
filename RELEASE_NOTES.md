@@ -1,5 +1,12 @@
 # Release notes
 
+## 5.2.3 – Square rooms
+
+### Layout: square corners, no stray link lines
+
+- Rooms in the layout have square corners.
+- The line between two linked rooms that do not share a wall now only shows while editing, and never between rooms that overlap (such as a shed inside the garden). The door badge stays.
+
 ## 5.2.2 – Tiny item menu
 
 ### Layout: tiny item menu
