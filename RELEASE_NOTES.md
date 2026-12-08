@@ -1,5 +1,11 @@
 # Release notes
 
+## 5.0.7 – Sheds and floors
+
+### Indeling: parcel on the ground floor only, sheds and garages
+- The parcel (and gardens) is drawn on the ground floor only; other floors show just the house outline and zoom to it.
+- A small building on your parcel (from the BAG) is recognised as a shed or garage: labelled "shed" in the check picture, drawn in the Indeling, and **Fit rooms into the outline** puts rooms named Schuur, Garage, Berging, Carport or Tuinhuis on it. Everything stays movable by hand afterwards.
+
 ## 5.0.6 – Parcel in the Indeling
 
 ### Indeling: the whole parcel, gardens and rooms fitted in one go
