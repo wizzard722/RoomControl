@@ -1,5 +1,13 @@
 # Release notes
 
+## 5.2.0 – Screens and doors on the wall
+
+### Layout: screens and door sensors on the wall, item menu, fine grid
+
+- Screens and door sensors now snap to the nearest wall of their room. A screen is a bar along the wall that grows inward as it goes down; a door sensor is a door leaf that swings open (with its arc) when the sensor is open.
+- Tap a lamp, screen or sensor in edit mode for a small menu with its actions: clone a lamp, remove a clone, make a screen wider or narrower (0.5 m steps), done. It replaces the large buttons on the map.
+- Devices snap to a fine 10 cm grid while you drag them; the finer grid shows while dragging.
+
 ## 5.1.0 – See-through rooms and lamp clones
 
 ### Layout: see-through rooms, clone lamps, back path by default
