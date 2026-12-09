@@ -1,5 +1,12 @@
 # Release notes
 
+## 5.8.0 – Screens on the home page
+
+### Screen controls in the home page room tile
+
+- An opened room tile on the home page now lists the room's screens. Folded, a screen shows its position and why ("Position 0% down · auto · dark") with Up and Down buttons; tap it to fold out a position slider and a Stop button.
+- The slider sends the chosen position (new WebSocket command "level"); a screen without a position goes up or down. Anything done here counts as by hand, so the screen stays until it is dark.
+
 ## 5.7.0 – Screens check and up at dark
 
 ### Screens: periodic check, and up when it is dark

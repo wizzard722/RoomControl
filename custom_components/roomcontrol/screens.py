@@ -875,8 +875,9 @@ class Screens:
         self._log(area, "info", "screens_resume", entity)
         self.evaluate(area, force=True)
 
-    async def async_command(self, area: str, entity: str, command: str, context: Context | None = None) -> None:
-        """The panel's Up / Stop / Down: by hand."""
+    async def async_command(self, area: str, entity: str, command: str, context: Context | None = None,
+                            level: int | None = None) -> None:
+        """The panel's Up / Stop / Down / a level (0 up … 100 down): by hand."""
         screens = all_screens(self.hass)
         if entity not in screens or screens[entity][0] != area:
             raise ValueError("not a screen of this room")
@@ -884,7 +885,16 @@ class Screens:
         st = self.hass.states.get(entity)
         features = int(st.attributes.get("supported_features") or 0) if st is not None else 0
         data: dict[str, Any]
-        if command == "stop":
+        if command == "level" and level is not None and features & SUPPORT_SET_POSITION:
+            service, data = "set_cover_position", {ATTR_ENTITY_ID: entity,
+                                                   "position": level_to_position(item["kind"], max(0, min(100, level)))}
+        elif command == "level":
+            command = "down" if (level or 0) >= 50 else "up"
+            deploy = command == "down"
+            service = ("open_cover" if deploy else "close_cover") if item["kind"] == "awning" else (
+                "close_cover" if deploy else "open_cover")
+            data = {ATTR_ENTITY_ID: entity}
+        elif command == "stop":
             service, data = "stop_cover", {ATTR_ENTITY_ID: entity}
         elif command == "down" and features & SUPPORT_SET_POSITION:
             service, data = "set_cover_position", {ATTR_ENTITY_ID: entity,

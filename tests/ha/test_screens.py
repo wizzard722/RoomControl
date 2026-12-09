@@ -314,6 +314,19 @@ async def test_heat_rules_ws_store_and_unload(hass: HomeAssistant, entry: Any, a
                                               "entity_id": LUIFEL, "command": "down"})
     await hass.async_block_till_done()
     assert calls[-1][0] == "open_cover"
+    # a level from the home page: a position where the screen has one, else up / down
+    roomcontrol.ws_screens(hass, connection, {"id": 2, "type": "roomcontrol/screens", "area_id": area.id,
+                                              "entity_id": ZUID, "command": "level", "level": 60})
+    await hass.async_block_till_done()
+    assert calls[-1][:2] == ("set_cover_position", {"entity_id": ZUID, "position": 40})
+    roomcontrol.ws_screens(hass, connection, {"id": 2, "type": "roomcontrol/screens", "area_id": area.id,
+                                              "entity_id": LUIFEL, "command": "level", "level": 70})
+    await hass.async_block_till_done()
+    assert calls[-1][0] == "open_cover"
+    roomcontrol.ws_screens(hass, connection, {"id": 2, "type": "roomcontrol/screens", "area_id": area.id,
+                                              "entity_id": LUIFEL, "command": "level", "level": 10})
+    await hass.async_block_till_done()
+    assert calls[-1][0] == "close_cover"
     roomcontrol.ws_screens(hass, connection, {"id": 3, "type": "roomcontrol/screens", "area_id": area.id,
                                               "resume": True, "answer": "no"})
     await hass.async_block_till_done()

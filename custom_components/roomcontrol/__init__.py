@@ -1370,7 +1370,8 @@ def ws_walk(
         vol.Required("type"): f"{DOMAIN}/screens",
         vol.Required("area_id"): str,
         vol.Optional("entity_id"): str,
-        vol.Optional("command"): vol.In(["up", "down", "stop"]),
+        vol.Optional("command"): vol.In(["up", "down", "stop", "level"]),
+        vol.Optional("level"): vol.All(vol.Coerce(int), vol.Range(min=0, max=100)),
         vol.Optional("resume"): bool,
         vol.Optional("answer"): vol.In(["yes", "no"]),
     }
@@ -1389,7 +1390,8 @@ async def ws_screens(
     area = msg["area_id"]
     if msg.get("command") and msg.get("entity_id"):
         try:
-            await screens.async_command(area, msg["entity_id"], msg["command"], connection.context(msg))
+            await screens.async_command(area, msg["entity_id"], msg["command"], connection.context(msg),
+                                        level=msg.get("level"))
         except ValueError as err:
             connection.send_error(msg["id"], "not_found", str(err))
             return
