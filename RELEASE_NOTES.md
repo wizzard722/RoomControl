@@ -1,5 +1,12 @@
 # Release notes
 
+## 5.6.7 – Compass on every floor
+
+### Sun compass: unplaced screens and every floor
+
+- A screen that is not yet placed in the layout is drawn (dashed) on the room's own wall in its set direction, and its sun wedge starts there, instead of at the centre of the compass.
+- The parcel and the sheds are now drawn on every floor, so a room on the first or second floor also shows where it sits in the house and on the parcel.
+
 ## 5.6.6 – Sun wedge on top
 
 ### Sun wedge on top of the rooms
