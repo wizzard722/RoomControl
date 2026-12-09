@@ -1,5 +1,11 @@
 # Release notes
 
+## 5.6.4 – Compass without the sun dot
+
+### No sun dot in the compass
+
+- The dot for the sun's current position is gone from the room's sun compass; the line under it still says where the sun is now.
+
 ## 5.6.3 – Bigger room in the compass
 
 ### Bigger room in the sun compass
