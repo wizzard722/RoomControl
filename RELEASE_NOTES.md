@@ -1,5 +1,12 @@
 # Release notes
 
+## 5.6.5 – Compass like the layout
+
+### Sun compass turned like the layout, with the whole floor
+
+- The room's sun compass is now turned the same way as the layout (Indeling): south sits where it sits there, and the N/E/S/W letters and the sun angles turn with it.
+- It draws the parcel (ground floor), the house, the sheds and all rooms of that floor from the layout, with this room in blue and its screens on their walls.
+
 ## 5.6.4 – Compass without the sun dot
 
 ### No sun dot in the compass
