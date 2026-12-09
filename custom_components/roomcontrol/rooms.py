@@ -52,7 +52,8 @@ def room_locks(room: dict[str, Any] | None) -> list[dict[str, Any]]:
 
 def room_managed(room: dict[str, Any] | None) -> bool:
     """RoomControl manages this room: it is not hidden and has lamps, motion
-    or door sensors, curtains, screens or fans. Only managed rooms get a device."""
+    or door sensors, curtains, screens, fans or switches (a utility room with
+    only a washing machine plug). Only managed rooms get a device."""
     if not room or room.get("hidden"):
         return False
     return bool(
@@ -64,6 +65,7 @@ def room_managed(room: dict[str, Any] | None) -> bool:
         or [f for f in room.get(CONF_FANS, []) or [] if f]
         or room_locks(room)
         or [i for i in (room.get("screens") or {}).get("items") or [] if isinstance(i, dict) and i.get("entity_id")]
+        or [w for w in room.get("switches", []) or [] if isinstance(w, dict) and w.get("entity_id")]
     )
 
 
