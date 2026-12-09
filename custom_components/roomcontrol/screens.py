@@ -49,14 +49,22 @@ General setting "screens":
   "wind_kmh": {kind: km/h}, "heat_margin": 1.0, "heat_max": 24,
   "glare_elev": 35, "ask_min": 3}
 A screen's "side" (front | back | left | right) gives its direction when the
-house is known (general setting "house" from the BAG, see house.py);
-otherwise its own "facing".
+house is known (general setting "house" from the BAG, see house.py). Without a
+side (or "side": "layout") a screen placed on a wall in the layout (Indeling,
+general setting "layout": items[entity] on the room's wall) faces out of that
+wall, turned to the compass with the house's "rotate"; "side": "own" (or no
+house / no place on a wall) uses its own "facing". "win_h" (m, default 2.2)
+is the top of the window above the floor: the panel draws where the sun falls
+into the room from it. "sun_from" / "sun_to" (compass degrees, clockwise)
+replace the general "spread" for that screen, e.g. when a wall or a tree next
+to the window blocks part of the sun.
 """
 from __future__ import annotations
 
 from collections import deque
 from datetime import datetime, timedelta
 import logging
+import math
 from typing import Any
 
 from homeassistant.const import ATTR_ENTITY_ID, EVENT_CALL_SERVICE, STATE_UNAVAILABLE, STATE_UNKNOWN
@@ -70,7 +78,7 @@ from .const import DOMAIN, SETTING_SUN_ENTITY, SIGNAL_CONFIG_UPDATED
 from .data import rc_data
 from .house import house_cfg, house_front
 from .person_notify import person_notify_service
-from .rooms import household_persons
+from .rooms import SETTING_LAYOUT, household_persons
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -117,22 +125,86 @@ def screens_cfg(room: dict[str, Any] | None) -> dict[str, Any]:
 SIDES = {"front": 0.0, "back": 180.0, "left": 90.0, "right": 270.0}
 
 
-def screen_items(room: dict[str, Any] | None, front: float | None = None) -> list[dict[str, Any]]:
+def _num_ok(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def layout_facing(layout: Any, house: Any, area_id: str, entity_id: str) -> float | None:
+    """The compass direction out of the wall a screen sits on in the layout.
+
+    The layout is drawn in the house's own frame: turning it by the house's
+    "rotate" (degrees) puts north up. None without a house, a room or a place."""
+    if not isinstance(layout, dict) or not isinstance(house, dict) or not _num_ok(house.get("rotate")):
+        return None
+    room = (layout.get("rooms") or {}).get(area_id)
+    item = (layout.get("items") or {}).get(entity_id)
+    if not isinstance(room, dict) or not isinstance(item, dict):
+        return None
+    if not all(_num_ok(room.get(k)) for k in ("x", "y", "w", "h")) or not (_num_ok(item.get("rx")) and _num_ok(item.get("ry"))):
+        return None
+    x, y, w, h = (float(room[k]) for k in ("x", "y", "w", "h"))
+    pts = room.get("points")
+    poly: list[tuple[float, float]] = (
+        [(float(p[0]), float(p[1])) for p in pts]
+        if isinstance(pts, list) and len(pts) >= 3
+        and all(isinstance(p, (list, tuple)) and len(p) >= 2 and _num_ok(p[0]) and _num_ok(p[1]) for p in pts)
+        else [(x, y), (x + w, y), (x + w, y + h), (x, y + h)])
+    px, py = x + float(item["rx"]) * w, y + float(item["ry"]) * h
+    area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(poly, poly[1:] + poly[:1]))
+    best: tuple[float, float, float] | None = None
+    for a, b in zip(poly, poly[1:] + poly[:1]):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        l2 = dx * dx + dy * dy
+        if not l2:
+            continue
+        t = max(0.0, min(1.0, ((px - a[0]) * dx + (py - a[1]) * dy) / l2))
+        dist = (a[0] + t * dx - px) ** 2 + (a[1] + t * dy - py) ** 2
+        length = math.sqrt(l2)
+        nx, ny = (dy / length, -dx / length) if area >= 0 else (-dy / length, dx / length)
+        if best is None or dist < best[0]:
+            best = (dist, nx, ny)
+    if best is None:
+        return None
+    rot = math.radians(float(house["rotate"]))
+    rx = best[1] * math.cos(rot) - best[2] * math.sin(rot)
+    ry = best[1] * math.sin(rot) + best[2] * math.cos(rot)
+    return round(math.degrees(math.atan2(rx, -ry)) % 360.0, 1)
+
+
+def room_faces(hass: HomeAssistant, area_id: str, room: dict[str, Any] | None) -> dict[str, float]:
+    """entity → direction out of its wall in the layout, for the room's screens."""
+    settings = rc_data(hass).get("settings", {})
+    layout, house = settings.get(SETTING_LAYOUT), house_cfg(hass)
+    out: dict[str, float] = {}
+    for item in screens_cfg(room).get("items") or []:
+        if isinstance(item, dict) and isinstance(item.get("entity_id"), str):
+            face = layout_facing(layout, house, area_id, item["entity_id"])
+            if face is not None:
+                out[item["entity_id"]] = face
+    return out
+
+
+def screen_items(room: dict[str, Any] | None, front: float | None = None,
+                 faces: dict[str, float] | None = None) -> list[dict[str, Any]]:
     """The room's screens with a valid entity, defaults filled in.
 
     A screen on a side of the house ("side": front | back | left | right, left
     and right as seen standing in front of the house) faces the house's front
-    direction turned by that side; without a front direction (or a side) its
-    own "facing" counts."""
+    direction turned by that side; else, unless "side" is "own", the direction
+    out of its wall in the layout ("faces"); else its own "facing". The item's
+    "facing_src" says which: side | layout | own."""
     out: list[dict[str, Any]] = []
     for item in screens_cfg(room).get("items") or []:
         if not isinstance(item, dict) or not isinstance(item.get("entity_id"), str) or not item["entity_id"]:
             continue
         kind = item.get("kind") if item.get("kind") in KINDS else "zip"
-        facing = item.get("facing")
+        facing, src = item.get("facing"), "own"
         if front is not None and item.get("side") in SIDES:
-            facing = (front + SIDES[item["side"]]) % 360.0
-        out.append({**item, "kind": kind, "facing": float(facing) if isinstance(facing, (int, float)) else 180.0,
+            facing, src = (front + SIDES[item["side"]]) % 360.0, "side"
+        elif item.get("side") != "own" and faces and item["entity_id"] in faces:
+            facing, src = faces[item["entity_id"]], "layout"
+        out.append({**item, "kind": kind, "facing_src": src,
+                    "facing": float(facing) if isinstance(facing, (int, float)) else 180.0,
                     "down": _clamp(item.get("down"), 100), "tilt": _clamp(item.get("tilt"), 50)})
     return out
 
@@ -147,7 +219,7 @@ def all_screens(hass: HomeAssistant) -> dict[str, tuple[str, dict[str, Any]]]:
     front = house_front(house_cfg(hass))
     for room in rc_data(hass).get("rooms", []):
         if room.get("area_id") and not room.get("hidden"):
-            for item in screen_items(room, front):
+            for item in screen_items(room, front, room_faces(hass, room["area_id"], room)):
                 out.setdefault(item["entity_id"], (room["area_id"], item))
     return out
 
@@ -167,10 +239,24 @@ def angle_off(azimuth: float, facing: float) -> float:
     return abs((azimuth - facing + 180.0) % 360.0 - 180.0)
 
 
-def sun_on_window(facing: float, azimuth: float | None, elevation: float | None, cfg: dict[str, Any]) -> bool:
+def sun_arc(item: dict[str, Any] | None) -> tuple[float, float] | None:
+    """A screen's own sun angles: the sun counts from "sun_from" clockwise to
+    "sun_to" (compass degrees), or None when not set."""
+    lo, hi = (item or {}).get("sun_from"), (item or {}).get("sun_to")
+    if isinstance(lo, (int, float)) and isinstance(hi, (int, float)) and _num_ok(lo) and _num_ok(hi):
+        return float(lo) % 360.0, float(hi) % 360.0
+    return None
+
+
+def sun_on_window(facing: float, azimuth: float | None, elevation: float | None, cfg: dict[str, Any],
+                  arc: tuple[float, float] | None = None) -> bool:
     if azimuth is None or elevation is None:
         return False
-    return elevation >= _g(cfg, "elev_min") and angle_off(azimuth, facing) <= _g(cfg, "spread")
+    if elevation < _g(cfg, "elev_min"):
+        return False
+    if arc is not None:
+        return (azimuth - arc[0]) % 360.0 <= (arc[1] - arc[0]) % 360.0
+    return angle_off(azimuth, facing) <= _g(cfg, "spread")
 
 
 def _num(value: Any) -> float | None:
@@ -450,7 +536,7 @@ class Screens:
         if (rising and (minutes := self._open_time(room)) is not None
                 and local.hour * 60 + local.minute < minutes and cfg.get("night", True) and kind != "awning"):
             return "closed", "morning", {}
-        on = sun_on_window(item["facing"], azimuth, elevation, g)
+        on = sun_on_window(item["facing"], azimuth, elevation, g, sun_arc(item))
         if not on:
             if not rising and elevation is not None and elevation < _g(g, "elev_min"):
                 return None, "evening", {}
@@ -586,7 +672,7 @@ class Screens:
         room = self._room(area)
         if room is None:
             return
-        for item in screen_items(room, house_front(house_cfg(self.hass))):
+        for item in screen_items(room, house_front(house_cfg(self.hass)), room_faces(self.hass, area, room)):
             want, reason, detail = self.wanted(area, room, item, now)
             self._decide(area, item, want, "resume" if force and want is not None and reason != "wind" else reason,
                          detail, now)
@@ -799,20 +885,21 @@ class Screens:
         g = general_cfg(self.hass)
         azimuth, elevation, down, rising = self._sun()
         items = []
-        for item in screen_items(room, house_front(house_cfg(self.hass))):
+        for item in screen_items(room, house_front(house_cfg(self.hass)), room_faces(self.hass, area, room)):
             entity = item["entity_id"]
             st = self.hass.states.get(entity)
             want, reason, detail = self.wanted(area, room, item, now, act=False)
             items.append({
                 "entity_id": entity, "kind": item["kind"], "facing": item["facing"], "down": item["down"],
+                "facing_src": item["facing_src"],
                 "level": self._level(entity, item["kind"]),
                 "state": st.state if st is not None else None,
                 "want": want, "reason": reason, "detail": detail, "applied": self.applied.get(entity),
                 "hand_until": self.hand.get(entity),
                 "pending": ({"want": p["want"], "since": p["since"].isoformat()}
                             if (p := self.pending.get(entity)) else None),
-                "sun_on": sun_on_window(item["facing"], azimuth, elevation, g),
-                "windows": sun_windows(self.hass, item["facing"], g),
+                "sun_on": sun_on_window(item["facing"], azimuth, elevation, g, sun_arc(item)),
+                "windows": sun_windows(self.hass, item["facing"], g, arc=sun_arc(item)),
             })
         ask = self.ask.get(area)
         return {
@@ -828,7 +915,7 @@ class Screens:
 
 @callback
 def sun_windows(hass: HomeAssistant, facing: float, cfg: dict[str, Any],
-                day: datetime | None = None) -> list[list[str]]:
+                day: datetime | None = None, arc: tuple[float, float] | None = None) -> list[list[str]]:
     """When the sun is on a window today: [["10:40", "15:20"], ...] (local time)."""
     try:
         from astral.sun import azimuth as astral_azimuth, elevation as astral_elevation  # noqa: PLC0415
@@ -846,7 +933,7 @@ def sun_windows(hass: HomeAssistant, facing: float, cfg: dict[str, Any],
         at = start + step * i
         try:
             on = sun_on_window(facing, float(astral_azimuth(location.observer, at)),
-                               float(astral_elevation(location.observer, at)), cfg)
+                               float(astral_elevation(location.observer, at)), cfg, arc)
         except Exception:  # noqa: BLE001
             on = False
         if on and began is None:

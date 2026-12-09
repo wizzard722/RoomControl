@@ -1,5 +1,13 @@
 # Release notes
 
+## 5.6.0 – Sun from the layout
+
+### Screens: direction from the layout, sun patch and own sun angles
+
+- A screen placed on a wall in the layout now takes its direction from that wall (out of the wall, turned to the compass with the house from the BAG). "Gevel" gets the choice "Indeling · <direction>", which is the default when the screen sits on a wall; "Eigen richting" keeps the hand-set direction.
+- New per screen "Window up to" (m, default 2.2). From it and the sun's position the panel works out where the sun falls into the room: a sun patch in the room's compass and in the layout, and a line "Sun reaches x m into the room".
+- The angles the sun counts from can be set per screen ("Sun from" / "Sun to", compass degrees), by number or by dragging the two dots on the compass; "Default angles" goes back to the general spread. The automation and today's timeline use these angles.
+
 ## 5.5.1 – Room shape in the sun compass
 
 ### Screens compass shows the room from the layout

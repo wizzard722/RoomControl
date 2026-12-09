@@ -76,6 +76,9 @@ def test_helpers() -> None:
     assert S.angle_off(350, 10) == 20 and S.angle_off(180, 180) == 0
     assert S.sun_on_window(180, 200, 30, {}) and not S.sun_on_window(180, 300, 30, {})
     assert not S.sun_on_window(180, 180, 5, {}) and not S.sun_on_window(180, None, 30, {})
+    assert S.sun_arc({"sun_from": 100, "sun_to": 400}) == (100, 40) and S.sun_arc({"sun_from": 1}) is None
+    assert S.sun_on_window(180, 120, 30, {}, (100, 200)) and not S.sun_on_window(180, 230, 30, {}, (100, 200))
+    assert S.sun_on_window(0, 10, 30, {}, (300, 40)) and not S.sun_on_window(0, 10, 5, {}, (300, 40))
     assert S.level_to_position("zip", 85) == 15 and S.level_to_position("awning", 85) == 85
     assert S.position_to_level("zip", 15) == 85 and S.position_to_level("awning", 40) == 40
     assert S._kmh("10", "m/s") == 36 and S._kmh("x", "km/h") is None and S._num(True) is None
@@ -90,6 +93,32 @@ def test_helpers() -> None:
     assert [i["facing"] for i in S.screen_items(room, H.house_front({"front": 90}))] == [90, 180, 0, 270, 45]
     assert [i["facing"] for i in S.screen_items(room, H.house_front({}))] == [270, 180, 180, 180, 45]
     assert H.house_front({"front": True}) is None and H.house_front({"front": 450}) == 90
+
+
+def test_layout_facing() -> None:
+    """A screen on a wall in the layout faces out of that wall, turned by the house."""
+    lay = {"rooms": {"r": {"x": 0, "y": 0, "w": 400, "h": 200}},
+           "items": {"cover.w": {"rx": 0.0, "ry": 0.5}, "cover.s": {"rx": 0.5, "ry": 0.98},
+                     "cover.e": {"rx": 0.97, "ry": 0.4}, "cover.n": {"rx": 0.3, "ry": 0.02}}}
+    house = {"rotate": 0}
+    assert [S.layout_facing(lay, house, "r", e) for e in ("cover.n", "cover.e", "cover.s", "cover.w")] == [0, 90, 180, 270]
+    assert S.layout_facing(lay, {"rotate": 90}, "r", "cover.n") == 90
+    # the same outline drawn the other way round gives the same answer
+    ccw = {**lay, "rooms": {"r": {"x": 0, "y": 0, "w": 400, "h": 200,
+                                  "points": [[0, 0], [0, 200], [400, 200], [400, 0]]}}}
+    assert S.layout_facing(ccw, {"rotate": -10}, "r", "cover.e") == 80
+    assert S.layout_facing(lay, {}, "r", "cover.n") is None
+    assert S.layout_facing(lay, house, "x", "cover.n") is None
+    assert S.layout_facing(lay, house, "r", "cover.zz") is None
+    assert S.layout_facing(None, house, "r", "cover.n") is None
+    assert S.layout_facing({"rooms": {"r": {"x": 0, "y": 0, "w": 0, "h": 0, "points": [[0, 0], [0, 0], [0, 0]]}},
+                            "items": {"c": {"rx": 0, "ry": 0}}}, house, "r", "c") is None
+    room = {"screens": {"items": [{"entity_id": "cover.w", "facing": 180}, {"entity_id": "cover.e", "side": "own", "facing": 45},
+                                  {"entity_id": "cover.s", "side": "front"}, {"entity_id": "cover.n", "side": "layout"}]}}
+    faces = {"cover.w": 270.0, "cover.e": 90.0, "cover.s": 180.0, "cover.n": 0.0}
+    got = S.screen_items(room, 200.0, faces)
+    assert [(i["facing"], i["facing_src"]) for i in got] == [(270, "layout"), (45, "own"), (200, "side"), (0, "layout")]
+    assert [i["facing_src"] for i in S.screen_items(room)] == ["own", "own", "own", "own"]
 
 
 async def test_sources(hass: HomeAssistant) -> None:
@@ -297,6 +326,7 @@ async def test_heat_rules_ws_store_and_unload(hass: HomeAssistant, entry: Any, a
     # windows of the sun on a window: with a location there is a stretch for the south
     hass.config.latitude, hass.config.longitude = 52.1, 5.1
     assert S.sun_windows(hass, 180, {})
+    assert S.sun_windows(hass, 180, {}, arc=(0, 1)) == []
     # stored and read back
     scr.hand[ZUID] = "2099-01-01T00:00:00+00:00"
     scr._save()
@@ -313,3 +343,16 @@ async def test_heat_rules_ws_store_and_unload(hass: HomeAssistant, entry: Any, a
     rc_data(hass)["screens"] = scr
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert scr._track is None
+
+
+async def test_layout_faces_in_status(hass: HomeAssistant, entry: Any, area: Any) -> None:
+    """The west screen placed on the south wall in the layout faces south."""
+    scr, _calls = await _setup(hass, entry, area)
+    rc_data(hass)["settings"]["house"] = {"rotate": 0, "front": 180, "outline": [[0, 0], [5, 0], [5, 5]]}
+    rc_data(hass)["settings"]["layout"] = {"rooms": {area.id: {"x": 0, "y": 0, "w": 400, "h": 200}},
+                                           "items": {WEST: {"rx": 0.5, "ry": 1.0}}}
+    assert S.room_faces(hass, area.id, rc_data(hass)["rooms"][0]) == {WEST: 180.0}
+    items = scr.status(area.id)["items"]
+    assert (items[1]["facing"], items[1]["facing_src"]) == (180.0, "layout")
+    assert items[0]["facing_src"] == "own"
+    assert WEST in S.all_screens(hass)
