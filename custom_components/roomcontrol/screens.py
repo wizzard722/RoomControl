@@ -13,7 +13,7 @@ down. RoomControl works out per screen what it wants now, in this order:
    really down (sunset; set while the sun is down: until the morning
    opening). "Weer automatisch" ends that earlier. Kept over a restart.
 3. dark (sun below the horizon, RoomControl's "donker"): closed (room option
-   "night", default on; an awning always goes in).
+   "night", default off: then up when dark; an awning always goes in).
 4. morning: closed until the opening time ("open_at" "time"); "light" (the
    default) = open from sunrise.
 5. day: the sun is on the window (azimuth within "spread" degrees of the
@@ -29,6 +29,11 @@ down. RoomControl works out per screen what it wants now, in this order:
      yes = down, no = not asked again until sunset, no answer = nothing;
    - "always": whenever the sun is on the window.
    Otherwise up. In the evening below "elev_min" nothing changes until dark.
+Check: every CHECK_EVERY a screen that should be where RoomControl last put
+it is compared with its real position; off by more than CHECK_TOLERANCE
+(a command that got lost, a screen that was offline) it is sent again, at
+most CHECK_MAX times an hour, never while it moves or within CHECK_SETTLE of
+a command, and never when it was set by hand (that holds until dark).
 Down waits "down_min" minutes, up "up_min" minutes (no flapping with
 clouds); dark, morning and wind act at once. Every move and why goes into
 the room's debug log ("Wat er gebeurde").
@@ -39,7 +44,7 @@ Room option "screens":
              100), "tilt": % (venetian, default 50)}],
   "auto": bool (default on), "heat": bool (on), "tv": media_player,
   "tv_on": bool (on), "tv_ask": bool (on), "tv_notify": notify service of the
-  TV, "always": bool (off), "night": bool (on), "temp_sensor": a sensor when
+  TV, "always": bool (off), "night": bool (off), "temp_sensor": a sensor when
   there is no RoomMind thermostat, "open_at": "light" | "time", "open_time"}
 General setting "screens":
  {"sources": [sensor (W/m² or lx) | weather entity, ...] in order,
@@ -100,6 +105,10 @@ ACTION_NO = "ROOMCONTROL_SCREENS_NO"
 SUPPORT_SET_POSITION = 4
 SUPPORT_SET_TILT = 128
 NOW_ACTING = ("wind", "dark", "morning", "resume")
+CHECK_EVERY = timedelta(minutes=5)
+CHECK_SETTLE = timedelta(minutes=5)
+CHECK_TOLERANCE = 5  # level points
+CHECK_MAX = 3  # fixes per screen per hour
 
 _TEXT: dict[str, dict[str, str]] = {
     "nl": {"ask_title": "Zon in je ogen?", "ask": "{room}: de zon schijnt bij de tv naar binnen. Screens omlaag?",
@@ -389,6 +398,8 @@ class Screens:
         self._ctx: deque[str] = deque(maxlen=200)
         self._call_at: dict[str, datetime] = {}
         self._wind_cmd: dict[str, datetime] = {}
+        self._checked: dict[str, datetime] = {}
+        self._fixes: dict[str, deque[datetime]] = {}
         self._temps: dict[str, deque[tuple[datetime, float]]] = {}
         self._unsubs: list[CALLBACK_TYPE] = []
         self._track: CALLBACK_TYPE | None = None
@@ -529,10 +540,10 @@ class Screens:
         if down:
             if kind == "awning":
                 return "up", "dark", {}
-            return ("closed", "dark", {}) if cfg.get("night", True) else (None, "dark", {})
+            return ("closed", "dark", {}) if cfg.get("night") is True else ("up", "dark", {})
         local = dt_util.as_local(now)
         if (rising and (minutes := self._open_time(room)) is not None
-                and local.hour * 60 + local.minute < minutes and cfg.get("night", True) and kind != "awning"):
+                and local.hour * 60 + local.minute < minutes and cfg.get("night") is True and kind != "awning"):
             return "closed", "morning", {}
         on = sun_on_window(item["facing"], azimuth, elevation, g, sun_arc(item))
         if not on:
@@ -691,6 +702,8 @@ class Screens:
             return
         if want is None or (want == self.applied.get(entity) and reason != "resume"):
             self.pending.pop(entity, None)
+            if want is not None and self._off_target(item, want, now):
+                self._apply(area, item, want, reason, detail, fix=True)
             return
         g = general_cfg(self.hass)
         wait = 0.0 if reason in NOW_ACTING else _g(g, "down_min" if want == "down" else "up_min")
@@ -701,6 +714,36 @@ class Screens:
             return
         self.pending.pop(entity, None)
         self._apply(area, item, want, reason, detail)
+
+    @staticmethod
+    def _target(item: dict[str, Any], want: str) -> int:
+        if item["kind"] == "awning" and want == "closed":
+            return 0
+        return int(item["down"]) if want == "down" else 100 if want == "closed" else 0
+
+    def _off_target(self, item: dict[str, Any], want: str, now: datetime) -> bool:
+        """The periodic check: is the screen not where RoomControl put it?"""
+        entity = item["entity_id"]
+        last = self._checked.get(entity)
+        if last is not None and now - last < CHECK_EVERY:
+            return False
+        self._checked[entity] = now
+        called = self._call_at.get(entity)
+        if called is not None and now - called < CHECK_SETTLE:
+            return False
+        st = self.hass.states.get(entity)
+        if st is None or st.state in ("opening", "closing"):
+            return False
+        level = self._level(entity, item["kind"])
+        if level is None or abs(level - self._target(item, want)) <= CHECK_TOLERANCE:
+            return False
+        fixes = self._fixes.setdefault(entity, deque())
+        while fixes and now - fixes[0] >= timedelta(hours=1):
+            fixes.popleft()
+        if len(fixes) >= CHECK_MAX:
+            return False
+        fixes.append(now)
+        return True
 
     def _level(self, entity: str, kind: str) -> int | None:
         st = self.hass.states.get(entity)
@@ -717,11 +760,10 @@ class Screens:
         return 100 if closed else 0
 
     @callback
-    def _apply(self, area: str, item: dict[str, Any], want: str, reason: str, detail: dict[str, Any]) -> None:
+    def _apply(self, area: str, item: dict[str, Any], want: str, reason: str, detail: dict[str, Any],
+               fix: bool = False) -> None:
         entity, kind = item["entity_id"], item["kind"]
-        level = item["down"] if want == "down" else 100 if want == "closed" else 0
-        if kind == "awning" and want == "closed":
-            level = 0
+        level = self._target(item, want)
         st = self.hass.states.get(entity)
         features = int(st.attributes.get("supported_features") or 0) if st is not None else 0
         calls: list[tuple[str, dict[str, Any]]] = []
@@ -742,7 +784,8 @@ class Screens:
             context = Context()
             self._ctx.append(context.id)
             self.hass.async_create_task(self._call(service, data, context))
-        self._log(area, "info", f"screens_{want}_{reason}", entity, why=reason, level=level,
+        self._log(area, "info", f"screens_fix_{want}" if fix else f"screens_{want}_{reason}", entity, why=reason,
+                  level=level,
                   **{k: v for k, v in detail.items() if k in ("value", "unit", "temp", "limit", "kmh")})
 
     async def _call(self, service: str, data: dict[str, Any], context: Context) -> None:

@@ -142,7 +142,7 @@ async def test_sources(hass: HomeAssistant) -> None:
 
 
 async def test_follow_sun_heat_hand_wind_and_night(hass: HomeAssistant, entry: Any, area: Any) -> None:
-    scr, calls = await _setup(hass, entry, area)
+    scr, calls = await _setup(hass, entry, area, {"night": True})
     assert scr.applied[ZUID] == "up" and scr.applied[LUIFEL] == "up"
     scr.tick()
     await hass.async_block_till_done()
@@ -197,7 +197,7 @@ async def test_follow_sun_heat_hand_wind_and_night(hass: HomeAssistant, entry: A
 
 async def test_remote_resume_cloud_and_morning(hass: HomeAssistant, entry: Any, area: Any) -> None:
     scr, calls = await _setup(hass, entry, area, {"heat": False, "always": True, "open_at": "time",
-                                                  "open_time": "23:59"})
+                                                  "open_time": "23:59", "night": True})
     # a remote: the screen moves without a service call → by hand
     hass.states.async_set(ZUID, "open", {"current_position": 60, "supported_features": 15})
     await hass.async_block_till_done()
@@ -356,3 +356,45 @@ async def test_layout_faces_in_status(hass: HomeAssistant, entry: Any, area: Any
     assert (items[1]["facing"], items[1]["facing_src"]) == (180.0, "layout")
     assert items[0]["facing_src"] == "own"
     assert WEST in S.all_screens(hass)
+
+
+async def test_dark_up_by_default_and_check(hass: HomeAssistant, entry: Any, area: Any) -> None:
+    """Without "night" the screens go up when dark; the check puts a screen back where it belongs."""
+    scr, calls = await _setup(hass, entry, area)
+    scr.tick()
+    await hass.async_block_till_done()
+    assert ("set_cover_position", 15) in _pos(calls, ZUID)
+    now = dt_util.utcnow()
+    # the command got lost: the screen went offline and came back up
+    hass.states.async_set(ZUID, "unavailable", {})
+    await hass.async_block_till_done()
+    hass.states.async_set(ZUID, "open", {"current_position": 100, "supported_features": 15})
+    await hass.async_block_till_done()
+    assert ZUID not in scr.hand
+    calls.clear()
+    scr.evaluate(area.id, now=now + timedelta(minutes=1))  # too soon after the command
+    await hass.async_block_till_done()
+    assert _pos(calls, ZUID) == []
+    scr.evaluate(area.id, now=now + timedelta(minutes=10))
+    await hass.async_block_till_done()
+    assert ("set_cover_position", 15) in _pos(calls, ZUID)
+    assert "screens_fix_down" in {e["reason"] for e in rc_data(hass)["entities"][area.id].debug_log(50)}
+    # checked again within 5 minutes: nothing
+    hass.states.async_set(ZUID, "opening", {"current_position": 100, "supported_features": 15})
+    calls.clear()
+    scr.evaluate(area.id, now=now + timedelta(minutes=12))
+    scr.evaluate(area.id, now=now + timedelta(minutes=20))  # moving: never
+    await hass.async_block_till_done()
+    assert _pos(calls, ZUID) == []
+    # at most CHECK_MAX fixes an hour
+    hass.states.async_set(ZUID, "open", {"current_position": 100, "supported_features": 15})
+    scr._fixes[ZUID] = S.deque([now + timedelta(minutes=29)] * S.CHECK_MAX)
+    scr.evaluate(area.id, now=now + timedelta(minutes=30))
+    await hass.async_block_till_done()
+    assert _pos(calls, ZUID) == []
+    # dark: up (not closed)
+    calls.clear()
+    _sun(hass, azimuth=300, elevation=-2, state="below_horizon")
+    await hass.async_block_till_done()
+    assert ("set_cover_position", 100) in _pos(calls, ZUID)
+    assert scr.status(area.id)["items"][0]["reason"] == "dark"

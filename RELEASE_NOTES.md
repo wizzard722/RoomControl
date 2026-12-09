@@ -1,5 +1,12 @@
 # Release notes
 
+## 5.7.0 – Screens check and up at dark
+
+### Screens: periodic check, and up when it is dark
+
+- Every 5 minutes RoomControl checks that each screen is where its rules want it. A screen that is off by more than 5 % (a command that got lost, a screen that was offline) is sent again, at most 3 times an hour, never while it moves or within 5 minutes of a command. A screen set by hand is left alone until it is dark, as before.
+- When it is dark the screens now go up by default. "Closed when it is dark" is off by default; switch it on in the room's Screens card to close them at night (and keep them closed until the opening time in the morning).
+
 ## 5.6.8 – Drag the screen to its wall
 
 ### Drag a screen to its wall in the sun compass
