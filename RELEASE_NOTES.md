@@ -1,5 +1,11 @@
 # Release notes
 
+## 5.6.3 – Bigger room in the compass
+
+### Bigger room in the sun compass
+
+- The room is drawn larger in the sun compass (and the compass itself can grow to 300 px). The sun wedge of a screen is a fixed-size fan around the screen, so it stays readable when the screen is close to the compass edge.
+
 ## 5.6.2 – No sun patch
 
 ### Sun patch removed
