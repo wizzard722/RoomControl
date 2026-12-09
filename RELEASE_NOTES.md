@@ -1,5 +1,11 @@
 # Release notes
 
+## 5.6.6 – Sun wedge on top
+
+### Sun wedge on top of the rooms
+
+- In the room's sun compass the sun wedge of a screen is now drawn over the other rooms, so its lines no longer disappear behind a neighbouring room.
+
 ## 5.6.5 – Compass like the layout
 
 ### Sun compass turned like the layout, with the whole floor
