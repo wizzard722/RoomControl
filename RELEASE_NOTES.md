@@ -1,5 +1,11 @@
 # Release notes
 
+## 5.6.2 – No sun patch
+
+### Sun patch removed
+
+- The sun patch (where the sun falls into the room) is gone from the room's compass and the layout, together with the "Window up to" setting it used. The direction from the layout and the sun angles per screen stay.
+
 ## 5.6.1 – Sun angles from the screen
 
 ### Sun angles drawn from the screen

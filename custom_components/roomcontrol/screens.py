@@ -53,9 +53,7 @@ house is known (general setting "house" from the BAG, see house.py). Without a
 side (or "side": "layout") a screen placed on a wall in the layout (Indeling,
 general setting "layout": items[entity] on the room's wall) faces out of that
 wall, turned to the compass with the house's "rotate"; "side": "own" (or no
-house / no place on a wall) uses its own "facing". "win_h" (m, default 2.2)
-is the top of the window above the floor: the panel draws where the sun falls
-into the room from it. "sun_from" / "sun_to" (compass degrees, clockwise)
+house / no place on a wall) uses its own "facing". "sun_from" / "sun_to" (compass degrees, clockwise)
 replace the general "spread" for that screen, e.g. when a wall or a tree next
 to the window blocks part of the sun.
 """
