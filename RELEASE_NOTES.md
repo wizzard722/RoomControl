@@ -1,5 +1,11 @@
 # Release notes
 
+## 5.8.1 – Screen arrow on the right
+
+### Screen fold-out arrow on the right
+
+- In the home page room tile the fold-out arrow of a screen now sits at the far right, after the Up and Down buttons.
+
 ## 5.8.0 – Screens on the home page
 
 ### Screen controls in the home page room tile
