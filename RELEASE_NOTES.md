@@ -1,5 +1,11 @@
 # Release notes
 
+## 5.6.8 – Drag the screen to its wall
+
+### Drag a screen to its wall in the sun compass
+
+- In the room's sun compass the screen itself can be dragged to the wall it sits on. It snaps to the nearest wall of the room and is saved in the layout (Indeling) too, so its direction comes from that wall from then on. Its own sun angles turn along with it.
+
 ## 5.6.7 – Compass on every floor
 
 ### Sun compass: unplaced screens and every floor
