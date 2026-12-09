@@ -1,5 +1,11 @@
 # Release notes
 
+## 5.6.1 – Sun angles from the screen
+
+### Sun angles drawn from the screen
+
+- In the room's sun compass the sun wedge of a screen now starts at the screen on its wall (not at the centre of the compass), and its two dots are dragged around the screen.
+
 ## 5.6.0 – Sun from the layout
 
 ### Screens: direction from the layout, sun patch and own sun angles
