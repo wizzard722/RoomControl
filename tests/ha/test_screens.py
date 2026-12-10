@@ -275,6 +275,41 @@ async def test_tv_question(hass: HomeAssistant, entry: Any, area: Any) -> None:
     assert scr.wanted(area.id, rc_data(hass)["rooms"][0], item)[1] == "tv"
 
 
+def test_tv_sources_config() -> None:
+    assert S.tv_players({"tv": "media_player.a"}) == ["media_player.a"]
+    assert S.tv_players({"tv": ["media_player.a", "", 3, "media_player.b"]}) == ["media_player.a", "media_player.b"]
+    assert S.tv_players({}) == []
+    assert S.tv_power({"tv_power": [{"entity": "sensor.tv_w", "w": 45}, {"entity": "sensor.amp_w"},
+                                    {"entity": "sensor.x", "w": -1}, {"entity": ""}, "bad", {"w": 3}]}) == [
+        ("sensor.tv_w", 45.0), ("sensor.amp_w", S.TV_POWER_W), ("sensor.x", S.TV_POWER_W)]
+    assert S.tv_power({"tv_power": None}) == []
+    assert S.has_tv({"tv_power": [{"entity": "sensor.tv_w"}]}) and not S.has_tv({"tv": ""})
+
+
+async def test_tv_several_players_and_power(hass: HomeAssistant, entry: Any, area: Any) -> None:
+    hass.states.async_set("media_player.shield", "off")
+    hass.states.async_set("media_player.tv", "off")
+    hass.states.async_set("sensor.amp_w", "4.5", {"unit_of_measurement": "W"})
+    scr, _calls = await _setup(hass, entry, area, {
+        "heat": False, "tv_ask": False, "tv": ["media_player.shield", "media_player.tv"],
+        "tv_power": [{"entity": "sensor.amp_w", "w": 20}, {"entity": "sensor.gone"}]})
+    _sun(hass, azimuth=180, elevation=20)
+    room = rc_data(hass)["rooms"][0]
+    item = S.screen_items(room)[0]
+    assert scr.wanted(area.id, room, item)[1] != "tv"
+    hass.states.async_set("sensor.amp_w", "85")  # the amplifier is on
+    assert scr.wanted(area.id, room, item)[:2] == ("down", "tv")
+    hass.states.async_set("sensor.amp_w", "unavailable")
+    hass.states.async_set("media_player.tv", "playing")  # the second player
+    assert scr.wanted(area.id, room, item)[:2] == ("down", "tv")
+    tv = scr.status(area.id)["tv"]
+    assert tv["on"] is True and tv["entity"] == "media_player.shield"
+    assert [(s["entity"], s["kind"], s["on"]) for s in tv["sources"]] == [
+        ("media_player.shield", "player", False), ("media_player.tv", "player", True),
+        ("sensor.amp_w", "power", False), ("sensor.gone", "power", False)]
+    assert tv["sources"][2]["w"] == 20.0 and tv["sources"][2]["value"] is None
+
+
 async def test_heat_rules_ws_store_and_unload(hass: HomeAssistant, entry: Any, area: Any) -> None:
     scr, calls = await _setup(hass, entry, area, {"temp_sensor": "sensor.t"})
     room = rc_data(hass)["rooms"][0]

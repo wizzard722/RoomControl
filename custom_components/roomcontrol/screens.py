@@ -42,7 +42,10 @@ Room option "screens":
  {"items": [{"entity_id", "kind": "zip" | "venetian" | "awning" | "shutter",
              "facing": degrees (0 N, 90 E, 180 S, 270 W), "down": % (default
              100), "tilt": % (venetian, default 50)}],
-  "auto": bool (default on), "heat": bool (on), "tv": media_player,
+  "auto": bool (default on), "heat": bool (on), "tv": media_player or a list of
+  them, "tv_power": [{"entity": power sensor (W), "w": watts from which the
+  device counts as on (default 30)}, ...] (TV, amplifier, ...): watching = any
+  of these players on or any of these sensors at or above its threshold,
   "tv_on": bool (on), "tv_ask": bool (on), "tv_notify": notify service of the
   TV, "always": bool (off), "night": bool (off), "temp_sensor": a sensor when
   there is no RoomMind thermostat, "open_at": "light" | "time", "open_time"}
@@ -100,6 +103,7 @@ CALL_WINDOW = timedelta(minutes=3)  # a move this soon after a command is that c
 RISE = 0.5  # °C in RISE_WINDOW: the room is warming up fast
 RISE_WINDOW = timedelta(minutes=30)
 TV_OFF = ("off", "standby", STATE_UNAVAILABLE, STATE_UNKNOWN)
+TV_POWER_W = 30.0  # default threshold: a device drawing this much counts as on
 ACTION_YES = "ROOMCONTROL_SCREENS_YES"
 ACTION_NO = "ROOMCONTROL_SCREENS_NO"
 SUPPORT_SET_POSITION = 4
@@ -130,6 +134,28 @@ def screens_cfg(room: dict[str, Any] | None) -> dict[str, Any]:
 
 
 SIDES = {"front": 0.0, "back": 180.0, "left": 90.0, "right": 270.0}
+
+
+def tv_players(cfg: dict[str, Any]) -> list[str]:
+    """The room's TV media players ("tv": one entity or a list)."""
+    tv = cfg.get("tv")
+    items = tv if isinstance(tv, list) else [tv]
+    return [e for e in items if isinstance(e, str) and e]
+
+
+def tv_power(cfg: dict[str, Any]) -> list[tuple[str, float]]:
+    """The room's TV power sensors with their thresholds: [(entity, watts)]."""
+    out: list[tuple[str, float]] = []
+    for item in cfg.get("tv_power") or []:
+        if not isinstance(item, dict) or not isinstance(item.get("entity"), str) or not item["entity"]:
+            continue
+        w = _num(item.get("w"))
+        out.append((item["entity"], w if w is not None and w >= 0 else TV_POWER_W))
+    return out
+
+
+def has_tv(cfg: dict[str, Any]) -> bool:
+    return bool(tv_players(cfg) or tv_power(cfg))
 
 
 def _num_ok(value: Any) -> bool:
@@ -558,9 +584,8 @@ class Screens:
             heat = self.heat(room, now)
             if heat["too_warm"]:
                 return "down", "heat", {**detail, "temp": heat["current"], "limit": heat["limit"]}
-        tv = cfg.get("tv")
-        if (cfg.get("tv_on", True) and isinstance(tv, str) and tv and elevation is not None
-                and elevation <= _g(g, "glare_elev") and self._watching(tv)):
+        if (cfg.get("tv_on", True) and has_tv(cfg) and elevation is not None
+                and elevation <= _g(g, "glare_elev") and self._watching(cfg)):
             if not cfg.get("tv_ask", True):
                 return "down", "tv", detail
             answer = self._ask_state(area, now)
@@ -576,9 +601,23 @@ class Screens:
         heat = self.heat(room, now) if cfg.get("heat", True) else {}
         return "up", "free_heat" if heat.get("heating") else "sun_ok", detail
 
-    def _watching(self, tv: str) -> bool:
-        st = self.hass.states.get(tv)
-        return st is not None and st.state not in TV_OFF
+    def _tv_sources(self, cfg: dict[str, Any]) -> list[dict[str, Any]]:
+        """Every TV source of the room with whether it counts as on now."""
+        out: list[dict[str, Any]] = []
+        for entity in tv_players(cfg):
+            st = self.hass.states.get(entity)
+            out.append({"entity": entity, "kind": "player", "on": st is not None and st.state not in TV_OFF,
+                        "state": st.state if st is not None else None})
+        for entity, w in tv_power(cfg):
+            st = self.hass.states.get(entity)
+            value = _num(st.state) if st is not None else None
+            out.append({"entity": entity, "kind": "power", "w": w, "value": value,
+                        "on": value is not None and value >= w})
+        return out
+
+    def _watching(self, cfg: dict[str, Any]) -> bool:
+        """Is any of the room's TV sources on (a player, or a sensor at its threshold)?"""
+        return any(src["on"] for src in self._tv_sources(cfg))
 
     # ── asking at the TV ──────────────────────────────────────────────────
 
@@ -668,8 +707,8 @@ class Screens:
                 self._save()
         for area, ask in list(self.ask.items()):
             room = self._room(area)
-            tv = screens_cfg(room).get("tv") if room else None
-            if ask.get("state") in ("asking", "silent") and isinstance(tv, str) and not self._watching(tv):
+            cfg = screens_cfg(room) if room else {}
+            if ask.get("state") in ("asking", "silent") and has_tv(cfg) and not self._watching(cfg):
                 self.ask.pop(area, None)  # the TV went off: ask again next time
                 self._save()
         for area in {a for a, _i in all_screens(self.hass).values()}:
@@ -958,8 +997,9 @@ class Screens:
             "sun": {"azimuth": azimuth, "elevation": elevation, "down": down, "rising": rising},
             "sunny": sunny(self.hass, g, now), "wind": wind_now(self.hass, g, now),
             "heat": self.heat(room, now) if room else None,
-            "tv": {"entity": screens_cfg(room).get("tv"),
-                   "on": self._watching(str(screens_cfg(room).get("tv") or "")) if screens_cfg(room).get("tv") else False},
+            "tv": {"entity": next(iter(tv_players(screens_cfg(room))), None),
+                   "on": self._watching(screens_cfg(room)),
+                   "sources": self._tv_sources(screens_cfg(room))},
             "ask": ask,
         }
 

@@ -1,5 +1,11 @@
 # Release notes
 
+## 5.9.0 – Several TVs for the screens
+
+### Screens: several TVs and power sensors
+
+- The screens' "TV on and sun in your eyes" rule now takes several media players, and power sensors (TV, amplifier, …) with a threshold in W from which the device counts as on. Watching = any of them on. Existing rooms with one media player keep working unchanged.
+
 ## 5.8.2 – Switches on the home page
 
 ### Room switches on the home page and in switch-only rooms
