@@ -555,6 +555,7 @@ class ClockSwitch(RoomControlEntity, SwitchEntity):
             "step": state.step if state else 0,
             "vacation": clock_modes(clock),
             "skipped_by": clock_skip(self.hass, clock),  # the vacation mode it does not go off in, now
+            "roomcontrol_clock": self.key,  # "<area>:<clock id>": the panel's home tile finds the clock's switch by it
         }
 
     async def async_added_to_hass(self) -> None:

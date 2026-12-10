@@ -55,6 +55,9 @@ async def test_every_entity_takes_commands(hass: HomeAssistant, entry, area, rou
     registry = er.async_get(hass)
     entities = [e for e in registry.entities.values() if e.platform == DOMAIN]
     assert entities
+    # the home page tile finds an alarm clock's switch by "<area>:<clock id>"
+    assert any((st := hass.states.get(e.entity_id)) and st.attributes.get("roomcontrol_clock") == f"{area.id}:c1"
+               for e in entities if e.domain == "switch")
     for item in entities:
         domain = item.domain
         data: dict[str, Any] = {"entity_id": item.entity_id}
