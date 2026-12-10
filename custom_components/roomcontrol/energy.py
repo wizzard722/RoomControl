@@ -41,6 +41,17 @@ spreads them evenly over the phases). The car ≈ the use on the charger's
 phase − the rooms on that phase; with 3 phases also at most the whole house
 (all phases) − all rooms, so a room without a phase of its own still counts.
 A charging cable sensor that says "not connected" means: not charging.
+
+After a start (Home Assistant restarted, or RoomControl reloaded) the
+sensors are often unknown for a while. For STARTUP_HOLD after the start:
+- a session that was running when RoomControl stopped is not ended while
+  there is nothing to decide with (no phase reading and the car says
+  nothing): it waits for the sensors (why "starting");
+- the car's charging sensor, while unknown, counts with the last state it
+  reported before the stop (kept in the Store as "car", when at most
+  CAR_MEMORY_MAX old), so a car that charges is seen again at once;
+- each sensor that comes back (from unknown / unavailable) starts a check
+  right away instead of at the next 30-second tick.
 """
 from __future__ import annotations
 
@@ -52,7 +63,8 @@ from homeassistant.const import STATE_ON
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
-from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
+from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
@@ -361,6 +373,9 @@ def room_meters(hass: HomeAssistant, room: dict[str, Any], parts: list[dict[str,
 
 
 CHARGE_CONFIRM = timedelta(seconds=90)
+STARTUP_HOLD = timedelta(minutes=30)  # after a start: wait for sensors that are not up yet
+CAR_MEMORY_MAX = timedelta(hours=2)  # the car's last charging state counts this long after it was seen
+_NO_STATE = (None, "unknown", "unavailable")
 
 
 class Energy:
@@ -394,6 +409,10 @@ class Energy:
         self.last_status: dict[str, Any] | None = None  # the status of the last tick (planner.py)
         self._sun_at: datetime | None = None
         self._sun_for: tuple[str, ...] = ()
+        self._started = dt_util.utcnow()  # this start of RoomControl (STARTUP_HOLD)
+        self._car_said: dict[str, Any] | None = None  # {"charging": bool, "at": iso}: the car's sensor, last known
+        self._unsub_states: CALLBACK_TYPE | None = None
+        self._unsub_started: CALLBACK_TYPE | None = None
 
     async def async_load(self) -> None:
         data = await self._store.async_load() or {}
@@ -409,17 +428,53 @@ class Energy:
             self.saved = float(cur.get("saved") or 0)
             self.priced = bool(cur.get("priced"))
             self.soc_from = cur.get("soc_from")
+        car = data.get("car")
+        if isinstance(car, dict) and isinstance(car.get("charging"), bool) and dt_util.parse_datetime(car.get("at") or ""):
+            self._car_said = {"charging": car["charging"], "at": car["at"]}
+        self._started = dt_util.utcnow()
         self._prune()
 
+    def _data(self) -> dict[str, Any]:
+        cur = None
+        if self.charging_since:
+            cur = {"since": self.charging_since.isoformat(), "kwh": self.charged_kwh, "cost": self.cost,
+                   "grid_kwh": self.grid_kwh, "solar_kwh": self.solar_kwh, "saved": self.saved,
+                   "priced": self.priced, "soc_from": self.soc_from}
+        return {"sessions": self.sessions, "current": cur, "car": self._car_said}
+
     def _keep(self) -> None:
-        def data() -> dict[str, Any]:
-            cur = None
-            if self.charging_since:
-                cur = {"since": self.charging_since.isoformat(), "kwh": self.charged_kwh, "cost": self.cost,
-                       "grid_kwh": self.grid_kwh, "solar_kwh": self.solar_kwh, "saved": self.saved,
-                       "priced": self.priced, "soc_from": self.soc_from}
-            return {"sessions": self.sessions, "current": cur}
-        self._store.async_delay_save(data, 5)
+        self._store.async_delay_save(self._data, 5)
+
+    async def async_flush(self) -> None:
+        """Write the Store now (RoomControl is unloaded / reloaded): the
+        running session and the car's last state must be there for the next start."""
+        await self._store.async_save(self._data())
+
+    def starting(self, now: datetime | None = None) -> bool:
+        """Within STARTUP_HOLD of this start."""
+        return (now or dt_util.utcnow()) - self._started < STARTUP_HOLD
+
+    def _car_charging(self, cfg: dict[str, Any], now: datetime) -> tuple[bool | None, bool]:
+        """The car's charging sensor: (charging or None, from memory). While it
+        is unknown just after a start, the state it last reported counts."""
+        entity = cfg.get("charging_sensor")
+        if not entity:
+            return None, False
+        st = self.hass.states.get(entity)
+        if st is not None and st.state not in _NO_STATE:
+            value = str(st.state).lower() in CHARGING_STATES
+            if self._car_said is None or self._car_said.get("charging") != value:
+                self._car_said = {"charging": value, "at": now.isoformat()}
+                self._keep()
+            elif now - (dt_util.parse_datetime(self._car_said.get("at") or "") or now) >= timedelta(minutes=10):
+                self._car_said["at"] = now.isoformat()  # still the same: keep it fresh
+                self._keep()
+            return value, False
+        said = self._car_said
+        at = dt_util.parse_datetime((said or {}).get("at") or "")
+        if said is not None and at is not None and self.starting(now) and now - at <= CAR_MEMORY_MAX:
+            return bool(said.get("charging")), True
+        return None, False
 
     def _prune(self) -> None:
         days = _num(_cfg(self.hass).get("history_days"), 730)
@@ -435,13 +490,37 @@ class Energy:
 
     @callback
     def start(self) -> None:
+        self._started = dt_util.utcnow()
         self._unsub = async_track_time_interval(self.hass, self._tick, timedelta(seconds=30))
+        # A first check as soon as Home Assistant runs (at once on a reload).
+        self._unsub_started = async_at_started(self.hass, self._first_tick)
+        cfg = _cfg(self.hass)
+        watch = [e for e in [*(cfg.get("phase_sensors") or {}).values(), *(cfg.get("produced_sensors") or {}).values(),
+                             cfg.get("charging_sensor"), cfg.get("plug_sensor"), cfg.get("soc_sensor")]
+                 if isinstance(e, str) and e]
+        if watch:
+            self._unsub_states = async_track_state_change_event(self.hass, sorted(set(watch)), self._sensor_back)
+
+    @callback
+    def _first_tick(self, _hass: Any = None) -> None:
+        self._unsub_started = None
+        self._tick()
+
+    @callback
+    def _sensor_back(self, event: Any) -> None:
+        """A sensor of the car check came up after a start: check now."""
+        old, new = event.data.get("old_state"), event.data.get("new_state")
+        if not self.starting() or new is None or new.state in _NO_STATE:
+            return
+        if old is None or old.state in _NO_STATE:
+            self._tick()
 
     @callback
     def stop(self) -> None:
-        if self._unsub:
-            self._unsub()
-            self._unsub = None
+        for name in ("_unsub", "_unsub_states", "_unsub_started"):
+            if (unsub := getattr(self, name)) is not None:
+                unsub()
+                setattr(self, name, None)
 
     @callback
     def _end_session(self, now: datetime) -> None:
@@ -550,7 +629,8 @@ class Energy:
                 self.soc_from = soc
             if soc is not None:
                 self.soc_last = soc
-            self._last = now
+            if car.get("why") != "starting":
+                self._last = now  # waiting for the sensors: no kWh known, keep the last reading time
             self._keep()
         else:
             if soc is not None:
@@ -785,9 +865,8 @@ class Energy:
                 soc = float(st.state)
             except (TypeError, ValueError):
                 soc = None
-        charging_state = None
-        if (st := hass.states.get(cfg.get("charging_sensor") or "")) is not None and st.state not in ("unknown", "unavailable"):
-            charging_state = str(st.state).lower() in CHARGING_STATES
+        now = dt_util.utcnow()
+        charging_state, remembered = self._car_charging(cfg, now)
         plugged = None
         if (st := hass.states.get(cfg.get("plug_sensor") or "")) is not None and st.state not in ("unknown", "unavailable"):
             plugged = str(st.state).lower() in ("on", "connected", "plugged", "true", "locked")
@@ -796,7 +875,6 @@ class Energy:
         # often minutes late): above the limit the car is charging. The car's
         # sensor can only add to that (it says charging while the estimate is low).
         above = est_kw is not None and est_kw >= from_kw
-        now = dt_util.utcnow()
         self._above_since = (self._above_since or now) if above else None
         # A short peak (an oven or kettle heating up, a meter that reports a
         # little later than the phase sensor) is not the car: the estimate has
@@ -808,9 +886,17 @@ class Energy:
         if charging and plugged is False and charging_state is not True:
             # The charging cable is not connected: something else draws the power.
             charging, why = False, "unplugged"
+        if charging and why == "car" and remembered:
+            why = "car_before_start"
+        # Just after a start, with no phase reading and nothing from the car:
+        # a session that ran before the stop waits for the sensors.
+        held = (not charging and self.charging_since is not None and phase_w is None
+                and charging_state is None and plugged is not False and self.starting(now))
+        if held:
+            charging, why = True, "starting"
         car_kwh = _num(cfg.get("battery_kwh"), 8.8)
         # Charging: the estimate when it is plausible, else the charger's maximum.
-        kw = (est_kw if est_kw is not None and est_kw >= from_kw else _num(cfg.get("charger_max_kw"), 3.7)) if charging else 0.0
+        kw = (est_kw if est_kw is not None and est_kw >= from_kw else _num(cfg.get("charger_max_kw"), 3.7)) if charging and not held else 0.0
         # The battery level now: the car's last reading plus what went in since
         # (charging losses of about 10% left out).
         soc_est = None
@@ -839,7 +925,7 @@ class Energy:
             "price_kwh": self.price_kwh(),
             "phase_watts": phase_w, "phase_detail": detail.get(charger_phase) or {},
             "minus": [{"area": a, "watts": w} for a, w in on_phase],
-            "why": why, "from_kw": from_kw, "car_says": charging_state,
+            "why": why, "from_kw": from_kw, "car_says": charging_state, "car_says_remembered": remembered,
             "debug": {**self._debug(cfg, charger_phase, phase_w, on_phase, est_kw, from_kw, charging_state, plugged, soc),
                       "estimate_phase_kw": None if est_phase is None else round(est_phase, 3),
                       "estimate_total_kw": None if est_total is None else round(est_total, 3),

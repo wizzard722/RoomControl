@@ -609,6 +609,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: RoomControlConfigEntry)
             room_switches.stop()
         if (energy := _data(hass).pop("energy", None)) is not None:
             energy.stop()
+            await energy.async_flush()  # the running session survives a reload
         if (planner := _data(hass).pop("planner", None)) is not None:
             planner.shutdown()
         if (washdata := _data(hass).pop("washdata", None)) is not None:

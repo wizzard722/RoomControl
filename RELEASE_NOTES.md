@@ -1,5 +1,15 @@
 # Release notes
 
+## 5.9.1 – Car charging after a restart
+
+### Fixed: car charging not seen after a restart
+
+- After Home Assistant restarted, or RoomControl was reloaded, the car's charging was often not seen. The phase sensor and the car's own sensor are unknown for a while after a start; the first check then decided "not charging", ended the running session and had to find the car again from scratch.
+- For the first 30 minutes after a start, a session that ran before the restart now carries on while there is nothing to decide with yet (Debug: "Charging (just started)").
+- The car's charging sensor's last state is now kept. While the sensor has no value yet after a start, that state counts (at most 2 hours old), so a car that is charging is seen again at once.
+- A check now runs as soon as Home Assistant has started (at once on a reload) and as soon as one of the charger's sensors reports again, instead of waiting for the next 30-second check.
+- A reload of RoomControl now writes the running session to disk straight away, so it is not lost.
+
 ## 5.9.0 – Several TVs for the screens
 
 ### Screens: several TVs and power sensors
