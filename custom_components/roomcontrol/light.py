@@ -718,6 +718,9 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         # brightness alone (lux control, schemer) for HAND_SET_MINUTES, or until they go off.
         self._hand_set: set[str] = set()
         self._hand_set_at: dict[str, datetime] = {}
+        # Lamps whose brightness a person changed during this schemer: the
+        # schemer ramp leaves them alone until schemer is over (or they go off).
+        self._dusk_hand: set[str] = set()
         # Lamps a person switched on or off (wall switch, app, panel lamp):
         # left as they are until RoomControl itself switches them again.
         self._hand_switch: dict[str, datetime] = {}
@@ -1229,6 +1232,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         if new is not None and new.state != STATE_ON:
             self._hand_set.discard(new.entity_id)  # off: RoomControl may set it again next time
             self._hand_set_at.pop(new.entity_id, None)
+            self._dusk_hand.discard(new.entity_id)
         if (
             new is not None and old is not None and new.state == STATE_ON and old.state == STATE_ON
             and isinstance(b := new.attributes.get(ATTR_BRIGHTNESS), (int, float))
@@ -1242,6 +1246,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
                     self._dbg("info", "brightness_by_hand", [new.entity_id], pct=round(b / 255 * 100))
                 self._hand_set.add(new.entity_id)
                 self._hand_set_at[new.entity_id] = dt_util.utcnow()
+                self._mark_dusk_hand([new.entity_id])
             self._maybe_learn_brightness(new.entity_id)
         if not any(
             (s := self.hass.states.get(e)) is not None and s.state == STATE_ON
@@ -1386,13 +1391,16 @@ class RoomControlLight(RoomControlEntity, LightEntity):
     def _dusk_ramp(self) -> None:
         """Schemer without lux control: the bundles on from schemer go up
         step by step as the sun sinks (the sun entity updates its elevation)."""
-        if self._manual or self._phase() != "dusk":
+        if self._phase() != "dusk":
+            self._dusk_hand.clear()  # schemer over: a new schemer ramps again
+            return
+        if self._manual:
             return
         self._expire_hand_set()
         lux = set(self._lux_lamps_now())
         lamps = [
             e for e in self._evening_lamps()
-            if e not in lux and self._dusk_bundle(e) and e not in self._hand_set
+            if e not in lux and self._dusk_bundle(e) and e not in self._hand_set and e not in self._dusk_hand
             and (st := self.hass.states.get(e)) is not None and st.state == STATE_ON
         ]
         levels = self._phase_levels(lamps)
@@ -1407,6 +1415,20 @@ class RoomControlLight(RoomControlEntity, LightEntity):
             self._dbg("adjust", "dusk", list(changed), pct=max(changed.values()))
             self.hass.async_create_task(self._async_call("turn_on", lamps=list(changed), levels=changed))
 
+    def _mark_dusk_hand(self, lamps: list[str]) -> None:
+        """Brightness set by hand during schemer: the ramp skips these lamps
+        for the rest of this schemer (not only HAND_SET_MINUTES)."""
+        if self._phase() == "dusk":
+            self._dusk_hand |= set(lamps)
+
+    def _on_pct(self, lamp: str) -> int | None:
+        """Brightness % of a lamp that is on (None: off or unknown)."""
+        st = self.hass.states.get(lamp)
+        if st is None or st.state != STATE_ON:
+            return None
+        have = st.attributes.get(ATTR_BRIGHTNESS)
+        return round(have * 100 / 255) if isinstance(have, (int, float)) else None
+
     def _normal_pct(self, lamp: str) -> int:
         """The bundle's own level: its fixed level, its standard brightness, else 100%."""
         return self._fixed_levels().get(lamp) or self._default_pct_for(lamp) or 100
@@ -1415,17 +1437,22 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         """The level a schemer slot works up to: the bundle's own level."""
         return self._normal_pct(lamp)
 
-    def _phase_levels(self, lamps: list[str]) -> dict[str, int]:
+    def _phase_levels(self, lamps: list[str], keep_on: bool = True) -> dict[str, int]:
         """Brightness for bundles on from schemer (no lux control): from 0%
         when schemer starts slowly up to the slot's dim level at sunset, along
-        with the sun; once it is dark their own level."""
+        with the sun; once it is dark their own level. A lamp that is on
+        already never goes down for the ramp (`keep_on`): it keeps its
+        brightness until the ramp passes it."""
         phase = self._phase()
         out: dict[str, int] = {}
         for e in lamps:
             if not self._dusk_bundle(e):
                 continue
             if phase == "dusk":
-                out[e] = max(1, round(self._dusk_target(e) * self._dusk_progress()))
+                pct = max(1, round(self._dusk_target(e) * self._dusk_progress()))
+                if keep_on and (have := self._on_pct(e)) is not None:
+                    pct = max(pct, have)
+                out[e] = pct
             elif phase == "dark":
                 out[e] = self._normal_pct(e)
         return out
@@ -2983,6 +3010,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         self._hand_set |= set(lamps)
         for e in lamps:
             self._hand_set_at[e] = now
+        self._mark_dusk_hand(lamps)
         colour = set(self._daylight_members())
         groups: dict[tuple[tuple[str, Any], ...], list[str]] = {}
         for e in lamps:
@@ -3001,12 +3029,13 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         on go back to the level RoomControl wants now."""
         lamps = [e for e in (lamps or self._members) if e in self._members]
         self._hand_set -= set(lamps)
+        self._dusk_hand -= set(lamps)
         for e in lamps:
             self._hand_set_at.pop(e, None)
         on = [e for e in lamps if self._is_on(e)]
         if on and not self._manual:
             lux = set(self._lux_lamps_now())
-            levels = self._phase_levels([e for e in on if e not in lux])
+            levels = self._phase_levels([e for e in on if e not in lux], keep_on=False)
             fixed = self._fixed_levels()
             for e in on:
                 if e in lux or e in levels:
