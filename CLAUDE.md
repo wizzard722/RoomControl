@@ -161,6 +161,14 @@ follows these rules; when a rule's state changes, update the tier ADR and
   edges, x, y}. Indeling draws it on every floor (`_hsSvg`, card `_hsCard`,
   40 px = 1 m); screens use `side` (front/back/left/right) via `house_front`,
   panel `_scrSide`/`hsFace`. Outside NL the screens keep their own `facing`.
+- **Energy history** (`energy_history.py`, Dec 2026, 5.11.0): energy_meter
+  days older than KEEP_DAYS (400) move as compact totals (`compact()`) to
+  store `roomcontrol.energy_history` (src "rc"), kept `energy.bill.keep_years`
+  years (default 10, 0 = always); days RoomControl has nothing for are filled
+  once from HA long-term statistics (src "ha": grid/solar, cost from the
+  dashboard's cost stats or the contract), button + WS
+  `roomcontrol/energy_history_fill`. Read with `EnergyMeter.day()` /
+  `day_keys()` (bill, usage); panel card `bill_hist` (`_renderBillHist`, `bh.*`).
 - **Working agreement:** for a new request or problem, first give an
   analysis (what happens, where in the code) and a proposal (with options
   and a recommendation); build only after the user says so ("bouw").

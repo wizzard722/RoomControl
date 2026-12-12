@@ -144,8 +144,12 @@ class EnergyMeter:
         self._idle_flag: dict[str, bool] = {}
         self._part_on: dict[str, bool] = {}
         self._filled_day: str | None = None
+        from .energy_history import EnergyHistory  # noqa: PLC0415
+
+        self.history = EnergyHistory(hass)
 
     async def async_load(self) -> None:
+        await self.history.async_load()
         data = await self._store.async_load() or {}
         self.days = {k: v for k, v in (data.get("days") or {}).items() if isinstance(v, dict)}
         self.totals = {k: float(v) for k, v in (data.get("totals") or {}).items() if isinstance(v, (int, float))}
@@ -165,12 +169,21 @@ class EnergyMeter:
         from .energy import SIGNAL_ENERGY  # noqa: PLC0415
 
         self._unsub = async_dispatcher_connect(self.hass, SIGNAL_ENERGY, self._on_energy)
+        self.history.start(lambda: set(self.days))
 
     @callback
     def shutdown(self) -> None:
+        self.history.shutdown()
         if self._unsub:
             self._unsub()
             self._unsub = None
+
+    def day(self, key: str) -> dict[str, Any] | None:
+        """A day's totals: measured in detail (KEEP_DAYS), else from the history."""
+        return self.days.get(key) or self.history.days.get(key)
+
+    def day_keys(self) -> list[str]:
+        return sorted(set(self.days) | set(self.history.days))
 
     def restore_device_total(self, key: str, value: float) -> None:
         """An estimated meter's sensor restored this value after a restart: the
@@ -265,7 +278,9 @@ class EnergyMeter:
             night["n"] = n + 1
         if local.minute == 0 and local.second < 31:
             cutoff = (local - timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%d")
-            self.days = {k: v for k, v in self.days.items() if k >= cutoff}
+            for k in [k for k in self.days if k < cutoff]:
+                self.history.put(k, self.days.pop(k))  # its totals are kept for years
+            self.history.prune(local.date())
             ncut = (local - timedelta(days=NIGHTS_KEPT)).strftime("%Y-%m-%d")
             self.nights = {k: v for k, v in self.nights.items() if k >= ncut}
             pcut = (local - timedelta(days=PARTS_DAYS)).strftime("%Y-%m-%d")
@@ -889,19 +904,20 @@ class EnergyMeter:
         rows = []
         for d in range(1, days_in + 1):
             key = f"{month}-{d:02d}"
-            day = self.days.get(key) or {}
+            day = self.day(key) or {}
             elec = None if "cost_in" not in day else round(day.get("cost_in", 0.0) - day.get("earn_out", 0.0), 3)
             m3 = gas.get(key)
             rows.append({"day": d, "elec": elec, "kwh_in": round(day.get("grid_in", 0.0), 2) if day else None,
                          "kwh_out": round(day.get("grid_out", 0.0), 2) if day else None,
                          "gas_m3": m3, "gas": None if m3 is None or gas_price is None else round(m3 * gas_price, 3),
-                         "fixed": round(fixed / days_in, 3), "future": current and d > upto})
+                         "fixed": round(fixed / days_in, 3), "future": current and d > upto,
+                         "ha": day.get("src") == "ha"})
         past = [r for r in rows if not r["future"]]
         elec_so_far = round(sum(r["elec"] or 0.0 for r in past), 2)
         gas_so_far = round(sum(r["gas"] or 0.0 for r in past), 2) if gas_price is not None and has_gas else None
         fixed_so_far = round(fixed / days_in * upto, 2)
         total = round(elec_so_far + (gas_so_far or 0.0) + fixed_so_far, 2)
-        measured = [k for k, v in sorted(self.days.items()) if "cost_in" in v]
+        measured = [k for k in self.day_keys() if "cost_in" in (self.day(k) or {})]
         out: dict[str, Any] = {
             "month": month, "current": current, "days": days_in, "upto": upto, "rows": rows,
             "elec": elec_so_far, "gas": gas_so_far, "fixed": fixed_so_far, "total": total,
@@ -909,7 +925,9 @@ class EnergyMeter:
             "gas_m3": round(sum(r["gas_m3"] or 0 for r in past), 2) if has_gas else None,
             "has_gas": has_gas, "gas_price": gas_price, "termijn": termijn, "fixed_month": fixed,
             "since": measured[0] if measured else None,
-            "months": sorted({k[:7] for k in self.days} | {this_month}),
+            "months": sorted({k[:7] for k in self.day_keys()} | {this_month}),
+            "ha_days": sum(1 for r in past if r["ha"]),
+            "history": self.history.status(),
         }
         out.update(self._bill_breakdown(month, [int(r["day"] or 0) for r in past]))
         if current:
@@ -938,7 +956,7 @@ class EnergyMeter:
         house = [0.0, 0.0]
         cost_in = earn_out = 0.0
         for d in days:
-            day = self.days.get(f"{month}-{d:02d}") or {}
+            day = self.day(f"{month}-{d:02d}") or {}
             cost_in += day.get("cost_in", 0.0)
             earn_out += day.get("earn_out", 0.0)
             hk, hc = day.get("house", 0.0), day.get("house_cost")
@@ -962,7 +980,7 @@ class EnergyMeter:
         year, mon = (int(x) for x in month.split("-"))
         prev = f"{year - 1}-12" if mon == 1 else f"{year}-{mon - 1:02d}"
         upto = max(days) if days else 0
-        pdays = [self.days[k] for k in (f"{prev}-{d:02d}" for d in range(1, upto + 1)) if "cost_in" in self.days.get(k, {})]
+        pdays = [x for k in (f"{prev}-{d:02d}" for d in range(1, upto + 1)) if "cost_in" in (x := self.day(k) or {})]
         return {
             "cost_in": round(cost_in, 2), "earn_out": round(earn_out, 2),
             "house_kwh": round(house[0], 1), "house_cost": round(house[1], 2),
@@ -1034,7 +1052,7 @@ class EnergyMeter:
             out: dict[str, Any] = {"house": 0.0, "cost": 0.0, "car": 0.0, "car_cost": 0.0, "rest": 0.0, "rest_cost": 0.0,
                                    "rooms": {}, "parts": {}, "names": {}, "measured": 0, "parts_days": 0}
             for k in keys:
-                day = self.days.get(k)
+                day = self.day(k)
                 if not day:
                     continue
                 out["measured"] += 1
@@ -1092,7 +1110,7 @@ class EnergyMeter:
                      "prev": r2(before["rest"]) if before["measured"] else None} if now["rest"] >= 0.01 else None,
             "rooms": rooms, "devices": parts_ok,
             "base": self.base_load(),
-            "first": min(self.days) if self.days else None,
+            "first": next(iter(self.day_keys()), None),
             "heat": self.heat(today),
         }
         price = None

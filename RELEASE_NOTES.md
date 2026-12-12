@@ -1,5 +1,13 @@
 # Release notes
 
+## 5.11.0 – Energy history kept for years
+
+### Energy costs per day kept for years
+
+- RoomControl keeps every day in detail for 400 days; after that its day totals (kWh and € bought and returned, solar, house, car, not assigned and per room) now move to a separate history store instead of being deleted. Kept for 10 years by default; choose 2, 5, 10 or 20 years or always under Energy → Costs → Keep history.
+- Days from before RoomControl counted are filled in once from Home Assistant's long-term statistics (Energy dashboard: grid in and out, solar), with their cost from the Energy dashboard's own cost or else from your energy contract (hourly price sensor statistics or the fixed price). These days are marked as coming from Home Assistant and have no split per room. A button fills in again.
+- The Costs tab's months and the Usage tab's years read the history too, so older months and last year's totals stay available.
+
 ## 5.10.1 – Dusk keeps the light on
 
 ### Dusk time slot keeps lamps that are already on

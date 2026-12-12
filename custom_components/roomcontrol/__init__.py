@@ -223,6 +223,7 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     websocket_api.async_register_command(hass, ws_heating)
     websocket_api.async_register_command(hass, ws_energy_bill)
     websocket_api.async_register_command(hass, ws_energy_usage)
+    websocket_api.async_register_command(hass, ws_energy_history_fill)
     websocket_api.async_register_command(hass, ws_energy_coach)
     websocket_api.async_register_command(hass, ws_departure)
     websocket_api.async_register_command(hass, ws_weekly)
@@ -1244,6 +1245,22 @@ async def ws_energy_bill(
     """Energy → Rekening: a month so far, the forecast and the advance payment."""
     meter = _data(hass).get("meter")
     connection.send_result(msg["id"], await meter.async_bill(msg.get("month")) if meter is not None else {})
+
+
+@websocket_command({vol.Required("type"): f"{DOMAIN}/energy_history_fill"})
+@async_response
+async def ws_energy_history_fill(
+    hass: HomeAssistant,
+    connection: ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Energy → Kosten: fill the days RoomControl has nothing for again from
+    Home Assistant's statistics (days filled before are replaced)."""
+    meter = _data(hass).get("meter")
+    if meter is None:
+        connection.send_result(msg["id"], {})
+        return
+    connection.send_result(msg["id"], await meter.history.async_fill(set(meter.days), force=True))
 
 
 @websocket_command(
