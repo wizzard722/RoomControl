@@ -1,5 +1,11 @@
 # Release notes
 
+## 5.11.4 – Room tile folds out
+
+### Home page: the room tile folds from four devices
+
+- An opened room tile with exactly four devices drawing power still listed all four, so the fold-out line from 5.11.3 never showed. From four devices on, the tile shows the three biggest and a line "1 other device" (or "N other devices") with their power, which folds out on a tap.
+
 ## 5.11.3 – All devices in the room tile
 
 ### Home page: every metered device in an opened room tile
