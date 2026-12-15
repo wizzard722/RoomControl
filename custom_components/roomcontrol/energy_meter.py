@@ -41,7 +41,8 @@ Energy → Overzicht 2: per day also
   minus car) per hour, for unusual.py;
 - "parts": per room part ("<area>|<key>": a light bundle, switch or meter)
   kWh, minutes on (>= 1 W) and how often it went on ("n").
-"parts" and "filled" are kept PARTS_DAYS days, "hours" HOURS_DAYS days
+"phase": kWh per phase per hour (phases.py, Energy → Fasen).
+"parts", "filled" and "phase" are kept PARTS_DAYS days, "hours" HOURS_DAYS days
 (Energy → Verbruik shows them as a week heatmap).
 coach() turns a week of that into tips (with what they bring per week and,
 where RoomControl can, a setting to apply), what went well and the cost per
@@ -60,6 +61,7 @@ from homeassistant.util import dt as dt_util
 
 from .data import rc_data
 from .const import DOMAIN
+from .phases import add as phase_add, view as phase_view
 
 SIGNAL_METER = f"{DOMAIN}_energy_meter"
 IDLE_MIN = 60
@@ -263,6 +265,7 @@ class EnergyMeter:
         self._per_part(day, rooms, hours, buy)
         self._per_outdoor(day, hours, buy, status)
         self._per_device(status, hours)
+        phase_add(day, status, local.hour, hours, now)
         if NIGHT[0] <= local.hour < NIGHT[1] and house_w is not None:
             night = self.nights.setdefault(local.strftime("%Y-%m-%d"), {"n": 0, "house": 0.0, "parts": {}, "names": {}})
             n = night["n"]
@@ -287,7 +290,7 @@ class EnergyMeter:
             hcut = (local - timedelta(days=HOURS_DAYS)).strftime("%Y-%m-%d")
             for k, v in self.days.items():
                 if k < pcut:
-                    for x in ("parts", "filled"):
+                    for x in ("parts", "filled", "phase"):
                         v.pop(x, None)
                 if k < hcut:
                     v.pop("hours", None)
@@ -786,6 +789,14 @@ class EnergyMeter:
         known_w = sum(float(p["watts"]) for p in known)
         return {"watts": round(house, 1), "nights": len(nights), "parts": known[:8],
                 "unassigned": round(max(0.0, house - known_w), 1)}
+
+    def phases(self) -> dict[str, Any]:
+        """Energy → Fasen: per phase now and per hour today (phases.py)."""
+        energy = rc_data(self.hass).get("energy")
+        status = (getattr(energy, "last_status", None) or (energy.status() if energy else {})) or {}
+        now = dt_util.as_local(dt_util.utcnow())
+        today = self.days.get(now.strftime("%Y-%m-%d")) or {}
+        return phase_view(status, today, float(_cfg(self.hass).get("fuse_a") or DEFAULT_FUSE), now)
 
     def overview(self) -> dict[str, Any]:
         from .tariff import buy_now  # noqa: PLC0415

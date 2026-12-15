@@ -223,6 +223,7 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     websocket_api.async_register_command(hass, ws_heating)
     websocket_api.async_register_command(hass, ws_energy_bill)
     websocket_api.async_register_command(hass, ws_energy_usage)
+    websocket_api.async_register_command(hass, ws_energy_phases)
     websocket_api.async_register_command(hass, ws_energy_history_fill)
     websocket_api.async_register_command(hass, ws_energy_coach)
     websocket_api.async_register_command(hass, ws_departure)
@@ -1231,6 +1232,18 @@ async def ws_energy_usage(
     """Energy → Verbruik: a period per room and device, against the period before."""
     meter = _data(hass).get("meter")
     connection.send_result(msg["id"], meter.usage(msg["period"], msg["offset"]) if meter is not None else {})
+
+
+@websocket_command({vol.Required("type"): f"{DOMAIN}/energy_phases"})
+@async_response
+async def ws_energy_phases(
+    hass: HomeAssistant,
+    connection: ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Energy → Fasen: the use per phase now and per hour today."""
+    meter = _data(hass).get("meter")
+    connection.send_result(msg["id"], meter.phases() if meter is not None else {})
 
 
 @websocket_command(

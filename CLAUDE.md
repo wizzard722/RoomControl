@@ -192,6 +192,14 @@ follows these rules; when a rule's state changes, update the tier ADR and
   dashboard's cost stats or the contract), button + WS
   `roomcontrol/energy_history_fill`. Read with `EnergyMeter.day()` /
   `day_keys()` (bill, usage); panel card `bill_hist` (`_renderBillHist`, `bh.*`).
+- **Phases tab** (`phases.py`, Dec 2026, mockup E on
+  https://claude.ai/artifact/Y99nYxdSPdpKvuWGy9n2v2): Energy tab `phases`
+  (only with 3 phases); energy_meter day "phase" {L1: total/rest/items
+  per hour, peak_w}, kept PARTS_DAYS; `EnergyMeter.phases()` → WS
+  `roomcontrol/energy_phases`; panel `_renderEnPh` (group per room / floor /
+  device, `_phM`), styles `.fz-*`, texts `fz.*`. Devices count on their
+  room's phase; "ac" parts on the outdoor unit's phase, the car on the
+  charger's phase.
 - **Working agreement:** for a new request or problem, first give an
   analysis (what happens, where in the code) and a proposal (with options
   and a recommendation); build only after the user says so ("bouw").

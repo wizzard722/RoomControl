@@ -59,6 +59,7 @@ COMMANDS: list[tuple[str, dict[str, Any]]] = [
     ("energy_overview2", {}),
     ("energy_usage", {}),
     ("energy_usage", {"period": "month", "offset": 1}),
+    ("energy_phases", {}),
     ("energy_bill", {}),
     ("energy_bill", {"month": "2026-11"}),
     ("energy_history_fill", {}),
