@@ -827,7 +827,7 @@ class EnergyMeter:
         for area, r in rooms.items():
             parts = sorted([p for p in r.get("parts") or [] if (p.get("watts") or 0) >= 1], key=lambda p: -(p.get("watts") or 0))
             room_rows.append({"area": area, "watts": r.get("watts") or 0.0,
-                              "top": [{"name": p.get("name") or p["key"], "watts": p["watts"]} for p in parts[:3]],
+                              "top": [{"name": p.get("name") or p["key"], "watts": p["watts"]} for p in parts],
                               "kwh": round((today.get("rooms") or {}).get(area, 0.0), 2),
                               "cost": round((today.get("rooms_cost") or {}).get(area, 0.0), 2) if today.get("rooms_cost") else None})
         room_rows.sort(key=lambda r: (-r["watts"], -r["kwh"]))

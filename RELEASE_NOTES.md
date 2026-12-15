@@ -1,5 +1,11 @@
 # Release notes
 
+## 5.11.3 – All devices in the room tile
+
+### Home page: every metered device in an opened room tile
+
+- An opened room tile on the home page listed only the three biggest devices with their power, so a room with more metered switches (e.g. a cupboard with five) seemed to miss some and the watts did not add up. The tile now shows the three biggest and a line "N other devices" with their power together; tap it to fold out the rest.
+
 ## 5.11.2 – Solar is not a room's use
 
 ### Air conditioner estimate no longer eaten by solar inverters

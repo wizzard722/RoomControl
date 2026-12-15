@@ -66,6 +66,14 @@ async def main():
     check("home: car soc (estimate) · kwh · plugged · full", (car["soc"], car["kwh"], car["plugged"], car["full_at"]), (45.5, 4.0, True, "2026-11-25T18:00:00+01:00"))
     E.last_status = status(3500)
     check("rooms sorted, top parts", (ov["rooms"][0]["area"], ov["rooms"][0]["top"][0]["name"], ov["rooms"][0]["kwh"]), ("keuken", "Oven", 2.4))
+    # home tile: every metered part comes along (not only the top 3), biggest first
+    E.last_status = {**status(3500), "rooms": {"kast": {"phase": "L1", "watts": 142, "parts": [
+        {"key": f"switch:switch.s{i}", "kind": "switch", "name": n, "watts": w}
+        for i, (n, w) in enumerate([("Diepvries", 9), ("UDM Pro", 21), ("Switch", 47), ("HA", 6), ("Truenas", 59), ("Uit", 0)])]}}}
+    with patch.object(EM.dt_util, "utcnow", return_value=t + timedelta(minutes=61)):
+        kast = m.overview()["rooms"][0]
+    check("all parts on (5 of 6), biggest first", [p["name"] for p in kast["top"]], ["Truenas", "Switch", "UDM Pro", "Diepvries", "HA"])
+    E.last_status = status(3500)
     check("base month €", ov["base"]["month"], round(150 / 1000 * 24 * 30 * 0.30, 2))
     check("today keys", sorted(ov["today"]), ["cost_in", "earn_out", "grid_in", "grid_out", "house", "house_cost", "solar", "unassigned"])
     await hass.async_stop(); print("ALL PASS" if ok else "SOME FAILED")
