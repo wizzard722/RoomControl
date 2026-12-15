@@ -98,6 +98,15 @@
       "e.show_chips": "Show status chips",
       "e.show_bundles": "Show light bundles",
       "e.show_actions": "Show Dim · Take over · All off",
+      "e.show_energy": "Show power and devices",
+      "rt.light": "light {v}",
+      "rt.light_off": "off",
+      "rt.door_open": "{name} open",
+      "rt.doors_open": "{n} doors / windows open",
+      "rt.smoke": "Smoke!",
+      "rt.others": "{n} other devices",
+      "rt.others_one": "1 other device",
+      "rt.today": "Today {kwh} kWh",
       "e.areas": "Rooms (empty: all)",
       "e.only_on": "Only light bundles that are on",
       "e.title": "Title (optional)",
@@ -614,6 +623,15 @@
       "e.show_chips": "Statuschips tonen",
       "e.show_bundles": "Lichtbundels tonen",
       "e.show_actions": "Dim · Overnemen · Alles uit tonen",
+      "e.show_energy": "Vermogen en apparaten tonen",
+      "rt.light": "licht {v}",
+      "rt.light_off": "uit",
+      "rt.door_open": "{name} open",
+      "rt.doors_open": "{n} deuren / ramen open",
+      "rt.smoke": "Rook!",
+      "rt.others": "{n} andere apparaten",
+      "rt.others_one": "1 ander apparaat",
+      "rt.today": "Vandaag {kwh} kWh",
       "e.areas": "Ruimten (leeg: alle)",
       "e.only_on": "Alleen lichtbundels die aan zijn",
       "e.title": "Titel (optioneel)",
@@ -1181,6 +1199,16 @@
     .bt.sm .big { font-size: 15px; }
     .bt.sm.drag .state { display: none; }
     .grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; }
+    /* room card = the panel's room tile */
+    .rt-bar { display: block; height: 4px; border-radius: 2px; background: var(--secondary-background-color, #eee); overflow: hidden; margin-top: -4px; }
+    .rt-bar i { display: block; height: 100%; background: var(--rc-on); }
+    .rt-dl { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+    .rt-d, .rt-more { display: flex; gap: 8px; align-items: center; }
+    .rt-d span, .rt-more span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .rt-d b, .rt-more b { font-weight: 400; color: var(--secondary-text-color); white-space: nowrap; }
+    .rt-more { all: unset; display: flex; gap: 8px; align-items: center; min-height: 44px; margin: -6px 0; cursor: pointer; color: var(--secondary-text-color); }
+    .rt-more span { display: flex; align-items: center; gap: 2px; --mdc-icon-size: 18px; }
+    .rt-rest { display: flex; flex-direction: column; gap: 2px; padding-left: 10px; border-left: 2px solid var(--divider-color, #e0e0e0); }
   `;
 
   // ---------------------------------------------------------------- base
@@ -1385,7 +1413,7 @@
   // ---------------------------------------------------------------- 2 room
   class RoomCard extends RcCard {
     static get cardType() { return "room"; }
-    static defaults() { return { area: "", show_chips: true, show_bundles: true, show_actions: true }; }
+    static defaults() { return { area: "", show_chips: true, show_bundles: true, show_actions: true, show_energy: true }; }
     static async getStubConfig(hass) {
       try {
         const room = rcRooms(hass, await getRc(hass))[0];
@@ -1399,16 +1427,35 @@
       if (!c.area) return `<ha-card><div class="msg">${esc(t(h, "choose_room"))}</div></ha-card>`;
       const room = findRoom(this._rc, c.area);
       if (!room) return `<ha-card><div class="msg">${esc(t(h, "not_found", { what: c.area }))}</div></ha-card>`;
+      // Built like the panel's room tile (Ruimtetegel): "light 69%", motion,
+      // doors / smoke, power now, top 3 devices + "N other devices" that folds
+      // out, today's kWh, then the light bundles and Dim · Take over · All off.
       const light = roomLight(h, room.area_id);
       const a = light?.attributes ?? {};
       const groups = room.groups ?? [];
       const nOn = groups.filter((g) => bundleLevel(h, g).on).length;
-      const lightOn = light?.state === "on" || nOn > 0;
+      const lamps = (room.lights ?? []).map((l) => h.states[l?.entity_id ?? l]).filter(Boolean);
+      const lit = lamps.filter((s) => s.state === "on");
+      const lightOn = light?.state === "on" || lit.length > 0 || nOn > 0;
+      const br = lit.map((s) => Number(s.attributes.brightness)).filter((v) => !isNaN(v));
+      const pct = br.length ? Math.max(1, Math.round(br.reduce((x, v) => x + v, 0) / br.length / 255 * 100)) : null;
       const motion = motionSensor(h, room.area_id);
-      let status = "";
-      if (motion?.state === "on") status = t(h, "motion");
-      else if (motion?.attributes.last_motion) status = t(h, "motion_ago", { ago: ago(h, motion.attributes.last_motion) });
-      else if (motion) status = t(h, "no_motion");
+      const lv = t(h, "rt.light", { v: lightOn ? (pct != null ? `${pct}%` : t(h, "on")) : t(h, "rt.light_off") });
+      let mtxt = "";
+      if (motion?.state === "on") mtxt = t(h, "motion");
+      else if (motion?.attributes.last_motion) mtxt = t(h, "motion_ago", { ago: ago(h, motion.attributes.last_motion) });
+      const doors = (room.door_sensors ?? []).filter((id) => h.states[id]?.state === "on");
+      const entArea = (id) => { const e = h.entities?.[id]; return e?.area_id || (e?.device_id ? h.devices?.[e.device_id]?.area_id : null) || null; };
+      const smoke = (this._rc?.settings?.smoke_detectors ?? []).some((id) => h.states[id]?.state === "on" && entArea(id) === room.area_id);
+      const alerts = [smoke ? t(h, "rt.smoke") : "", doors.length === 1 ? t(h, "rt.door_open", { name: friendly(h, doors[0]) }) : doors.length ? t(h, "rt.doors_open", { n: doors.length }) : ""].filter(Boolean);
+      let x = null;
+      if (c.show_energy) {
+        fetchShared(h, ...SRC.o2).then((v) => { if (this._o2 !== v) { this._o2 = v; this._dirty(); } }).catch(() => {});
+        if (this._o2?.configured) x = (this._o2.rooms ?? []).find((r) => r.area === room.area_id) ?? null;
+      }
+      const tops = x?.top ?? [];
+      const many = tops.length > 3, rest = many ? tops.slice(3) : [], ro = !!this._restOpen && many;
+      const dl = (q) => `<div class="rt-d"><span>${esc(q.name)}</span><b>${esc(watts(h, q.watts))}</b></div>`;
       const chips = [];
       if (c.show_chips) {
         const lux = (room.lux_sensors ?? (room.lux_sensor ? [room.lux_sensor] : [])).filter(Boolean)[0];
@@ -1424,14 +1471,17 @@
       const manual = a.manual_until && new Date(a.manual_until) > new Date();
       return `<ha-card>
         <div class="head">
-          <button class="head-btn" data-open aria-label="${esc(areaName(h, room.area_id))}">
+          <button class="head-btn" data-open aria-label="${esc([areaName(h, room.area_id), lv, x && x.watts >= 1 ? watts(h, x.watts) : ""].filter(Boolean).join(" · "))}">
             <span class="ico ${lightOn ? "on" : ""}"><ha-icon icon="${esc(h.areas?.[room.area_id]?.icon || "mdi:home-outline")}"></ha-icon></span>
-            <span class="grow"><span class="title" style="display:block">${esc(areaName(h, room.area_id))}</span><span class="sub" style="${motion?.state === "on" ? "color:var(--info-color, #039be5);font-weight:500" : ""}">${esc(status)}</span></span>
+            <span class="grow"><span class="title" style="display:block">${esc(areaName(h, room.area_id))}</span><span class="sub">${esc(lv)}${mtxt ? ` · <span style="${motion?.state === "on" ? "color:var(--info-color, #039be5);font-weight:500" : ""}">${esc(mtxt)}</span>` : ""}${alerts.length ? ` · <span style="color:var(--warning-color, #ffa600);font-weight:500">${esc(alerts.join(" · "))}</span>` : ""}</span></span>
           </button>
-          ${groups.length ? `<span class="chip ${nOn ? "on" : ""}">${esc(nOn ? t(h, "n_on", { n: nOn }) : t(h, "off"))}</span>` : ""}
+          ${x && x.watts >= 1 ? `<span class="muted" style="white-space:nowrap">${esc(watts(h, x.watts))}</span>` : groups.length ? `<span class="chip ${nOn ? "on" : ""}">${esc(nOn ? t(h, "n_on", { n: nOn }) : t(h, "off"))}</span>` : ""}
         </div>
+        ${lightOn ? `<span class="rt-bar" aria-hidden="true"><i style="width:${Math.max(2, pct ?? 100)}%"></i></span>` : ""}
         ${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}
         ${c.show_bundles && groups.length ? `<div class="grid2">${groups.map((g) => tileHTML(h, room, g, { small: true })).join("")}</div>` : ""}
+        ${tops.length ? `<div class="rt-dl">${(many ? tops.slice(0, 3) : tops).map(dl).join("")}${many ? `<button class="rt-more" data-rest aria-expanded="${ro}"><span>${esc(rest.length === 1 ? t(h, "rt.others_one") : t(h, "rt.others", { n: rest.length }))}<ha-icon icon="${ro ? "mdi:chevron-up" : "mdi:chevron-down"}"></ha-icon></span><b>${esc(watts(h, rest.reduce((s2, q) => s2 + (q.watts ?? 0), 0)))}</b></button>${ro ? `<div class="rt-rest">${rest.map(dl).join("")}</div>` : ""}` : ""}</div>` : ""}
+        ${x && x.kwh ? `<div class="muted">${esc(t(h, "rt.today", { kwh: nf(h, x.kwh, 1) }))}${x.cost != null ? ` · ${esc(eur(h, x.cost))}` : ""}</div>` : ""}
         ${c.show_actions && light ? `<div class="btns">
           <button class="btn" data-act="dim" aria-pressed="${a.dimmed === true}">${esc(t(h, "dim"))}</button>
           <button class="btn" data-act="manual" aria-pressed="${!!manual}">${esc(manual ? t(h, "back_auto") : t(h, "take_over"))}</button>
@@ -1443,6 +1493,7 @@
       bindTiles(this);
       const h = this._hass, area = this._config.area;
       this.shadowRoot.querySelector("[data-open]")?.addEventListener("click", () => openRoom(area));
+      this.shadowRoot.querySelector("[data-rest]")?.addEventListener("click", () => { this._restOpen = !this._restOpen; this._dirty(); });
       this.shadowRoot.querySelectorAll("[data-act]").forEach((b) => b.addEventListener("click", () => {
         const light = roomLight(this._hass, area);
         const a = light?.attributes ?? {};
@@ -1659,7 +1710,13 @@
     alarm: [`${DOMAIN}/alarm_status`, 30000],
   };
   const nf = (hass, v, d = 1) => Number(v ?? 0).toLocaleString(lang(hass), { minimumFractionDigits: d, maximumFractionDigits: d });
-  const watts = (hass, w) => w == null ? "—" : Math.abs(w) >= 1000 ? `${nf(hass, w / 1000, 1)} kW` : `${Math.round(w)} W`;
+  const watts = (hass, w) => {
+    if (w == null || isNaN(w)) return "—";
+    const a = Math.abs(w), l = lang(hass);
+    if (a >= 999.5) return `${(w / 1000).toLocaleString(l, { maximumFractionDigits: 1 })} kW`;
+    if (a < 10 && w !== 0) return `${(Math.round(w * 10) / 10).toLocaleString(l, { maximumFractionDigits: 1 })} W`;
+    return `${Math.round(w)} W`;
+  };
   const eur = (hass, v) => v == null ? "—" : Number(v).toLocaleString(lang(hass), { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const ct = (hass, v) => v == null ? "—" : `${eur(hass, v).replace(/\s/g, " ")}`;
   const hm = (hass, d) => new Date(d).toLocaleTimeString(lang(hass), { hour: "2-digit", minute: "2-digit" });
@@ -2664,6 +2721,7 @@
             { name: "show_chips", selector: { boolean: {} } },
             { name: "show_bundles", selector: { boolean: {} } },
             { name: "show_actions", selector: { boolean: {} } },
+            { name: "show_energy", selector: { boolean: {} } },
           ];
         case "bundles":
           return [

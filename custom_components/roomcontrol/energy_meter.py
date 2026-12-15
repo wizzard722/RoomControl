@@ -574,7 +574,7 @@ class EnergyMeter:
         # devices", so the lines (with "not assigned") add up to the house.
         rest = live[LIVE_MAX:]
         return {"hour": now.hour, "minute": now.minute, "hours": hours, "filled": today.get("filled") or [], "live": live[:LIVE_MAX],
-                "live_rest": {"n": len(rest), "watts": round(sum(x["watts"] for x in rest), 1)} if rest else None,
+                "live_rest": {"n": len(rest), "watts": round(sum(x["watts"] for x in rest), 1), "items": rest} if rest else None,
                 "yesterday": {"house": round(ydays.get("house", 0.0), 2) if ydays else None, "house_upto": y_upto},
                 "vs_yesterday": vs_yesterday(today, ydays, now),
                 "parts": parts[:12], "tips": tips[:4]}

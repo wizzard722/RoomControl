@@ -38,7 +38,8 @@ async def main():
     with patch.object(EM.dt_util, "utcnow", return_value=t):
         o = {**m.overview(), **m.overview2()}
     check("six biggest one by one", [x["name"] for x in o["live"]], ["Airco Huiskamer", "Werkplek", "Pergola", "Pergola voeding", "Koelkast", "Spots"])
-    check("the rest in one line (below 1 W and unknown left out)", o["live_rest"], {"n": 2, "watts": 21.0})
+    check("the rest in one line (below 1 W and unknown left out)", {k: o["live_rest"][k] for k in ("n", "watts")}, {"n": 2, "watts": 21.0})
+    check("the rest line carries its devices, to fold out", [x["name"] for x in o["live_rest"]["items"]], ["Hal", "Printer"])
     shown = sum(x["watts"] for x in o["live"]) + o["live_rest"]["watts"] + o["now"]["unassigned_w"]
     check("lines add up to the house", round(shown), o["now"]["house_w"])
     # few devices: no "other devices" line; the car while charging

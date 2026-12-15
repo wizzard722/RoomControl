@@ -66,8 +66,8 @@ The user approved this layout; new screens and settings follow it.
    (`_renderPlanChart`); events `open-room` / `open-view`. The panel's
    compact Linked card is slotted into the left column under Huis nu
    (`slot="links"`, `.hc-main`). With energy on
-   there are no tabs below it any more (`_renderHomeTabs` returns nothing);
-   without energy the panel keeps the room cards.
+   there are no tabs below it any more; without energy the home page is the
+   same `vr-settings` page with the same room tiles (no meter strip, no W).
 7. **Entity pickers**: always Home Assistant's own `ha-entity-picker`
    (helper `Hpk(hass, {value, include, label, onChange, add})`, which
    falls back to a plain `<select>` only when the element isn't loaded).
@@ -86,6 +86,29 @@ The user approved this layout; new screens and settings follow it.
    should). Inner layouts use `@container` queries on the page (e.g. the
    Energy tabs `.ea-ov/.ea-cost/.ea-use`, room `.ov`). Phone width must stay
    as before.
+
+10. **Tiles (Dec 2026)**: a room is shown only through these named
+   tiles (overview: https://claude.ai/artifact/6BnJiDLWbwbrU22GwgdKXK); a new
+   screen picks one instead of making its own variant:
+   - **Ruimtetegel** (room tile): home page, with and without energy
+     (`_renderHomeC` → `tile()`, `.hb-tile`); closed = name, "licht 69%",
+     motion, door/smoke, switch icons, W; opened = switches, `_hbScreens`,
+     `_hbMore`, device list, today kWh · €, `_hbActs` (Dim · Overnemen ·
+     Verbergen), Ruimte openen. Hidden rooms show as tiles under "Verborgen".
+     The dashboard room card (`roomcontrol-cards.js` RoomCard) follows it.
+   - **Lichtbundeltegel** (`.ov-tile.bt` in the room Overview, `tileHTML` in
+     the cards): tap = switch, slide = dim.
+   - **Apparaattegel** (`.ov-tile` for a switch / meter / AC, W badge from 1 W).
+   - **Apparatenlijst** (device list with W): top 3 + "N andere apparaten"
+     (sum W) that folds out to the rest, from 4 devices (Ruimtetegel,
+     dashboard room card; Energie → Nu aan: top 6 + the same fold-out line,
+     `live_rest.items`). Short name lists show "+n".
+   - **Plattegrondvak** (`.lay-room`, FloorplanCard).
+   - **Verbruiksrij** (`.eu-room`, UsageCard).
+   Shared rules: a room is "on" when any of its lamps is on (`ut`), a light
+   that is on never shows 0% (`rcPct`), power always through `rcW`
+   (≥ 999.5 W → kW with 1 decimal, below 10 W one decimal; the cards'
+   `watts` does the same), devices count from 1 W, names from the HA area.
 
 When the user asks for mockups, make them on a Design canvas first (same
 look as above), then build the chosen one in the panel.
