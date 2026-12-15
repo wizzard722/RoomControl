@@ -55,6 +55,7 @@ sensors are often unknown for a while. For STARTUP_HOLD after the start:
 """
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timedelta
 import logging
 from typing import Any
@@ -241,6 +242,53 @@ def room_parts(hass: HomeAssistant, room: dict[str, Any]) -> list[dict[str, Any]
     return out
 
 
+# Integrations of solar inverters and home batteries: their power sensors are
+# production (or storage), never a room's use.
+PRODUCER_PLATFORMS = {
+    "enphase_envoy", "solaredge", "solaredge_local", "sma", "fronius", "growatt_server", "goodwe", "solax",
+    "huawei_solar", "apsystems", "apsystems_ecu_r", "hoymiles_wifi", "opendtu", "solarman", "sunpower",
+    "solis", "foxess", "sungrow", "powerwall", "sonnen", "victron", "omnik_inverter", "solarlog", "zeversolar",
+}
+
+
+def _sensor_ids(value: Any) -> set[str]:
+    """Every "sensor.…" in a (nested) value."""
+    if isinstance(value, str):
+        return {value} if value.startswith("sensor.") else set()
+    if isinstance(value, dict):
+        return {x for v in value.values() for x in _sensor_ids(v)}
+    if isinstance(value, list):
+        return {x for v in value for x in _sensor_ids(v)}
+    return set()
+
+
+@callback
+def not_room_meters(hass: HomeAssistant) -> tuple[set[str], set[str]]:
+    """Sensors and devices that are never a room's meter: the house's own
+    meters and producers. RoomControl's energy settings (phase, produced,
+    solar and battery sensors), the grid, solar and battery sources of Home
+    Assistant's Energy dashboard, the metered outdoor units of the air
+    conditioners (they count in the rooms of their indoor units), the devices
+    of all these and the devices behind them (e.g. the microinverters behind
+    an Envoy), and devices of solar / battery integrations."""
+    cfg = _cfg(hass)
+    sensors = _sensor_ids([cfg.get(k) for k in ("phase_sensors", "produced_sensors", "solar_sensors", "solar_sensor", "battery_sensor")])
+    heating = rc_data(hass).get("settings", {}).get("heating") or {}
+    sensors |= _sensor_ids([u.get("sensor") for u in heating.get("outdoor") or [] if isinstance(u, dict) and u.get("mode") != "phase"])
+    manager = hass.data.get("energy_manager")
+    prefs = getattr(manager, "data", None) if manager is not None and not isinstance(manager, asyncio.Event) else None
+    if isinstance(prefs, dict):
+        sensors |= _sensor_ids([src for src in prefs.get("energy_sources") or []
+                                if isinstance(src, dict) and src.get("type") in ("grid", "solar", "battery")])
+    ent_reg, dev_reg = er.async_get(hass), dr.async_get(hass)
+    devices = {e.device_id for x in sensors if (e := ent_reg.async_get(x)) is not None and e.device_id}
+    for entry in ent_reg.entities.values():
+        if entry.platform in PRODUCER_PLATFORMS and entry.device_id:
+            devices.add(entry.device_id)
+    devices |= {d.id for d in dev_reg.devices.values() if d.via_device_id and d.via_device_id in devices}
+    return sensors, devices
+
+
 _MEASURE_WORDS = {
     "energie", "energy", "vermogen", "power", "verbruik", "consumption", "spanning", "voltage",
     "stroom", "current", "frequentie", "frequency", "totaal", "total", "huidig", "actueel",
@@ -272,7 +320,9 @@ def meter_name(names: list[str], device: str | None = None) -> str:
 def room_meters(hass: HomeAssistant, room: dict[str, Any], parts: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Dummy switches: power (W) and energy (kWh) sensors in the room's area
     that belong to none of its lamps or switches, one per device (e.g. the
-    meter of a washing machine). They count in the room's power.
+    meter of a washing machine). They count in the room's power. Never the
+    house's own meters or producers (not_room_meters: solar inverters, a
+    battery, the grid meter, a metered outdoor unit).
     Room option "power": {"meter:<device id or sensor>": {"hidden": true} |
     {"sensor": W sensor | "none", "energy_sensor": kWh sensor | "none",
     "name": a name of the user's own}}. Without a name of its own the meter is
@@ -329,11 +379,14 @@ def room_meters(hass: HomeAssistant, room: dict[str, Any], parts: list[dict[str,
                 elsewhere.add(conf["sensor"])
                 if (e := ent_reg.async_get(conf["sensor"])) is not None and e.device_id:
                     elsewhere.add(e.device_id)
+    house_sensors, house_devices = not_room_meters(hass)
     for entry in ent_reg.entities.values():
         if entry.domain != "sensor" or entry.disabled_by or entry.platform == DOMAIN:
             continue
         if entry.entity_id in elsewhere or (entry.device_id and entry.device_id in elsewhere):
             continue
+        if entry.entity_id in house_sensors or (entry.device_id and entry.device_id in house_devices):
+            continue  # the house's own meters, solar, a battery, a metered outdoor unit: not a room's use
         device = dev_reg.async_get(entry.device_id) if entry.device_id else None
         if (entry.area_id or (device.area_id if device else None)) != area:
             continue

@@ -75,5 +75,51 @@ async def main():
     rooms[2]["heating"]["devices"] = [c_stud]
     d2 = HT.room_status(hass, zolder.id)["devices"][0]
     check("a unit on an outdoor unit keeps its share", (d2["share_w"], d2.get("metered")), (300.0, None))
+    # an estimated outdoor unit says how it got its number (panel: the sum under the unit)
+    hass.data[DOMAIN]["settings"]["heating"]["outdoor"] = [{"name": "MU3R19", "mode": "phase", "phase": "L3", "max_kw": 1.76, "units": [c_woon]}]
+    st3 = {"three": True, "phases": {"L1": 300.0, "L2": 200.0, "L3": 3500.0}, "car": {},
+           "rooms": {"dak": {"phase": "L3", "watts": 2900.0, "parts": [{"key": "switch:switch.dak", "name": "Dak", "watts": 2900.0}]},
+                     "woon": {"phase": "L1", "watts": 30.0, "parts": []}}}
+    u = HT.outdoor_split(hass, st3)[0]
+    check("estimate: L3 3500 − Dak 2900 = 600 W", u["watts"], 600.0)
+    check("its sum", (u["calc"]["phase_w"], u["calc"]["rooms_w"], u["calc"]["rooms"][0]["area"], u["calc"]["rooms"][0]["top"], u["calc"]["unknown"], u["calc"]["house_cap"]),
+          (3500, 2900, "dak", [{"name": "Dak", "watts": 2900}], 0, None))
+    st3["phases"]["L3"] = 2900.0
+    check("a room on the phase that takes it all: 0 W, and the sum shows why", (HT.outdoor_split(hass, st3)[0]["watts"], HT.outdoor_split(hass, st3)[0]["calc"]["rooms_w"]), (0.0, 2900))
+    st3["rooms"]["dak"]["phase"] = None; st3["phases"]["L3"] = 1100.0
+    cu = HT.outdoor_split(hass, st3)[0]
+    check("a room without a phase: the whole house limits it (shown)", (cu["watts"], cu["calc"]["house_cap"]), (0.0, -1330))
+    check("one phase: a sum as well", HT.outdoor_split(hass, {**st3, "three": False})[0]["calc"] is not None, True)
+    # producers and the house's own meters are never a room's meter (the Envoy and its inverters on "Dak")
+    dak = areg.async_create("Dak")
+    env_entry = ConfigEntry(version=1, minor_version=1, domain="enphase_envoy", title="e", data={}, options={}, source="user", unique_id=None, discovery_keys={}, subentries_data=None)
+    hass.config_entries._entries[env_entry.entry_id] = env_entry
+    envoy = dreg.async_get_or_create(config_entry_id=env_entry.entry_id, identifiers={("enphase_envoy", "1220")}, name="Envoy")
+    dreg.async_update_device(envoy.id, area_id=dak.id)
+    inv = dreg.async_get_or_create(config_entry_id=entry.entry_id, identifiers={("x", "inv1")}, name="Inverter 1", via_device=("enphase_envoy", "1220"))
+    dreg.async_update_device(inv.id, area_id=dak.id)
+    e_env = ereg.async_get_or_create("sensor", "enphase_envoy", "prod", device_id=envoy.id, suggested_object_id="envoy_production").entity_id
+    e_inv = ereg.async_get_or_create("sensor", "other", "inv1", device_id=inv.id, suggested_object_id="inverter_1").entity_id
+    p1 = dreg.async_get_or_create(config_entry_id=entry.entry_id, identifiers={("x", "p1")}, name="P1")
+    dreg.async_update_device(p1.id, area_id=dak.id)
+    e_p1 = ereg.async_get_or_create("sensor", "dsmr", "p1w", device_id=p1.id, suggested_object_id="p1_power").entity_id
+    ereg.async_get_or_create("sensor", "dsmr", "p1kwh", device_id=p1.id, suggested_object_id="p1_energy")
+    plug = dreg.async_get_or_create(config_entry_id=entry.entry_id, identifiers={("x", "mu2")}, name="LG MU2R15")
+    dreg.async_update_device(plug.id, area_id=dak.id)
+    e_plug = ereg.async_get_or_create("sensor", "shelly", "mu2", device_id=plug.id, suggested_object_id="mu2_power").entity_id
+    kast = dreg.async_get_or_create(config_entry_id=entry.entry_id, identifiers={("x", "boiler")}, name="Boiler")
+    dreg.async_update_device(kast.id, area_id=dak.id)
+    e_boil = ereg.async_get_or_create("sensor", "shelly", "boiler", device_id=kast.id, suggested_object_id="boiler_power").entity_id
+    for e, w in ((e_env, 1170), (e_inv, 173), (e_p1, 2500), (e_plug, 2.4), (e_boil, 400)):
+        S(e, str(w), {"unit_of_measurement": "W"})
+    S("sensor.p1_energy", "12345", {"unit_of_measurement": "kWh"})
+    hass.data["energy_manager"] = types.SimpleNamespace(data={"energy_sources": [
+        {"type": "grid", "flow_from": [{"stat_energy_from": "sensor.p1_energy"}], "flow_to": []}]})
+    hass.data[DOMAIN]["settings"]["heating"]["outdoor"] = [{"name": "MU2R15", "sensor": e_plug, "units": []}]
+    from roomcontrol.energy import room_meters, not_room_meters
+    found = [m["sensor"] for m in room_meters(hass, {"area_id": dak.id}, [])]
+    check("Dak: only the boiler is a meter (no Envoy, its inverter, the grid meter or a metered outdoor unit)", found, [e_boil])
+    sens, devs = not_room_meters(hass)
+    check("left out", ({envoy.id, inv.id, p1.id, plug.id} <= devs, e_plug in sens), (True, True))
     await hass.async_stop(); print("ALL PASS" if ok else "SOME FAILED")
 asyncio.run(main())

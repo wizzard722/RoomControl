@@ -339,6 +339,7 @@ def outdoor_split(hass: HomeAssistant, status: dict[str, Any]) -> list[dict[str,
     for i, u in enumerate(units):
         mode = _unit_mode(u)
         run, heating = runs[i]
+        calc: dict[str, Any] | None = None
         ph = (u.get("phase") or "L1") if three else "L1"
         watts: float | None
         if mode == "meter":
@@ -353,9 +354,13 @@ def outdoor_split(hass: HomeAssistant, status: dict[str, Any]) -> list[dict[str,
             else:
                 unk = ctl.unknown_for(ph) if ctl is not None else 0.0
                 est = r - unk
+                cap = None
                 if three and house is not None:
-                    est = min(est, house - sum(on_phase.values()) - car_w - sum(metered.values()) - unk)
+                    cap = house - sum(on_phase.values()) - car_w - sum(metered.values()) - unk
+                    est = min(est, cap)
                 watts = min(max(0.0, est), _num(u.get("max_kw"), DEFAULT_OUTDOOR_KW) * 1000)
+                calc = _calc(rooms, three, ph, phases.get(ph), car_w if car.get("phase", "L1") == ph else 0.0,
+                             metered.get(ph, 0.0), unk, cap if cap is not None and cap < r - unk else None)
         split: dict[str, float] = {}
         weights: dict[str, float] = {}
         if watts and run:
@@ -374,9 +379,28 @@ def outdoor_split(hass: HomeAssistant, status: dict[str, Any]) -> list[dict[str,
                     "unknown": round(ctl.unknown_for(ph)) if ctl is not None and mode == "phase" else None,
                     "watts": None if watts is None else round(watts, 1), "split": split,
                     "units": [c for c in u.get("units") or [] if isinstance(c, str)],
-                    "heating": {c: heating.get(c, False) for c in split},
+                    "heating": {c: heating.get(c, False) for c in split}, "calc": calc,
                     "weights": {c: round(w, 2) for c, w in weights.items()}})
     return out
+
+
+def _calc(rooms: dict[str, Any], three: bool, ph: str, phase_w: float | None, car_w: float, metered_w: float,
+          unknown: float, house_cap: float | None) -> dict[str, Any]:
+    """How an estimated outdoor unit's power was worked out (shown in the
+    panel): the phase, what is taken off it (the rooms on the phase with
+    their biggest parts, the car, metered outdoor units, the unknown use) and
+    the whole house's limit when that was lower."""
+    on: list[dict[str, Any]] = []
+    for area, r in rooms.items():
+        if ((r.get("phase") or "") if three else "L1") != ph or (r.get("watts") or 0.0) < 1:
+            continue
+        top = sorted(({"name": p.get("name") or p.get("key"), "watts": round(p["watts"])}
+                      for p in r.get("parts") or [] if (p.get("watts") or 0.0) >= 20), key=lambda x: -x["watts"])[:2]
+        on.append({"area": area, "watts": round(r["watts"]), "top": top})
+    on.sort(key=lambda x: -x["watts"])
+    return {"phase_w": None if phase_w is None else round(phase_w), "rooms_w": round(sum(x["watts"] for x in on)),
+            "rooms": on, "car_w": round(car_w), "metered_w": round(metered_w), "unknown": round(unknown),
+            "house_cap": None if house_cap is None else round(house_cap)}
 
 
 def gas_equivalent(hass: HomeAssistant, kwh: float, eur: float | None, device: str = "electric",
@@ -805,6 +829,7 @@ def outdoor_now(hass: HomeAssistant) -> list[dict[str, Any]]:
     last = {u["index"]: u for u in ((getattr(energy, "last_status", None) or {}).get("outdoor") or [])} if energy else {}
     return [{**u, "watts": (last.get(i) or {}).get("watts"), "unknown": (last.get(i) or {}).get("unknown"),
              "split": (last.get(i) or {}).get("split") or {}, "weights": (last.get(i) or {}).get("weights") or {},
+             "calc": (last.get(i) or {}).get("calc"),
              "unit": "W", "estimated": _unit_mode(u) == "phase"}
             for i, u in enumerate(outdoor_units(hass))]
 
