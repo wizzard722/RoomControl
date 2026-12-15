@@ -100,3 +100,24 @@ async def test_meter_phases(hass: HomeAssistant, entry, area) -> None:
     assert out["three"] is True and out["fuse_a"] == 35.0 and len(out["phases"]) == 3
     rc_data(hass)["energy"] = None
     assert meter.phases() == {"three": False}
+
+
+def test_first_minutes_after_start() -> None:
+    """Right after counting starts every device has only a few Wh: they still
+    count, in the rows and in the chart, and "since" tells when it began."""
+    day: dict = {}
+    st = {"three": True, "phases": {"L1": 176.0, "L2": None, "L3": None}, "outdoor": [], "car": {},
+          "rooms": {"kast": {"phase": "L1", "watts": 176.0, "parts": [
+              {"key": "meter:a", "kind": "meter", "name": "Server", "watts": 82.0},
+              {"key": "meter:b", "kind": "meter", "name": "Switch", "watts": 47.0},
+              {"key": "meter:c", "kind": "meter", "name": "UDM", "watts": 47.0}]}}}
+    for _ in range(8):  # four minutes of 30-second ticks
+        P.add(day, st, 21, 30 / 3600, NOW)
+    v = P.view(st, day, 25.0, NOW)
+    l1 = v["phases"][0]
+    assert v["since"] == NOW.isoformat()
+    assert len(l1["item_hours"]) == 3  # each below 5 Wh, still in the chart
+    assert abs(sum(h[21] for h in l1["item_hours"].values()) - l1["hours"][21]) < 0.0002 and l1["hours"][21] > 0
+    assert abs(l1["kwh"] - 176 * 4 / 60 / 1000) < 0.0002
+    assert [i["name"] for i in l1["items"]] == ["Server", "Switch", "UDM"] and all(i["kwh"] > 0.003 for i in l1["items"])
+    assert P.view(st, {}, 25.0, NOW)["since"] is None

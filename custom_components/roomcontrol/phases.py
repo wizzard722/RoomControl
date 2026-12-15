@@ -10,7 +10,10 @@ without a meter, and rooms without a phase.
 
 Per local day the meter (energy_meter.py) keeps, under "phase":
  {"L1": {"total": [24 kWh], "rest": [24 kWh], "items": {"<area>|<key>": [24 kWh]},
-         "names": {"<area>|<key>": name}, "peak_w": W, "peak_at": ISO time}}
+         "names": {"<area>|<key>": name}, "peak_w": W, "peak_at": ISO time,
+         "since": ISO time of the first tick that day}}
+"since" lets the panel say "since 21:34" on the day counting began (e.g.
+right after an update), when the day's kWh are still small.
 for PARTS_DAYS days. "<area>|car" is the car.
 """
 from __future__ import annotations
@@ -89,6 +92,7 @@ def add(day: dict[str, Any], status: dict[str, Any], hour: int, hours: float, no
         total[hour] = round(total[hour] + max(0.0, pw) / 1000 * hours, 5)
         rest = _hours(rec, "rest")
         rest[hour] = round(rest[hour] + max(0.0, pw - known) / 1000 * hours, 5)
+        rec.setdefault("since", now.isoformat())
         if pw > (rec.get("peak_w") or 0.0):
             rec["peak_w"] = round(pw, 1)
             rec["peak_at"] = now.isoformat()
@@ -111,14 +115,14 @@ def view(status: dict[str, Any], day: dict[str, Any], fuse: float, now: datetime
         for it in items[ph]:
             by_key[it["key"]] = {**it, "kwh": 0.0}
         for key, hrs in per.items():
-            kwh = round(sum(hrs), 3)
+            kwh = round(sum(hrs), 4)
             if key in by_key:
                 by_key[key]["kwh"] = kwh
-            elif kwh >= 0.005:
+            elif kwh >= 0.0005:
                 area, _, part = key.partition("|")
                 by_key[key] = {"key": key, "area": area or None, "name": names.get(key) or part,
                                "kind": "car" if part == "car" else part.split(":", 1)[0], "watts": 0.0, "est": part == "car", "kwh": kwh}
-        shown = [x for x in by_key.values() if x["watts"] >= 1 or x["kwh"] >= 0.005]
+        shown = [x for x in by_key.values() if x["watts"] >= 1 or x["kwh"] >= 0.0005]
         shown.sort(key=lambda x: (-x["watts"], -x["kwh"]))
         known = sum(max(0.0, x["watts"]) for x in items[ph])
         total = rec.get("total") or [0.0] * 24
@@ -129,12 +133,14 @@ def view(status: dict[str, Any], day: dict[str, Any], fuse: float, now: datetime
             "amps": None if pw is None else round(abs(pw) / VOLT, 1),
             "rest_w": None if pw is None else round(max(0.0, pw - known)),
             "items": shown,
-            "hours": [round(v, 3) for v in total],
-            "rest_hours": [round(v, 3) for v in rest],
-            "item_hours": {k: [round(v, 3) for v in h] for k, h in per.items() if sum(h) >= 0.005},
-            "kwh": round(sum(total), 2),
-            "rest_kwh": round(sum(rest), 2),
+            "hours": [round(v, 5) for v in total],
+            "rest_hours": [round(v, 5) for v in rest],
+            "item_hours": {k: [round(v, 5) for v in h] for k, h in per.items() if sum(h) > 0},
+            "kwh": round(sum(total), 4),
+            "rest_kwh": round(sum(rest), 4),
             "peak_a": round(rec["peak_w"] / VOLT, 1) if rec.get("peak_w") else None,
             "peak_at": rec.get("peak_at"),
         })
-    return {"three": True, "fuse_a": fuse, "hour": now.hour, "phases": rows, "no_phase": no_phase(status)}
+    starts = [str(r["since"]) for r in store.values() if isinstance(r, dict) and r.get("since")]
+    return {"three": True, "fuse_a": fuse, "hour": now.hour, "phases": rows, "no_phase": no_phase(status),
+            "since": min(starts) if starts else None}
