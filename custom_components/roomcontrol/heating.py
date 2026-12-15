@@ -130,10 +130,25 @@ def area_climates(hass: HomeAssistant, room: dict[str, Any] | None) -> list[str]
 
 
 def device_room(hass: HomeAssistant, climate: str) -> str | None:
+    """The room of an indoor unit: the room that chose it as a device, else
+    the Home Assistant area of the climate (an outdoor unit's indoor unit
+    that no room chose still counts in the room it is in)."""
     for room in rc_data(hass).get("rooms", []):
         if climate in room_devices(hass, room):
             return room.get("area_id")
-    return None
+    return _area_of(hass, climate)
+
+
+def ac_areas(hass: HomeAssistant) -> set[str]:
+    """Areas with an air conditioner: a room's chosen devices and the indoor
+    units of the outdoor units (energy.py: such a room counts in the energy
+    status even when RoomControl does not manage its lights)."""
+    out = {str(r["area_id"]) for r in rc_data(hass).get("rooms", []) if r.get("area_id") and room_devices(hass, r)}
+    for u in outdoor_units(hass):
+        for c in u.get("units") or []:
+            if isinstance(c, str) and (area := device_room(hass, c)):
+                out.add(area)
+    return out
 
 
 def sleep_timer(hass: HomeAssistant, climate: str) -> str | None:
@@ -775,7 +790,7 @@ def room_status(hass: HomeAssistant, area: str) -> dict[str, Any]:
         "via_roommind": bool(climate and climate.startswith("climate.roommind_") and st is not None),
         "explicit": isinstance(h.get("devices"), list),
         "schedule_ids": schedule_ids(hass, h.get("schedules") or []),
-        "devices": [_with_share(device_status(hass, c, meter.device_today(area, c) if meter is not None else None), outdoor_now(hass))
+        "devices": [_with_share(device_status(hass, c, meter.device_today(area, c) if meter is not None else None), outdoor_now(hass), hass)
                     for c in room_devices(hass, room)],
         "outdoor": outdoor_now(hass),
         "suggest": [{"entity": c, "name": _fname(hass, c) or c}
@@ -794,14 +809,22 @@ def outdoor_now(hass: HomeAssistant) -> list[dict[str, Any]]:
             for i, u in enumerate(outdoor_units(hass))]
 
 
-def _with_share(dev: dict[str, Any], units: list[dict[str, Any]]) -> dict[str, Any]:
-    """The device's outdoor unit and its share of it now."""
+def _with_share(dev: dict[str, Any], units: list[dict[str, Any]], hass: HomeAssistant | None = None) -> dict[str, Any]:
+    """The device's outdoor unit and its share of it now; a device on no
+    outdoor unit with a power sensor of its own (on its device): that
+    sensor's power ("metered")."""
     for u in units:
         if dev["entity"] in (u.get("units") or []):
             return {**dev, "outdoor": {"name": u.get("name"), "watts": u.get("watts"), "estimated": u.get("estimated"),
                                        "phase": u.get("phase")},
                     "share_w": (u.get("split") or {}).get(dev["entity"], 0.0) if u.get("watts") is not None else None,
                     "weight": (u.get("weights") or {}).get(dev["entity"])}
+    if hass is not None:
+        from .energy import _watts, auto_power_sensor  # noqa: PLC0415
+
+        if (sensor := auto_power_sensor(hass, dev["entity"])) is not None:
+            w = _watts(hass, sensor)
+            return {**dev, "share_w": None if w is None else round(max(0.0, w), 1), "metered": True, "power_sensor": sensor}
     return dev
 
 

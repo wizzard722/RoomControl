@@ -61,7 +61,7 @@ from typing import Any
 
 from homeassistant.const import STATE_ON
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.helpers.start import async_at_started
@@ -790,10 +790,20 @@ class Energy:
         cfg = _cfg(hass)
         three = int(_num(cfg.get("phases"), 1)) == 3
         managed = managed_areas(hass)
+        stored = {r.get("area_id"): r for r in rc_data(hass).get("rooms", []) if r.get("area_id")}
+        # A room with an air conditioner counts as well, also when RoomControl
+        # manages nothing else in it (no lamps, sensors or switches): else the
+        # air conditioner's power would be lost (heating.ac_areas).
+        from .heating import ac_areas  # noqa: PLC0415
+
+        extra: list[str] = []
+        if more := ac_areas(hass) - managed:
+            existing = {a.id for a in ar.async_get(hass).async_list_areas()}
+            extra = sorted(a for a in more if a in existing and not (stored.get(a) or {}).get("hidden"))
         rooms: dict[str, Any] = {}
-        for room in rc_data(hass).get("rooms", []):
+        for room in [*rc_data(hass).get("rooms", []), *({"area_id": a} for a in extra if a not in stored)]:
             area = room.get("area_id")
-            if area not in managed:
+            if area not in managed and area not in extra:
                 continue
             parts = room_parts(hass, room)
             rooms[area] = {
