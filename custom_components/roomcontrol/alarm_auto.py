@@ -345,7 +345,7 @@ class AlarmAutomation:
         if entity_id in self.persons():
             was_home = old is not None and old.state == "home"
             if new.state == "home" and not was_home and old is not None:
-                self._arrived(entity_id)
+                self._arrived(entity_id, known=old.state not in ("unknown", "unavailable"))
             self._check_away()
             self._tick()
             return
@@ -489,18 +489,23 @@ class AlarmAutomation:
         async_dispatcher_send(self.hass, SIGNAL_LATE_HOME)
 
     @callback
-    def _arrived(self, person: str) -> None:
+    def _arrived(self, person: str, known: bool = True) -> None:
+        """known: the person was away before (not: unknown while Home Assistant started)."""
         cfg = self.cfg()
         self._away_active = False
         # Someone else came home a moment ago (the wait time is running): this
         # person joins, and the wait time starts again for everyone.
         joining = self._rearm_timer is not None
         held = rc_data(self.hass).get("vacuum_alarm_hold")  # disarmed only for the vacuum
-        if not cfg.get("home_on", True) or (self.state() not in ARMED and not held and not joining):
+        if not cfg.get("home_on", True) or not self.panel():
+            return
+        name = self._name(person)
+        if self.state() not in ARMED and not held and not joining:
+            if known:  # nothing to disarm, but everyone who comes home is reported
+                self._notify(f"{name} komt thuis.", tag=person)
             return
         from .switch import _sun_phase
 
-        name = self._name(person)
         slot = self.slot_now()
         minutes = int(_num(cfg.get("home_minutes"), 10))
         lights = minutes > 0 and cfg.get("home_lights", True) and _sun_phase(self.hass)[1]
@@ -513,11 +518,11 @@ class AlarmAutomation:
             self._arrive_lights(True, person)
         if (slot or lights) and minutes > 0:
             if slot and joining:
-                self._notify(f"{name} komt ook thuis. Alarm blijft nog {minutes} minuten uitgeschakeld.")
+                self._notify(f"{name} komt ook thuis. Alarm blijft nog {minutes} minuten uitgeschakeld.", tag=person)
             elif slot:
-                self._notify(f"{name} komt thuis. Alarm is uitgeschakeld voor {minutes} minuten.")
+                self._notify(f"{name} komt thuis. Alarm is uitgeschakeld voor {minutes} minuten.", tag=person)
             else:
-                self._notify(f"{name} komt thuis.")
+                self._notify(f"{name} komt thuis.", tag=person)
             if self._rearm_timer:
                 self._rearm_timer()
 
@@ -543,7 +548,7 @@ class AlarmAutomation:
             self._rearm_at = self._rearm_from + timedelta(minutes=minutes)
             self._rearm_timer = async_call_later(self.hass, minutes * 60, _again)
         else:
-            self._notify(f"{name} komt thuis.")
+            self._notify(f"{name} komt thuis.", tag=person)
 
     # ── setting the state ──────────────────────────────────────────────────
 
@@ -714,12 +719,14 @@ class AlarmAutomation:
             _LOGGER.warning("Alarm: %s.%s failed: %s", domain, service, err)
 
     @callback
-    def _notify(self, message: str, st: dict[str, Any] | None = None, test: bool = False) -> dict[str, Any]:
+    def _notify(self, message: str, st: dict[str, Any] | None = None, test: bool = False,
+                tag: str = "") -> dict[str, Any]:
         """A message to the chosen persons' devices and/or as a notification in
         Home Assistant. Per state ("notify_persons", "notify_ha") or else the
         alarm's own choice ("msg_persons": [] = every person who counts,
         "msg_ha": default on). Nothing to persons while "notify_skip" is on.
-        Returns where it went: {"services", "ha", "skipped",
+        "tag" gives it its own notification in Home Assistant, so a next alarm
+        message does not replace it. Returns where it went: {"services", "ha", "skipped",
         "no_device": persons without a device}."""
         cfg, st = self.cfg(), st or {}
         persons = st.get("notify_persons")
@@ -756,7 +763,7 @@ class AlarmAutomation:
                 "notify", service.split(".", 1)[1], {"title": title, "message": message}))
         if ha:
             persistent_notification.async_create(
-                self.hass, message, title=title, notification_id=f"{DOMAIN}_alarm")
+                self.hass, message, title=title, notification_id=f"{DOMAIN}_alarm_{tag}" if tag else f"{DOMAIN}_alarm")
         if not test:
             from .house_debug import sent  # noqa: PLC0415
 
