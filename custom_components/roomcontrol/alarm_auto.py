@@ -662,10 +662,10 @@ class AlarmAutomation:
         if stop := self._players(st, "stop"):
             await self._call("media_player", "media_stop", {ATTR_ENTITY_ID: stop})
         if st.get("notify"):
-            self._notify(st["notify"], st)
+            self._notify(st["notify"], st, state=state)
         elif st.get("text") and st.get("nspanel") not in (None, "", "none"):
             # Only on the panels: this state chose a panel group of its own.
-            nspanel_message(self.hass, "alarm", st["text"], target=st["nspanel"])
+            nspanel_message(self.hass, "alarm", st["text"], target=st["nspanel"], state=state)
         speak, players = st.get("speak"), self._players(st, "speak")
         if not (speak and players):
             return
@@ -714,7 +714,8 @@ class AlarmAutomation:
             _LOGGER.warning("Alarm: %s.%s failed: %s", domain, service, err)
 
     @callback
-    def _notify(self, message: str, st: dict[str, Any] | None = None, test: bool = False) -> dict[str, Any]:
+    def _notify(self, message: str, st: dict[str, Any] | None = None, test: bool = False,
+                state: str | None = None) -> dict[str, Any]:
         """A message to the chosen persons' devices and/or as a notification in
         Home Assistant. Per state ("notify_persons", "notify_ha") or else the
         alarm's own choice ("msg_persons": [] = every person who counts,
@@ -745,7 +746,7 @@ class AlarmAutomation:
                 services.append(legacy)  # older: one service for every message
         result = {"services": services, "ha": bool(ha), "skipped": skipped, "no_device": no_device}
         if not test:
-            nspanel_message(self.hass, "alarm", message, target=st.get("nspanel"))
+            nspanel_message(self.hass, "alarm", message, target=st.get("nspanel"), state=state)
         if not services and not ha:
             return result
         title = "Alarm Systeem (test)" if test else "Alarm Systeem"

@@ -1,9 +1,14 @@
-"""Messages on NSPanels (NSPanel Easy, ESPHome).
+"""Messages on NSPanels (NSPanel Easy or the NSPanel Custom firmware, ESPHome).
 
 An NSPanel Easy panel offers the actions esphome.<panel>_notification_show
 (label, message) and esphome.<panel>_notification_clear. RoomControl finds
 the panels by those actions, shows its messages on them and clears them
 again after a while (the panel itself keeps a message until it is cleared).
+
+A panel with the NSPanel Custom firmware also offers esphome.<panel>_notify:
+a queue of messages with a level, a priority and a sound, that closes a
+message by itself. RoomControl then uses that one, so smoke and the alarm are
+shown first and heard.
 
 General setting "nspanel": {
   "on": bool,
@@ -19,7 +24,10 @@ id. The alarm (per state: "nspanel") and the car messages ("notify" →
 from __future__ import annotations
 
 import logging
+import math
 from typing import Any
+
+import voluptuous as vol
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.event import async_call_later
@@ -30,8 +38,17 @@ _LOGGER = logging.getLogger(__name__)
 
 SETTING_NSPANEL = "nspanel"
 SOURCES = ("alarm", "ev", "smoke", "doorbell", "announce", "devices")
-_SHOW, _CLEAR = "_notification_show", "_notification_clear"
+_SHOW, _CLEAR, _NOTIFY = "_notification_show", "_notification_clear", "_notify"
 DEFAULT_SECONDS = 60
+# How a message looks on a panel with the notify action: level, priority
+# (the highest is shown first) and beep. "alarm_<state>" is for that state.
+_INFO = ("info", 10, False)
+_STYLES = {
+    "smoke": ("alarm", 90, True),
+    "alarm_triggered": ("alarm", 80, True),
+    "alarm_pending": ("warning", 75, True),
+    "doorbell": ("doorbell", 70, True),
+}
 
 
 _LABELS = {
@@ -96,17 +113,35 @@ def _timers(hass: HomeAssistant) -> dict[str, CALLBACK_TYPE]:
 
 
 async def async_show(hass: HomeAssistant, label: str, message: str,
-                     seconds: float | None = None, panels: list[str] | None = None) -> list[str]:
-    """Show a message on the panels; clear it after `seconds`. Returns the panels."""
+                     seconds: float | None = None, panels: list[str] | None = None,
+                     source: str = "message", state: str | None = None) -> list[str]:
+    """Show a message on the panels; clear it after `seconds`. Returns the panels.
+
+    `source` and `state` (the alarm's) choose the level, and which earlier
+    message it replaces, on a panel with the notify action."""
     cfg = nspanel_cfg(hass)
     targets = panels if panels is not None else chosen_panels(hass)
     if seconds is None:
         value = cfg.get("seconds")
         seconds = float(value) if isinstance(value, (int, float)) else DEFAULT_SECONDS
+    level, priority, beep = _STYLES.get(f"{source}_{state}") or _STYLES.get(source, _INFO)
+    notify = {
+        "title": label[:60], "message": message, "level": level, "priority": priority, "beep": beep,
+        # The alarm's state apart: "X comes home" must not replace "the alarm is going off".
+        "notify_id": f"roomcontrol_{source}" + ("_state" if state else ""),
+        "timeout_s": max(0, math.ceil(seconds)), "action": "",
+    }
     timers = _timers(hass)
     shown: list[str] = []
     for panel in targets:
         try:
+            if hass.services.has_service("esphome", panel + _NOTIFY):
+                try:
+                    await hass.services.async_call("esphome", panel + _NOTIFY, notify, blocking=True)
+                    shown.append(panel)  # the panel closes it by itself
+                    continue
+                except vol.Invalid as err:  # another firmware version, with other fields
+                    _LOGGER.debug("NSPanel %s: notify refused, using notification_show: %s", panel, err)
             await hass.services.async_call(
                 "esphome", panel + _SHOW, {"label": label[:60], "message": message}, blocking=True)
         except Exception as err:  # noqa: BLE001 - one panel offline must not stop the rest
@@ -146,7 +181,7 @@ async def async_clear(hass: HomeAssistant, panels: list[str] | None = None) -> N
 
 @callback
 def nspanel_message(hass: HomeAssistant, source: str, message: str, title: str | None = None,
-                    target: str | None = None) -> None:
+                    target: str | None = None, state: str | None = None) -> None:
     """A RoomControl message of this kind: on the panels, when that is chosen."""
     cfg = nspanel_cfg(hass)
     if not cfg.get("on") or not message:
@@ -154,7 +189,7 @@ def nspanel_message(hass: HomeAssistant, source: str, message: str, title: str |
     panels = target_panels(hass, target if target else source_target(hass, source))
     if not panels:
         return
-    hass.async_create_task(async_show(hass, title or label(hass, source), message, panels=panels))
+    hass.async_create_task(async_show(hass, title or label(hass, source), message, panels=panels, source=source, state=state))
 
 
 @callback
