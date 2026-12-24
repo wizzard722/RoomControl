@@ -38,7 +38,8 @@ _LOGGER = logging.getLogger(__name__)
 
 SETTING_NSPANEL = "nspanel"
 SOURCES = ("alarm", "ev", "smoke", "doorbell", "announce", "devices")
-_SHOW, _CLEAR, _NOTIFY = "_notification_show", "_notification_clear", "_notify"
+_SHOW, _CLEAR = "_notification_show", "_notification_clear"
+_NOTIFY, _NOTIFY_CLEAR = "_notify", "_notify_clear"
 DEFAULT_SECONDS = 60
 # How a message looks on a panel with the notify action: level, priority
 # (the highest is shown first) and beep. "alarm_<state>" is for that state.
@@ -157,7 +158,7 @@ async def async_show(hass: HomeAssistant, label: str, message: str,
             @callback
             def _clear(_now: Any, panel: str = panel) -> None:
                 timers.pop(panel, None)
-                hass.async_create_task(async_clear(hass, [panel]))
+                hass.async_create_task(async_clear(hass, [panel], own=True))
 
             timers[panel] = async_call_later(hass, seconds, _clear)
     from .house_debug import hlog  # noqa: PLC0415
@@ -169,14 +170,17 @@ async def async_show(hass: HomeAssistant, label: str, message: str,
     return shown
 
 
-async def async_clear(hass: HomeAssistant, panels: list[str] | None = None) -> None:
+async def async_clear(hass: HomeAssistant, panels: list[str] | None = None, own: bool = False) -> None:
+    """Clear the panels. With `own` only the message of notification_show:
+    notify_clear closes every message on the panel, also those of others."""
     for panel in panels if panels is not None else chosen_panels(hass):
-        if not hass.services.has_service("esphome", panel + _CLEAR):
-            continue
-        try:
-            await hass.services.async_call("esphome", panel + _CLEAR, {}, blocking=True)
-        except Exception as err:  # noqa: BLE001
-            _LOGGER.warning("NSPanel %s: clearing the message failed: %s", panel, err)
+        for action in (_CLEAR,) if own else (_CLEAR, _NOTIFY_CLEAR):
+            if not hass.services.has_service("esphome", panel + action):
+                continue
+            try:
+                await hass.services.async_call("esphome", panel + action, {}, blocking=True)
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.warning("NSPanel %s: clearing the message failed: %s", panel, err)
 
 
 @callback
