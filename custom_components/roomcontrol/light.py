@@ -139,6 +139,7 @@ from .const import (
     MOTION_OFF_DELAY,
     MOTION_OFF_DELAY_MAX,
     SIGNAL_CONFIG_UPDATED,
+    SIGNAL_ROOM_LIGHT,
 )
 from .control import rc_call
 from .fan_activity import FanActivity, FanKey, fan_activities, fan_key
@@ -4395,6 +4396,7 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         self.async_on_remove(
             async_dispatcher_connect(self.hass, SIGNAL_VACUUM_UPDATED, self._on_vacuum_updated)
         )
+        async_dispatcher_send(self.hass, SIGNAL_ROOM_LIGHT)
 
     @callback
     def _on_vacation(self) -> None:

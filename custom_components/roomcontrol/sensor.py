@@ -25,7 +25,7 @@ from .data import RoomControlConfigEntry, rc_data
 from .clocks import SIGNAL_CLOCKS_UPDATED
 from .departure import departure_entities, departure_items
 from .entity import GeneralEntity, RoomControlEntity, RoomEntity, any_available, keep_room_entities
-from .const import CONF_COVERS, DOMAIN, SIGNAL_CONFIG_UPDATED
+from .const import CONF_COVERS, DOMAIN, SIGNAL_CONFIG_UPDATED, SIGNAL_ROOM_LIGHT
 from .energy import SIGNAL_ENERGY
 from .covers_known import CLOSED, OPEN, PARTLY, SIGNAL_COVERS_KNOWN, known_covers
 from .entity_ids import with_roomcontrol_ids
@@ -407,7 +407,7 @@ class UpcomingSensor(RoomEntity, SensorEntity):
         self._unsub: CALLBACK_TYPE | None = None
 
     async def async_added_to_hass(self) -> None:
-        for signal in (SIGNAL_CONFIG_UPDATED, SIGNAL_CLOCKS_UPDATED):
+        for signal in (SIGNAL_CONFIG_UPDATED, SIGNAL_CLOCKS_UPDATED, SIGNAL_ROOM_LIGHT):
             self.async_on_remove(async_dispatcher_connect(self.hass, signal, self._refresh))
         # What was upcoming passes, and what is a day ahead comes into view.
         self.async_on_remove(async_track_time_change(self.hass, self._refresh, second=0))

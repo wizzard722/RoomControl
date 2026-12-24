@@ -33,6 +33,7 @@ from .const import (
     SETTING_LATE_HOME_PERSONS,
     SIGNAL_CONFIG_UPDATED,
     SIGNAL_LATE_HOME,
+    SIGNAL_ROOM_LIGHT,
     SIGNAL_VACATION,
 )
 from .rooms import all_dim_rooms, managed_areas, room_lights, stored_room
@@ -219,6 +220,7 @@ class RoomLightSwitch(RoomEntity, SwitchEntity):
     async def async_added_to_hass(self) -> None:
         self._refresh()
         self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CONFIG_UPDATED, self._refresh))
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_ROOM_LIGHT, self._refresh))
 
     async def async_will_remove_from_hass(self) -> None:
         if self._unsub:

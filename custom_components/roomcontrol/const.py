@@ -20,6 +20,7 @@ STORAGE_VERSION = 1
 
 # Fired (via the dispatcher) whenever rooms config or area membership changes.
 SIGNAL_CONFIG_UPDATED = f"{DOMAIN}_config_updated"
+SIGNAL_ROOM_LIGHT = f"{DOMAIN}_room_light"  # a room's light was added: the room's entities follow it
 
 # Room option: turn the room's lights off when the alarm goes
 # from disarmed to armed_home.

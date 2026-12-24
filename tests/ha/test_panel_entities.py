@@ -1,8 +1,10 @@
 """Entities for a wall panel (NSPanel): take over, upcoming, departure check, energy now, all safe."""
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
@@ -64,6 +66,24 @@ async def test_manual_switch(hass: HomeAssistant, entry, area) -> None:
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=11))
     await hass.async_block_till_done()
     assert _state(hass, "switch", uid).state == "off"
+
+
+async def test_room_light_added_last(hass: HomeAssistant, entry, area) -> None:
+    """Home Assistant sets the platforms up in any order: the room's entities wait for its light."""
+    from custom_components.roomcontrol import light as light_platform
+
+    real = light_platform.async_setup_entry
+
+    async def late(*args: Any) -> None:
+        await asyncio.sleep(0.05)
+        await real(*args)
+
+    hass.states.async_set("light.a", "off")
+    with patch.object(light_platform, "async_setup_entry", late):
+        await setup_rc(hass, entry, rooms=[_room(area.id)])
+    assert _state(hass, "switch", f"roomcontrol_{area.id}_manual").state == "off"
+    assert _state(hass, "switch", f"roomcontrol_{area.id}_dim").state == "off"
+    assert _state(hass, "sensor", f"roomcontrol_{area.id}_upcoming").state == "unknown"
 
 
 async def test_smoke_is_not_taken_over(hass: HomeAssistant, entry, area) -> None:
