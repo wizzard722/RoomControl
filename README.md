@@ -162,7 +162,7 @@ A dedicated **Alarm** page in the panel:
 - **Announcements** on the house's speakers through a text-to-speech service. A room with linked persons only takes part while one of them is home.
 - Use it in your own automations with the `roomcontrol.announce` action (a message, optionally limited to some areas), or with the **Announce** notify entity.
 - **Texts.** Every spoken text and every notification text can be changed, with a live preview and a test button.
-- **NSPanels.** RoomControl finds NSPanel Easy panels (ESPHome) and can show its messages on them (alarm, car, smoke, doorbell, announcements), on all panels or on groups of panels you make. The message is cleared after a set time. Your own automations use `roomcontrol.nspanel_message`.
+- **NSPanels.** RoomControl finds NSPanel Easy panels (ESPHome) and can show its messages on them (alarm, car, smoke, doorbell, announcements), on all panels or on groups of panels you make. The message is cleared after a set time. On panels with the NSPanel Custom firmware, smoke, the alarm and the doorbell come first and are heard. Your own automations use `roomcontrol.nspanel_message`.
 - **Tags.** Scanning a Home Assistant tag (NFC or QR) switches chosen light bundles, switches, locks, curtains, fans, media players, scenes or scripts: on, off or toggle. A tag can be limited to chosen persons.
 
 ### Smart options

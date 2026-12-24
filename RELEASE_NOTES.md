@@ -9,6 +9,11 @@
 - Fix: an open RoomControl page no longer puts back old settings of a room (such as an alarm clock) that were changed elsewhere since it was opened. The page now also shows such a change by itself.
 - An alarm clock's switch has a new attribute `once`, and a clock now remembers the title of the music you choose.
 
+### NSPanel messages that stand out
+
+- On panels with the NSPanel Custom firmware (action `esphome.<panel>_notify`), RoomControl's messages now have a level, a priority and a sound: smoke and an alarm that goes off show in red, before other messages, with a sound; the entry delay shows as a warning and the doorbell with its chime. Other messages stay silent.
+- NSPanel Easy panels work as before.
+
 ## 5.13.1 – Phases from the first minute
 
 ### Energy: Phases tab, the first minutes
