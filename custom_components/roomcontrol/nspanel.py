@@ -41,11 +41,13 @@ SOURCES = ("alarm", "ev", "smoke", "doorbell", "announce", "devices")
 _SHOW, _CLEAR = "_notification_show", "_notification_clear"
 _NOTIFY, _NOTIFY_CLEAR = "_notify", "_notify_clear"
 DEFAULT_SECONDS = 60
+CLEAR_SECONDS = 10  # how long "All safe" stays
 # How a message looks on a panel with the notify action: level, priority
 # (the highest is shown first) and beep. "alarm_<state>" is for that state.
 _INFO = ("info", 10, False)
 _STYLES = {
     "smoke": ("alarm", 90, True),
+    "smoke_clear": _INFO,
     "alarm_triggered": ("alarm", 80, True),
     "alarm_pending": ("warning", 75, True),
     "doorbell": ("doorbell", 70, True),
@@ -118,7 +120,7 @@ async def async_show(hass: HomeAssistant, label: str, message: str,
                      source: str = "message", state: str | None = None) -> list[str]:
     """Show a message on the panels; clear it after `seconds`. Returns the panels.
 
-    `source` and `state` (the alarm's) choose the level, and which earlier
+    `source` and `state` (the alarm's, or "clear" after smoke) choose the level, and which earlier
     message it replaces, on a panel with the notify action."""
     cfg = nspanel_cfg(hass)
     targets = panels if panels is not None else chosen_panels(hass)
@@ -129,7 +131,7 @@ async def async_show(hass: HomeAssistant, label: str, message: str,
     notify = {
         "title": label[:60], "message": message, "level": level, "priority": priority, "beep": beep,
         # The alarm's state apart: "X comes home" must not replace "the alarm is going off".
-        "notify_id": f"roomcontrol_{source}" + ("_state" if state else ""),
+        "notify_id": f"roomcontrol_{source}" + ("_state" if state and source == "alarm" else ""),
         "timeout_s": max(0, math.ceil(seconds)), "action": "",
     }
     timers = _timers(hass)
@@ -185,7 +187,7 @@ async def async_clear(hass: HomeAssistant, panels: list[str] | None = None, own:
 
 @callback
 def nspanel_message(hass: HomeAssistant, source: str, message: str, title: str | None = None,
-                    target: str | None = None, state: str | None = None) -> None:
+                    target: str | None = None, state: str | None = None, seconds: float | None = None) -> None:
     """A RoomControl message of this kind: on the panels, when that is chosen."""
     cfg = nspanel_cfg(hass)
     if not cfg.get("on") or not message:
@@ -193,7 +195,15 @@ def nspanel_message(hass: HomeAssistant, source: str, message: str, title: str |
     panels = target_panels(hass, target if target else source_target(hass, source))
     if not panels:
         return
-    hass.async_create_task(async_show(hass, title or label(hass, source), message, panels=panels, source=source, state=state))
+    hass.async_create_task(async_show(hass, title or label(hass, source), message, seconds, panels, source, state))
+
+
+@callback
+def nspanel_smoke_clear(hass: HomeAssistant) -> None:
+    """"All safe": a short message takes the place of the smoke message."""
+    nl = (hass.config.language or "").lower().startswith("nl")
+    title, message = ("Alles veilig", "De rookmelding is voorbij.") if nl else ("All safe", "The smoke alert is over.")
+    nspanel_message(hass, "smoke", message, title=title, state="clear", seconds=CLEAR_SECONDS)
 
 
 @callback

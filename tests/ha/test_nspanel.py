@@ -7,11 +7,12 @@ from unittest.mock import patch
 import voluptuous as vol
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.util import dt as dt_util
 
 from custom_components.roomcontrol import nspanel as N
 from custom_components.roomcontrol.alarm_auto import AlarmAutomation
+from custom_components.roomcontrol.data import rc_data
 
 from .conftest import setup_rc
 
@@ -118,3 +119,40 @@ async def test_alarm_state_reaches_the_panel(hass: HomeAssistant, entry, area) -
     auto._notify("Paul komt thuis.")
     await hass.async_block_till_done()
     assert sorted(c["level"] for c in calls) == ["alarm", "alarm", "info"]  # separate tasks: any order
+
+
+async def test_all_safe_replaces_the_smoke_message(hass: HomeAssistant, entry, area) -> None:
+    calls: list[tuple[str, dict]] = []
+
+    @callback
+    def record(call: ServiceCall) -> None:
+        calls.append((call.service, dict(call.data)))
+
+    for action in ("custom_notification_show", "custom_notify", "easy_notification_show", "easy_notification_clear"):
+        hass.services.async_register("esphome", action, record)
+    await setup_rc(hass, entry, rooms=[{"area_id": area.id, "lights": []}], settings={"nspanel": {"on": True, "seconds": 0}})
+    hass.config.language = "nl"
+    smoke = rc_data(hass)["smoke"]
+    smoke._trigger("binary_sensor.rook")
+    await hass.async_block_till_done()
+    assert {name: data.get("notify_id") for name, data in calls} == {
+        "custom_notify": "roomcontrol_smoke", "easy_notification_show": None}
+
+    calls.clear()
+    smoke.clear()
+    await hass.async_block_till_done()
+    got = dict(calls)
+    assert got["custom_notify"] == {
+        "title": "Alles veilig", "message": "De rookmelding is voorbij.", "timeout_s": 10, "level": "info",
+        "notify_id": "roomcontrol_smoke", "beep": False, "priority": 10, "action": ""}
+    assert got["easy_notification_show"] == {"label": "Alles veilig", "message": "De rookmelding is voorbij."}
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=11))
+    await hass.async_block_till_done()
+    assert calls[-1][0] == "easy_notification_clear"
+
+    calls.clear()
+    smoke.clear()  # no smoke: no message
+    smoke._trigger("binary_sensor.rook")
+    smoke.clear()  # cleared before the smoke actions got to the panels: no smoke message any more
+    await hass.async_block_till_done()
+    assert [data["title"] for name, data in calls if name == "custom_notify"][-1] == "Alles veilig"
