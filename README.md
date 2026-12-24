@@ -571,7 +571,7 @@ Return the alarm clocks of a room and what a clock can use there, for example to
 | --- | --- | --- |
 | `area_id` | yes | The room's area id. |
 
-Response: `clocks` (as stored, with their `id`), `defaults` (the values of a new clock), `bundles` (`id`, `name`), `covers` (the room has curtains), `players` (`entity_id`, `name`) and `media` (music that clocks use, this room's first, about 12 at most: `media_content_id`, `media_content_type`, `title`).
+Response: `clocks` (as stored, with their `id`), `defaults` (the values of a new clock), `bundles` (`id`, `name`), `covers` (the room has curtains), `players` (`entity_id`, `name`) and `media` (music that clocks use, this room's first: `media_content_id`, `media_content_type`, `title`).
 
 ### `roomcontrol.save_alarm_clock`
 

@@ -87,16 +87,15 @@ async def test_save(hass: HomeAssistant, entry, area) -> None:
     assert len(rc_data(hass)["rooms"][1]["alarm_clocks"]) == 1
 
 
-async def test_media_list_is_short(hass: HomeAssistant, entry, area) -> None:
+async def test_media_own_room_first(hass: HomeAssistant, entry, area) -> None:
     def clock(i: str, **media: str) -> dict[str, Any]:
         return {**CLOCK, "id": i, "media": {"media_content_id": f"library://{i}", **media}}
 
     await setup_rc(hass, entry, rooms=[
-        {"area_id": "bad", "alarm_clocks": [*(clock(f"o{i}") for i in range(20)), clock("own", title="Radio 2")]},
+        {"area_id": "bad", "alarm_clocks": [clock("other"), clock("own", title="Radio 2")]},
         _room(area.id, alarm_clocks=[clock("own"), {**CLOCK, "media": None}])])
     media = (await _call(hass, "get_alarm_clocks", area_id=area.id))["media"]
-    assert len(media) == 12 and [m["title"] for m in media[:2]] == ["Radio 2", "o0"]
-    assert len((await _call(hass, "get_alarm_clocks", area_id="bad"))["media"]) == 21  # all of its own
+    assert [m["title"] for m in media] == ["Radio 2", "other"]
 
 
 async def test_once_changes_the_switch(hass: HomeAssistant, entry, area) -> None:

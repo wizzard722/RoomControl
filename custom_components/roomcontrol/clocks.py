@@ -644,7 +644,6 @@ async def _store_clocks(hass: HomeAssistant, area_id: str, clocks: list[dict[str
 # ── actions: read and save alarm clocks (e.g. from an NSPanel) ──────────────
 
 MUSIC_ASSISTANT = ("music_assistant", "mass")
-MAX_MEDIA = 12  # a wall panel steps through the list one tap at a time
 
 GET_CLOCKS_SCHEMA = vol.Schema({vol.Required("area_id"): cv.string})
 # The limits are the ones of the panel's own fields.
@@ -713,20 +712,19 @@ def _clock_room(hass: HomeAssistant, area_id: str) -> dict[str, Any]:
 
 
 def _used_media(hass: HomeAssistant, area_id: str) -> list[dict[str, str]]:
-    """The different music that clocks play: all of this room's, then other rooms' up to MAX_MEDIA."""
+    """The different music that clocks play, this room's first."""
     out: dict[str, dict[str, str]] = {}
     titles: dict[str, str] = {}
-    for area, clock in sorted(room_clocks(hass), key=lambda c: c[0] != area_id):
+    for _, clock in sorted(room_clocks(hass), key=lambda c: c[0] != area_id):
         media = clock.get("media") or {}
         if not (content_id := media.get("media_content_id")):
             continue
         if title := media.get("title"):
             titles.setdefault(content_id, title)
-        if area == area_id or len(out) < MAX_MEDIA:
-            out.setdefault(content_id, {
-                "media_content_id": content_id,
-                "media_content_type": media.get("media_content_type") or "music",
-            })
+        out.setdefault(content_id, {
+            "media_content_id": content_id,
+            "media_content_type": media.get("media_content_type") or "music",
+        })
     # Without a stored title: the last part of the id, as the panel shows it.
     return [{**m, "title": titles.get(i) or i.rsplit("/", 1)[-1] or i} for i, m in out.items()]
 
