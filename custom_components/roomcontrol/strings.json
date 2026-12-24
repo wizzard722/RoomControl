@@ -412,6 +412,9 @@
     "leave_during_vacation": {
       "message": "Vacation is on; Leave can only be turned on after the vacation."
     },
+    "invalid_clock": {
+      "message": "Invalid alarm clock: {error}."
+    },
     "unknown_clock": {
       "message": "Unknown alarm clock: {clock}."
     },

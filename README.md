@@ -571,7 +571,7 @@ Return the alarm clocks of a room and what a clock can use there, for example to
 | --- | --- | --- |
 | `area_id` | yes | The room's area id. |
 
-Response: `clocks` (as stored, with their `id`), `defaults` (the values of a new clock), `bundles` (`id`, `name`), `covers` (the room has curtains), `players` (`entity_id`, `name`) and `media` (the music used by any clock: `media_content_id`, `media_content_type`, `title`).
+Response: `clocks` (as stored, with their `id`), `defaults` (the values of a new clock), `bundles` (`id`, `name`), `covers` (the room has curtains), `players` (`entity_id`, `name`) and `media` (music that clocks use, this room's first, about 12 at most: `media_content_id`, `media_content_type`, `title`).
 
 ### `roomcontrol.save_alarm_clock`
 
@@ -591,7 +591,7 @@ Change an alarm clock, or add one. Fields you leave out stay as they are; a new 
 | `volume_start`, `volume_end` | no | Volume at the first and last step (0–100). |
 | `covers_open` | no | Open the room's curtains. |
 
-Response: `clock_id`. The action fails with a clear message for an unknown room, clock or light bundle.
+Response: `clock_id`. The action fails with a clear message for an unknown room, clock or light bundle, or an invalid value.
 
 ```yaml
 action: roomcontrol.save_alarm_clock

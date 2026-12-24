@@ -6,7 +6,6 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
-import voluptuous as vol
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
@@ -72,7 +71,7 @@ async def test_save(hass: HomeAssistant, entry, area) -> None:
                        media={"media_content_id": "x", "title": "X"}) == {"clock_id": "c1"}
     clocks = rc_data(hass)["rooms"][0]["alarm_clocks"]
     assert clocks == [{**CLOCK, "time": "06:45", "days": [0, 4], "snoozes": 2, "covers_open": True,
-                       "media": {"media_content_id": "x", "media_content_type": "music"}}]
+                       "media": {"media_content_id": "x", "media_content_type": "music", "title": "X"}}]
     # new: from the defaults, and it gets its switch
     new_id = (await _call(hass, "save_alarm_clock", area_id=area.id, time="08:00", bundles=["g2"]))["clock_id"]
     await hass.async_block_till_done()
@@ -88,6 +87,26 @@ async def test_save(hass: HomeAssistant, entry, area) -> None:
     assert len(rc_data(hass)["rooms"][1]["alarm_clocks"]) == 1
 
 
+async def test_media_list_is_short(hass: HomeAssistant, entry, area) -> None:
+    def clock(i: str, **media: str) -> dict[str, Any]:
+        return {**CLOCK, "id": i, "media": {"media_content_id": f"library://{i}", **media}}
+
+    await setup_rc(hass, entry, rooms=[
+        {"area_id": "bad", "alarm_clocks": [*(clock(f"o{i}") for i in range(20)), clock("own", title="Radio 2")]},
+        _room(area.id, alarm_clocks=[clock("own"), {**CLOCK, "media": None}])])
+    media = (await _call(hass, "get_alarm_clocks", area_id=area.id))["media"]
+    assert len(media) == 12 and [m["title"] for m in media[:2]] == ["Radio 2", "o0"]
+    assert len((await _call(hass, "get_alarm_clocks", area_id="bad"))["media"]) == 21  # all of its own
+
+
+async def test_once_changes_the_switch(hass: HomeAssistant, entry, area) -> None:
+    await setup_rc(hass, entry, rooms=[_room(area.id)])
+    await _call(hass, "save_alarm_clock", area_id=area.id, clock_id="c1", once=True)
+    await hass.async_block_till_done()
+    (switch,) = [s for s in hass.states.async_all("switch") if s.attributes.get("roomcontrol_clock")]
+    assert switch.attributes["once"] is True
+
+
 async def test_save_errors(hass: HomeAssistant, entry, area) -> None:
     await setup_rc(hass, entry, rooms=[_room(area.id)])
     for data, key in (({"area_id": "zolder"}, "unknown_area"), ({"clock_id": "nope"}, "unknown_clock"),
@@ -99,8 +118,9 @@ async def test_save_errors(hass: HomeAssistant, entry, area) -> None:
         await _call(hass, "get_alarm_clocks", area_id="zolder")
     for bad in ({"time": "24:00"}, {"time": "7:00"}, {"time": "07:00\n"}, {"days": [7]}, {"snoozes": 11},
                 {"snooze_minutes": 0}, {"volume_end": 101}, {"media_player": "light.a"}, {"media": {}}, {"x": 1}):
-        with pytest.raises(vol.Invalid):
+        with pytest.raises(ServiceValidationError) as err:
             await _call(hass, "save_alarm_clock", area_id=area.id, **bad)
+        assert err.value.translation_key == "invalid_clock"
     assert rc_data(hass)["rooms"][0]["alarm_clocks"] == [CLOCK]
 
 

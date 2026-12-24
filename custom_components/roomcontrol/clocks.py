@@ -644,6 +644,7 @@ async def _store_clocks(hass: HomeAssistant, area_id: str, clocks: list[dict[str
 # ── actions: read and save alarm clocks (e.g. from an NSPanel) ──────────────
 
 MUSIC_ASSISTANT = ("music_assistant", "mass")
+MAX_MEDIA = 12  # a wall panel steps through the list one tap at a time
 
 GET_CLOCKS_SCHEMA = vol.Schema({vol.Required("area_id"): cv.string})
 # The limits are the ones of the panel's own fields.
@@ -665,6 +666,7 @@ SAVE_CLOCK_SCHEMA = vol.Schema({
     vol.Optional("media"): vol.Schema({
         vol.Required("media_content_id"): vol.All(cv.string, vol.Length(min=1)),
         vol.Optional("media_content_type", default="music"): cv.string,
+        vol.Optional("title"): cv.string,
     }, extra=vol.REMOVE_EXTRA),
     vol.Optional("volume_start"): vol.All(vol.Coerce(int), vol.Range(min=0, max=100)),
     vol.Optional("volume_end"): vol.All(vol.Coerce(int), vol.Range(min=0, max=100)),
@@ -710,18 +712,23 @@ def _clock_room(hass: HomeAssistant, area_id: str) -> dict[str, Any]:
     return room
 
 
-def _used_media(hass: HomeAssistant) -> list[dict[str, str]]:
-    """The different music that the clocks of all rooms play."""
+def _used_media(hass: HomeAssistant, area_id: str) -> list[dict[str, str]]:
+    """The different music that clocks play: all of this room's, then other rooms' up to MAX_MEDIA."""
     out: dict[str, dict[str, str]] = {}
-    for _, clock in room_clocks(hass):
+    titles: dict[str, str] = {}
+    for area, clock in sorted(room_clocks(hass), key=lambda c: c[0] != area_id):
         media = clock.get("media") or {}
-        if content_id := media.get("media_content_id"):
+        if not (content_id := media.get("media_content_id")):
+            continue
+        if title := media.get("title"):
+            titles.setdefault(content_id, title)
+        if area == area_id or len(out) < MAX_MEDIA:
             out.setdefault(content_id, {
                 "media_content_id": content_id,
                 "media_content_type": media.get("media_content_type") or "music",
-                "title": content_id.rsplit("/", 1)[-1] or content_id,  # as the panel shows it
             })
-    return list(out.values())
+    # Without a stored title: the last part of the id, as the panel shows it.
+    return [{**m, "title": titles.get(i) or i.rsplit("/", 1)[-1] or i} for i, m in out.items()]
 
 
 async def _get_clocks_service(call: ServiceCall) -> ServiceResponse:
@@ -739,13 +746,18 @@ async def _get_clocks_service(call: ServiceCall) -> ServiceResponse:
         "players": [
             {"entity_id": p, "name": st.name if (st := hass.states.get(p)) else p} for p in players
         ],
-        "media": _used_media(hass),
+        "media": _used_media(hass, room["area_id"]),
     })
 
 
 async def _save_clock_service(call: ServiceCall) -> ServiceResponse:
     hass = call.hass
-    patch = dict(call.data)
+    try:  # here, not at the registration: every refusal is a ServiceValidationError
+        patch = SAVE_CLOCK_SCHEMA(dict(call.data))
+    except vol.Invalid as err:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="invalid_clock", translation_placeholders={"error": str(err)},
+        ) from err
     room = _clock_room(hass, patch.pop("area_id"))
     clock_id: str | None = patch.pop("clock_id", None)
     clocks: list[dict[str, Any]] = room.get(CONF_ALARM_CLOCKS) or []
@@ -773,4 +785,4 @@ def register_clock_services(hass: HomeAssistant) -> None:
         schema=GET_CLOCKS_SCHEMA, supports_response=SupportsResponse.ONLY)
     hass.services.async_register(
         DOMAIN, "save_alarm_clock", _save_clock_service,
-        schema=SAVE_CLOCK_SCHEMA, supports_response=SupportsResponse.OPTIONAL)
+        supports_response=SupportsResponse.OPTIONAL)

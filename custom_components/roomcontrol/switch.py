@@ -549,6 +549,7 @@ class ClockSwitch(RoomControlEntity, SwitchEntity):
         return {
             "time": clock.get("time"),
             "days": clock.get("days", []),
+            "once": bool(clock.get("once")),
             "next_ring": state.next.isoformat() if state and state.next else None,
             "ringing": bool(state and state.ringing),
             "snoozed_until": state.snoozed_until.isoformat() if state and state.snoozed_until else None,

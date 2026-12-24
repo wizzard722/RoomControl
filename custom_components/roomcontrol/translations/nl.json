@@ -412,6 +412,9 @@
     "leave_during_vacation": {
       "message": "Vakantie staat aan; Verlof kan pas als de vakantie voorbij is."
     },
+    "invalid_clock": {
+      "message": "Ongeldige wekker: {error}."
+    },
     "unknown_clock": {
       "message": "Onbekende wekker: {clock}."
     },
