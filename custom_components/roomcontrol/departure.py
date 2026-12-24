@@ -214,6 +214,21 @@ def departure_items(hass: HomeAssistant, cfg: dict[str, Any] | None = None) -> l
     return out
 
 
+@callback
+def departure_entities(hass: HomeAssistant) -> set[str]:
+    """Everything whose state the check looks at (a device's run comes from device learning)."""
+    from .heating import room_devices  # noqa: PLC0415
+    from .rooms import SETTING_LAYOUT  # noqa: PLC0415
+
+    data = rc_data(hass)
+    layout = data.get("settings", {}).get(SETTING_LAYOUT) or {}
+    found: list[Any] = [link.get("sensor") for link in layout.get("links") or [] if isinstance(link, dict)]
+    for room in data.get("rooms", []):
+        found += [*(room.get("door_sensors") or []), *room_devices(hass, room), *(room.get("media_players") or [])]
+        found += [x.get("entity_id") if isinstance(x, dict) else x for x in [*(room.get("switches") or []), *(room.get("locks") or [])]]
+    return {e for e in found if isinstance(e, str) and e}
+
+
 def _line(item: dict[str, Any], lang: str) -> str:
     t = _TEXT[lang]
     kind = item["kind"]

@@ -64,6 +64,7 @@ from .const import DOMAIN
 from .phases import add as phase_add, view as phase_view
 
 SIGNAL_METER = f"{DOMAIN}_energy_meter"
+CHEAP_HOURS = 2  # the length of the cheapest stretch "Energy now" shows
 IDLE_MIN = 60
 KEEP_DAYS = 400
 NIGHT = (3, 5)  # local hours of the base load window
@@ -798,6 +799,42 @@ class EnergyMeter:
         today = self.days.get(now.strftime("%Y-%m-%d")) or {}
         return phase_view(status, today, float(_cfg(self.hass).get("fuse_a") or DEFAULT_FUSE), now)
 
+    @staticmethod
+    def _flow(status: dict[str, Any]) -> tuple[float | None, float | None, float | None]:
+        """W now: from the grid (negative: to the grid), from the sun, used by the house."""
+        detail = status.get("phase_detail") or {}
+        phases = status.get("phases") or {}
+        used = [d.get("consumed") for d in detail.values()]
+        grid = None
+        if used and all(u is not None for u in used):
+            grid = sum(used) - sum(d.get("produced") or 0 for d in detail.values())
+        solar = [d.get("solar") for d in detail.values() if d.get("solar") is not None]
+        house = [v for v in phases.values() if v is not None]
+        return grid, sum(solar) if solar else None, sum(house) if house and len(house) == len(phases) else None
+
+    def now(self) -> dict[str, Any]:
+        """The house now, for the sensor "Energy now": power, price, the
+        cheapest CHEAP_HOURS in a row of the coming 24 hours, and today."""
+        from .energy_rules import pick_block  # noqa: PLC0415
+        from .tariff import buy_now, buy_rows  # noqa: PLC0415
+
+        energy = rc_data(self.hass).get("energy")
+        status = (getattr(energy, "last_status", None) or (energy.status() if energy else {})) or {}
+        grid, solar, house = self._flow(status)
+        now = dt_util.utcnow()
+        today = self.days.get(dt_util.as_local(now).strftime("%Y-%m-%d")) or {}
+        best = pick_block(buy_rows(self.hass), CHEAP_HOURS, now, now + timedelta(hours=24)) or {}
+        return {
+            "house_w": None if house is None else round(house),
+            "grid_w": None if grid is None else round(grid),
+            "solar_w": None if solar is None else round(solar),
+            "price": buy_now(self.hass),
+            "cheapest_start": best["start"].isoformat() if best else None,
+            "cheapest_end": best["end"].isoformat() if best else None,
+            "today_kwh": round(today.get("house", 0.0), 2),
+            "today_cost": round(today["house_cost"], 2) if "house_cost" in today else None,
+        }
+
     def overview(self) -> dict[str, Any]:
         from .tariff import buy_now  # noqa: PLC0415
 
@@ -809,13 +846,7 @@ class EnergyMeter:
         phases = status.get("phases") or {}
         rooms = status.get("rooms") or {}
         car = status.get("car") or {}
-        used = [d.get("consumed") for d in detail.values()]
-        grid_w = None
-        if used and all(u is not None for u in used):
-            grid_w = sum(used) - sum(d.get("produced") or 0 for d in detail.values())
-        solar_vals = [d.get("solar") for d in detail.values() if d.get("solar") is not None]
-        house_vals = [v for v in phases.values() if v is not None]
-        house_w = sum(house_vals) if house_vals and len(house_vals) == len(phases) else None
+        grid_w, solar_w, house_w = self._flow(status)
         car_w = (car.get("kw") or 0.0) * 1000 if car.get("charging") else 0.0
         rooms_w = sum((r.get("watts") or 0.0) for r in rooms.values())
         today = self.days.get(dt_util.as_local(dt_util.utcnow()).strftime("%Y-%m-%d")) or {}
@@ -849,7 +880,7 @@ class EnergyMeter:
         return {
             "configured": bool(status.get("configured")),
             "price": price,
-            "now": {"grid_w": None if grid_w is None else round(grid_w), "solar_w": round(sum(solar_vals)) if solar_vals else None,
+            "now": {"grid_w": None if grid_w is None else round(grid_w), "solar_w": None if solar_w is None else round(solar_w),
                     "house_w": None if house_w is None else round(house_w), "car_w": round(car_w),
                     "rooms_w": round(rooms_w), "unassigned_w": None if house_w is None else round(max(0.0, house_w - rooms_w - car_w)),
                     "car": {"charging": bool(car.get("charging")), "name": car.get("name") or None,

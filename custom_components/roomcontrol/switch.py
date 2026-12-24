@@ -18,7 +18,7 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
 from .data import RoomControlConfigEntry, rc_data
-from .entity import GeneralEntity, RoomControlEntity, RoomEntity, any_available
+from .entity import GeneralEntity, RoomControlEntity, RoomEntity, any_available, keep_room_entities
 from .clocks import SIGNAL_CLOCKS_UPDATED, clock_key, clock_modes, clock_skip, room_clocks
 from .entity_ids import with_roomcontrol_ids
 from .const import (
@@ -80,6 +80,7 @@ async def async_setup_entry(
 
     _sync()
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_CONFIG_UPDATED, _sync))
+    keep_room_entities(hass, entry, "switch", async_add_entities, RoomManualSwitch)
 
     # One on/off switch per alarm clock.
     clocks: dict[str, ClockSwitch] = {}
@@ -181,29 +182,27 @@ async def async_setup_entry(
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_CONFIG_UPDATED, _sync_late))
 
 
-class RoomDimSwitch(RoomEntity, SwitchEntity):
-    """The room's 1% mode: on = lamps that are on go to 1%, lamps that go on burn at 1%."""
+class RoomLightSwitch(RoomEntity, SwitchEntity):
+    """A mode of the room's light: follows that light's state."""
 
     _attr_device_class = SwitchDeviceClass.SWITCH
 
-    _attr_translation_key = "dim"
-    _rc_id_name = "Dim"  # for the entity ID (entity_ids.py)
-    _attr_entity_category = EntityCategory.CONFIG  # "Configuratie" on the device page
-
     def __init__(self, area_id: str) -> None:
         self.area_id = area_id
-        self._attr_unique_id = _unique_id(area_id)
-        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, area_id)})
         self._watching: str | None = None
         self._unsub: CALLBACK_TYPE | None = None
 
     def _room_light(self) -> Any:
         return rc_data(self.hass).get("entities", {}).get(self.area_id)
 
+    def _read(self, light: Any) -> None:
+        """Take the mode over from the room's light."""
+        raise NotImplementedError
+
     @callback
     def _refresh(self, *_: Any) -> None:
         light = self._room_light()
-        # Follow the room's light: its state changes when the 1% mode changes.
+        # Follow the room's light: its state changes when the mode changes.
         entity_id = getattr(light, "entity_id", None)
         if entity_id != self._watching:
             if self._unsub:
@@ -211,7 +210,9 @@ class RoomDimSwitch(RoomEntity, SwitchEntity):
             self._watching = entity_id
             self._unsub = async_track_state_change_event(self.hass, [entity_id], self._refresh) if entity_id else None
         self._attr_available = light is not None
-        self._attr_is_on = bool(light is not None and light.dimmed)
+        self._attr_is_on = False
+        if light is not None:
+            self._read(light)
         if self.entity_id:
             self.async_write_ha_state()
 
@@ -224,6 +225,21 @@ class RoomDimSwitch(RoomEntity, SwitchEntity):
             self._unsub()
             self._unsub = None
 
+
+class RoomDimSwitch(RoomLightSwitch):
+    """The room's 1% mode: on = lamps that are on go to 1%, lamps that go on burn at 1%."""
+
+    _attr_translation_key = "dim"
+    _rc_id_name = "Dim"  # for the entity ID (entity_ids.py)
+    _attr_entity_category = EntityCategory.CONFIG  # "Configuratie" on the device page
+
+    def __init__(self, area_id: str) -> None:
+        super().__init__(area_id)
+        self._attr_unique_id = _unique_id(area_id)
+
+    def _read(self, light: Any) -> None:
+        self._attr_is_on = bool(light.dimmed)
+
     async def async_turn_on(self, **kwargs: Any) -> None:
         if (light := self._room_light()) is not None:
             await light.async_set_dim(True)
@@ -232,6 +248,33 @@ class RoomDimSwitch(RoomEntity, SwitchEntity):
     async def async_turn_off(self, **kwargs: Any) -> None:
         if (light := self._room_light()) is not None:
             await light.async_set_dim(False)
+        self._refresh()
+
+
+class RoomManualSwitch(RoomLightSwitch):
+    """Take over: on = RoomControl leaves the room alone for the room's own
+    duration (until), off = RoomControl controls it again."""
+
+    _attr_translation_key = "manual"
+    _rc_id_name = "Overnemen"  # for the entity ID (entity_ids.py)
+
+    def __init__(self, area_id: str) -> None:
+        super().__init__(area_id)
+        self._attr_unique_id = f"{DOMAIN}_{area_id}_manual"
+
+    def _read(self, light: Any) -> None:
+        until = light.manual_until
+        self._attr_is_on = until is not None
+        self._attr_extra_state_attributes = {"until": until.isoformat() if until else None}
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        if (light := self._room_light()) is not None:
+            light.async_set_manual(None)
+        self._refresh()
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        if (light := self._room_light()) is not None:
+            light.async_set_manual(0)
         self._refresh()
 
 

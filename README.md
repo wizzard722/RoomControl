@@ -285,15 +285,17 @@ Per room, on the room's device:
 
 | Platform | Entity | When | What it does |
 | --- | --- | --- | --- |
-| `light` | the room (named after the area) | always | All lamps of the room as one light; its attributes show what RoomControl sees and plans |
+| `light` | the room (named after the area) | always | All lamps of the room as one light; its attributes show what RoomControl sees and plans, and the room's thermostat (`climate_entity`) and all its climates (`climate_entities`) |
 | `light` | one per light bundle (*Group n* or your name) | per bundle | The bundle's lamps as one light |
 | `cover` | **Curtains**, and one per curtain group | room has curtains | All curtains / a group, device class *curtain* |
 | `sensor` | **Curtains status** | room has curtains | Open / closed / partly open, as RoomControl knows it |
 | `sensor` | **Energy** | energy management on | The room's estimated use (kWh) |
+| `sensor` | **Upcoming** | always | When RoomControl does something next in the room; attribute `items` (`at`, `kind`, `names`) lists what comes in the next 24 hours |
 | `binary_sensor` | **Opening** | room has curtains | On while a curtain is open |
 | `binary_sensor` | **Motion** | room has motion sensors | Motion in the room (any of its sensors) |
 | `fan` | **Fan** (or your name) | room has fans | The room's fans together, with their steps |
 | `switch` | **Dim** | always | The room's dim mode (configuration) |
+| `switch` | **Take over** | always | On: RoomControl leaves the room alone, for the room's own duration (attribute `until`); off: it takes over again |
 | `switch` | **Announce** | room has speakers | The room takes part in announcements (configuration) |
 | `switch` | **Alarm clock** *name* | per alarm clock | The alarm clock on or off (configuration) |
 | `notify` | **Announce** | room has speakers | Speaks a message in this room only |
@@ -313,6 +315,10 @@ On the **General** device:
 | `switch` | **Home later** *person* | Keeps the chosen lamps on until that person is home |
 | `notify` | **Announce** | Speaks a message on the house's speakers |
 | `sensor` | **Car charging** | The car's charging power, with its charging details as attributes |
+| `sensor` | **Departure check** | How many things are still on or open; attribute `items` (`kind`, `entity_id`, `name`, `state`). It looks at what you chose under **Departure check** |
+| `sensor` | **Energy now** | What the house uses now (W), with `grid_w` (negative: feeding in), `solar_w`, `price`, `cheapest_start` / `cheapest_end` (the cheapest 2 hours in a row of the coming 24 hours), `today_kwh` and `today_cost`; only with energy management and phase sensors |
+| `button` | **Departure check all off** | Switches off what the departure check may switch off (climates, switches, media; not the lamps) |
+| `button` | **All safe** | Ends the smoke state: RoomControl takes over again |
 | `select` | **Schedule choice** | The house's heating schedule (RoomMind selector) |
 
 With energy management, every air conditioner and car charger without a meter of its own gets a device with an estimated **Power** (W) and **Energy** (kWh) sensor, for Home Assistant's Energy dashboard.

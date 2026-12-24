@@ -1,0 +1,5 @@
+### More for wall panels and dashboards
+
+- New per room: switch **Take over** (attribute `until`) and sensor **Upcoming** (what RoomControl does next, with the list in `items`).
+- New for the house: sensors **Departure check** (what is still on or open) and **Energy now** (house, grid and sun in W, price, cheapest 2 hours, today), and buttons **Departure check all off** and **All safe** (after smoke).
+- The room's light has the attributes `climate_entity` (thermostat) and `climate_entities` (thermostat and air conditioners).

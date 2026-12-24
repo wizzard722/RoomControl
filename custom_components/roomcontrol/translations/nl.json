@@ -285,6 +285,48 @@
       },
       "estimated_energy": {
         "name": "Energie"
+      },
+      "upcoming": {
+        "name": "Straks",
+        "state_attributes": {
+          "items": {
+            "name": "Straks"
+          }
+        }
+      },
+      "departure": {
+        "name": "Vertrekcheck",
+        "state_attributes": {
+          "items": {
+            "name": "Nog aan of open"
+          }
+        }
+      },
+      "energy_now": {
+        "name": "Energie nu",
+        "state_attributes": {
+          "grid_w": {
+            "name": "Van het net (W)"
+          },
+          "solar_w": {
+            "name": "Van de zon (W)"
+          },
+          "price": {
+            "name": "Energieprijs nu"
+          },
+          "cheapest_start": {
+            "name": "Goedkoopste moment vanaf"
+          },
+          "cheapest_end": {
+            "name": "Goedkoopste moment tot"
+          },
+          "today_kwh": {
+            "name": "Verbruik vandaag (kWh)"
+          },
+          "today_cost": {
+            "name": "Kosten vandaag"
+          }
+        }
       }
     },
     "switch": {
@@ -314,6 +356,14 @@
       },
       "lock_slots_enabled": {
         "name": "{lock} – sluittijden"
+      },
+      "manual": {
+        "name": "Overnemen",
+        "state_attributes": {
+          "until": {
+            "name": "Tot"
+          }
+        }
       }
     },
     "button": {
@@ -325,6 +375,12 @@
       },
       "alarm_clock_stop": {
         "name": "Wekker {name} stoppen"
+      },
+      "all_off": {
+        "name": "Vertrekcheck alles uit"
+      },
+      "smoke_clear": {
+        "name": "Alles veilig"
       }
     },
     "notify": {

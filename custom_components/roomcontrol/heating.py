@@ -118,6 +118,14 @@ def room_devices(hass: HomeAssistant, room: dict[str, Any] | None) -> list[str]:
     return []
 
 
+def room_thermostat(hass: HomeAssistant, room: dict[str, Any] | None) -> str | None:
+    """The room's thermostat: the chosen one, else RoomMind's for this room."""
+    if chosen := heating_cfg(room).get("climate"):
+        return str(chosen)
+    roommind = f"climate.roommind_{(room or {}).get('area_id')}"
+    return roommind if hass.states.get(roommind) else None
+
+
 def area_climates(hass: HomeAssistant, room: dict[str, Any] | None) -> list[str]:
     """Climates in the room's area that are not the thermostat or chosen yet (suggestions)."""
     h = heating_cfg(room)
@@ -780,7 +788,7 @@ def room_status(hass: HomeAssistant, area: str) -> dict[str, Any]:
     room = next((r for r in rc_data(hass).get("rooms", []) if r.get("area_id") == area), None) or {}
     h = heating_cfg(room)
     g = general_cfg(hass)
-    climate = h.get("climate") or (f"climate.roommind_{area}" if hass.states.get(f"climate.roommind_{area}") else None)
+    climate = room_thermostat(hass, {**room, "area_id": area})
     st = hass.states.get(climate) if climate else None
     sel = g.get("selector") if h.get("scope") == "house" else h.get("selector")
     lo, hi = selector_range(hass, sel)

@@ -18,10 +18,13 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.helpers.event import async_track_state_change_event, async_track_time_change
+from homeassistant.util import dt as dt_util
 
 from .data import RoomControlConfigEntry, rc_data
-from .entity import GeneralEntity, RoomControlEntity, RoomEntity, any_available
+from .clocks import SIGNAL_CLOCKS_UPDATED
+from .departure import departure_entities, departure_items
+from .entity import GeneralEntity, RoomControlEntity, RoomEntity, any_available, keep_room_entities
 from .const import CONF_COVERS, DOMAIN, SIGNAL_CONFIG_UPDATED
 from .energy import SIGNAL_ENERGY
 from .covers_known import CLOSED, OPEN, PARTLY, SIGNAL_COVERS_KNOWN, known_covers
@@ -71,7 +74,9 @@ async def async_setup_entry(
 
     # "Energie" per room (kWh, energy_meter.py): while energy management is on
     # and phase sensors are set; for Home Assistant's Energy dashboard.
+    # With it, on the General device, "Energie nu": the whole house (W).
     energy_entities: dict[str, RoomEnergySensor] = {}
+    energy_now: list[EnergyNowSensor] = []
 
     @callback
     def _sync_energy(*_: Any) -> None:
@@ -81,6 +86,13 @@ async def async_setup_entry(
         on = energy_enabled(hass) and bool(energy.get("phase_sensors"))
         areas = managed_areas(hass)
         wanted = {r["area_id"] for r in rc_data(hass).get("rooms", []) if r.get("area_id") in areas} if on else set()
+        if on and not energy_now:
+            energy_now.append(EnergyNowSensor())
+            async_add_entities(energy_now)
+        elif not on and energy_now:
+            energy_now.clear()
+            if entity_id := er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"{DOMAIN}_energy_now"):
+                er.async_get(hass).async_remove(entity_id)
         new = [RoomEnergySensor(a) for a in wanted - energy_entities.keys()]
         for entity in new:
             energy_entities[entity.area_id] = entity
@@ -95,7 +107,8 @@ async def async_setup_entry(
     _sync_energy()
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_CONFIG_UPDATED, _sync_energy))
     # "Auto laden" on the General device: is the car charging, and how fast.
-    async_add_entities([EvChargingSensor()])
+    async_add_entities([EvChargingSensor(), DepartureSensor()])
+    keep_room_entities(hass, entry, "sensor", async_add_entities, UpcomingSensor)
 
     # An estimated meter (W + kWh) per air conditioner and car charger without a meter.
     meters: dict[str, list[_EstimatedMeter]] = {}
@@ -308,6 +321,117 @@ class EvChargingSensor(GeneralEntity, SensorEntity):
             }
         if self.hass is not None and self.entity_id:
             self.async_write_ha_state()
+
+
+class EnergyNowSensor(GeneralEntity, SensorEntity):
+    """What the house uses now (W), with the grid, sun, price and today."""
+
+    _attr_translation_key = "energy_now"
+    _rc_id_name = "Energie nu"  # for the entity ID (entity_ids.py)
+    _attr_unique_id = f"{DOMAIN}_energy_now"
+    _attr_device_class = SensorDeviceClass.POWER
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = UnitOfPower.WATT
+    _attr_suggested_display_precision = 0
+
+    async def async_added_to_hass(self) -> None:
+        from .energy_meter import SIGNAL_METER  # noqa: PLC0415
+
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_METER, self._refresh))
+        self._refresh()
+
+    @callback
+    def _refresh(self, *_: Any) -> None:
+        meter = rc_data(self.hass).get("meter")
+        now = meter.now() if meter is not None else {}
+        self._attr_native_value = now.pop("house_w", None)
+        self._attr_available = self._attr_native_value is not None
+        self._attr_extra_state_attributes = now
+        self.async_write_ha_state()
+
+
+class DepartureSensor(GeneralEntity, SensorEntity):
+    """How many things are still on or open in the house (departure.py)."""
+
+    _attr_translation_key = "departure"
+    _rc_id_name = "Vertrekcheck"  # for the entity ID (entity_ids.py)
+    _attr_unique_id = f"{DOMAIN}_departure"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _unrecorded_attributes = frozenset({"items"})
+
+    def __init__(self) -> None:
+        self._watching: set[str] = set()
+        self._unsub: CALLBACK_TYPE | None = None
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CONFIG_UPDATED, self._refresh))
+        # A device that starts or ends a run has no state change of its own.
+        self.async_on_remove(async_track_time_change(self.hass, self._refresh, second=0))
+        self._refresh()
+
+    async def async_will_remove_from_hass(self) -> None:
+        if self._unsub:
+            self._unsub()
+            self._unsub = None
+
+    @callback
+    def _refresh(self, *_: Any) -> None:
+        watch = departure_entities(self.hass)
+        if watch != self._watching:
+            if self._unsub:
+                self._unsub()
+            self._watching = watch
+            self._unsub = async_track_state_change_event(self.hass, watch, self._refresh) if watch else None
+        items = departure_items(self.hass)
+        self._attr_native_value = len(items)
+        self._attr_extra_state_attributes = {"items": [
+            {"kind": i["kind"], "entity_id": i["entity_id"], "name": i["name"],
+             "state": st.state if (st := self.hass.states.get(i["entity_id"])) is not None else None}
+            for i in items
+        ]}
+        self.async_write_ha_state()
+
+
+class UpcomingSensor(RoomEntity, SensorEntity):
+    """When RoomControl does something next in the room, and what comes after (panel "Straks")."""
+
+    _attr_translation_key = "upcoming"
+    _rc_id_name = "Straks"  # for the entity ID (entity_ids.py)
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _unrecorded_attributes = frozenset({"items"})
+
+    def __init__(self, area_id: str) -> None:
+        self.area_id = area_id
+        self._attr_unique_id = f"{DOMAIN}_{area_id}_upcoming"
+        self._watching: str | None = None
+        self._unsub: CALLBACK_TYPE | None = None
+
+    async def async_added_to_hass(self) -> None:
+        for signal in (SIGNAL_CONFIG_UPDATED, SIGNAL_CLOCKS_UPDATED):
+            self.async_on_remove(async_dispatcher_connect(self.hass, signal, self._refresh))
+        # What was upcoming passes, and what is a day ahead comes into view.
+        self.async_on_remove(async_track_time_change(self.hass, self._refresh, second=0))
+        self._refresh()
+
+    async def async_will_remove_from_hass(self) -> None:
+        if self._unsub:
+            self._unsub()
+            self._unsub = None
+
+    @callback
+    def _refresh(self, *_: Any) -> None:
+        light = rc_data(self.hass).get("entities", {}).get(self.area_id)
+        entity_id = getattr(light, "entity_id", None)
+        if entity_id != self._watching:  # e.g. a grace period that starts
+            if self._unsub:
+                self._unsub()
+            self._watching = entity_id
+            self._unsub = async_track_state_change_event(self.hass, [entity_id], self._refresh) if entity_id else None
+        items = light.upcoming() if light is not None else []
+        self._attr_available = light is not None
+        self._attr_native_value = dt_util.parse_datetime(items[0]["at"]) if items else None
+        self._attr_extra_state_attributes = {"items": items}
+        self.async_write_ha_state()
 
 
 class _EstimatedMeter(RoomControlEntity, SensorEntity):

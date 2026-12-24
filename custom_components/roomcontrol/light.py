@@ -1160,6 +1160,17 @@ class RoomControlLight(RoomControlEntity, LightEntity):
             "lux_ctrl": self.lux_status(),
             **self._clock_attrs(),
             "smoke": manager.status() if (manager := rc_data(self.hass).get("smoke")) else None,
+            **self._climate_attrs(),
+        }
+
+    def _climate_attrs(self) -> dict[str, Any]:
+        """The room's thermostat, and every climate of the room (thermostat first)."""
+        from .heating import room_devices, room_thermostat  # noqa: PLC0415
+
+        thermostat = room_thermostat(self.hass, self._room)
+        return {
+            "climate_entity": thermostat,
+            "climate_entities": list(dict.fromkeys([*([thermostat] if thermostat else []), *room_devices(self.hass, self._room)])),
         }
 
     @callback
@@ -4072,6 +4083,11 @@ class RoomControlLight(RoomControlEntity, LightEntity):
     @property
     def manual_active(self) -> bool:
         return self._manual
+
+    @property
+    def manual_until(self) -> datetime | None:
+        """Until when the room is taken over (None: it is not; smoke doesn't count)."""
+        return self._manual_until
 
     @property
     def room_config(self) -> dict[str, Any]:

@@ -1,5 +1,6 @@
 """Button platform: "stop" for every alarm clock and "Alles op slot" for rooms
-with several locks, on the room's device.
+with several locks, on the room's device; "Vertrekcheck alles uit" and "Alles
+veilig" (after smoke) on the General device.
 
 There is no snooze button: an alarm clock goes one step brighter each
 interval by itself. Snooze buttons of older versions are removed."""
@@ -16,7 +17,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 
 from .data import RoomControlConfigEntry, rc_data
-from .entity import RoomControlEntity, RoomEntity, any_available
+from .entity import GeneralEntity, RoomControlEntity, RoomEntity, any_available
 from .clocks import SIGNAL_CLOCKS_UPDATED, clock_key, room_clocks
 from .entity_ids import with_roomcontrol_ids
 from .const import DOMAIN, SIGNAL_CONFIG_UPDATED
@@ -71,6 +72,8 @@ async def async_setup_entry(
 
     _sync()
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_CONFIG_UPDATED, _sync))
+
+    async_add_entities([DepartureOffButton(), SmokeClearButton()])
 
     # "Alles op slot" for rooms with more than one lock.
     lock_buttons: dict[str, LockAllButton] = {}
@@ -146,6 +149,30 @@ class LockAllButton(RoomEntity, ButtonEntity):
     async def async_press(self) -> None:
         if (manager := rc_data(self.hass).get("locks")) is not None:
             await manager.lock_room(self.area_id)
+
+
+class DepartureOffButton(GeneralEntity, ButtonEntity):
+    """The departure check's "All off": what is still on and may be switched off."""
+
+    _attr_translation_key = "all_off"
+    _rc_id_name = "Vertrekcheck alles uit"  # for the entity ID (entity_ids.py)
+    _attr_unique_id = f"{DOMAIN}_all_off"
+
+    async def async_press(self) -> None:
+        if (departure := rc_data(self.hass).get("departure")) is not None:
+            await departure.switch_off()
+
+
+class SmokeClearButton(GeneralEntity, ButtonEntity):
+    """"All safe" after smoke: RoomControl takes over again."""
+
+    _attr_translation_key = "smoke_clear"
+    _rc_id_name = "Alles veilig"  # for the entity ID (entity_ids.py)
+    _attr_unique_id = f"{DOMAIN}_smoke_clear"
+
+    async def async_press(self) -> None:
+        if (smoke := rc_data(self.hass).get("smoke")) is not None:
+            smoke.clear()
 
 
 class ClockButton(RoomControlEntity, ButtonEntity):

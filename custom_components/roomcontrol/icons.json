@@ -14,6 +14,9 @@
     "sensor": {
       "covers_state": { "default": "mdi:curtains", "state": { "closed": "mdi:curtains-closed" } },
       "room_energy": { "default": "mdi:lightning-bolt" },
+      "energy_now": { "default": "mdi:home-lightning-bolt" },
+      "departure": { "default": "mdi:home-export-outline" },
+      "upcoming": { "default": "mdi:clock-outline" },
       "ev_charging": { "default": "mdi:car", "range": { "0": "mdi:car", "1": "mdi:car-electric" } }
     },
     "binary_sensor": {
@@ -23,6 +26,7 @@
     },
     "switch": {
       "dim": { "default": "mdi:brightness-4" },
+      "manual": { "default": "mdi:hand-back-right-off-outline", "state": { "on": "mdi:hand-back-right" } },
       "all_dim": { "default": "mdi:brightness-4" },
       "alarm_clock": { "default": "mdi:alarm", "state": { "off": "mdi:alarm-off" } },
       "announce": { "default": "mdi:bullhorn-outline" },
@@ -34,6 +38,8 @@
     },
     "button": {
       "lock_all": { "default": "mdi:lock-check" },
+      "all_off": { "default": "mdi:power" },
+      "smoke_clear": { "default": "mdi:shield-check" },
       "alarm_clock_snooze": { "default": "mdi:alarm-snooze" },
       "alarm_clock_stop": { "default": "mdi:alarm-off" }
     },

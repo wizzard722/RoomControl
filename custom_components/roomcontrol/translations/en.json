@@ -285,6 +285,48 @@
       },
       "estimated_energy": {
         "name": "Energy"
+      },
+      "upcoming": {
+        "name": "Upcoming",
+        "state_attributes": {
+          "items": {
+            "name": "Upcoming"
+          }
+        }
+      },
+      "departure": {
+        "name": "Departure check",
+        "state_attributes": {
+          "items": {
+            "name": "Still on or open"
+          }
+        }
+      },
+      "energy_now": {
+        "name": "Energy now",
+        "state_attributes": {
+          "grid_w": {
+            "name": "From the grid (W)"
+          },
+          "solar_w": {
+            "name": "From the sun (W)"
+          },
+          "price": {
+            "name": "Energy price now"
+          },
+          "cheapest_start": {
+            "name": "Cheapest time from"
+          },
+          "cheapest_end": {
+            "name": "Cheapest time until"
+          },
+          "today_kwh": {
+            "name": "Used today (kWh)"
+          },
+          "today_cost": {
+            "name": "Cost today"
+          }
+        }
       }
     },
     "switch": {
@@ -314,6 +356,14 @@
       },
       "lock_slots_enabled": {
         "name": "{lock} – lock times"
+      },
+      "manual": {
+        "name": "Take over",
+        "state_attributes": {
+          "until": {
+            "name": "Until"
+          }
+        }
       }
     },
     "button": {
@@ -325,6 +375,12 @@
       },
       "alarm_clock_stop": {
         "name": "Alarm clock {name} stop"
+      },
+      "all_off": {
+        "name": "Departure check all off"
+      },
+      "smoke_clear": {
+        "name": "All safe"
       }
     },
     "notify": {

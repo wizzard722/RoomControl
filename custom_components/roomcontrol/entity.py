@@ -7,17 +7,21 @@ device, or an estimated meter.
 """
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant, State, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import Entity
-from homeassistant.helpers.entity_platform import EntityPlatform
+from homeassistant.helpers.entity_platform import AddEntitiesCallback, EntityPlatform
 from homeassistant.helpers.typing import UndefinedType
 
-from .const import DOMAIN, GENERAL_DEVICE
+from .const import DOMAIN, GENERAL_DEVICE, SIGNAL_CONFIG_UPDATED
+from .data import RoomControlConfigEntry
+from .rooms import managed_areas
 
 MANUFACTURER = "RoomControl"
 
@@ -93,3 +97,30 @@ class GeneralEntity(RoomControlEntity):
     @property
     def device_info(self) -> DeviceInfo | None:
         return general_device()
+
+
+def keep_room_entities(
+    hass: HomeAssistant,
+    entry: RoomControlConfigEntry,
+    domain: str,
+    async_add_entities: AddEntitiesCallback,
+    make: Callable[[str], RoomEntity],
+) -> None:
+    """One entity (`make(area_id)`) for every managed room, also as rooms come and go."""
+    entities: dict[str, RoomEntity] = {}
+
+    @callback
+    def _sync(*_: Any) -> None:
+        wanted = managed_areas(hass)
+        new = {a: make(a) for a in wanted - entities.keys()}
+        entities.update(new)
+        if new:
+            async_add_entities(new.values())
+        ent_reg = er.async_get(hass)
+        for area_id in entities.keys() - wanted:
+            unique_id = entities.pop(area_id).unique_id or ""
+            if entity_id := ent_reg.async_get_entity_id(domain, DOMAIN, unique_id):
+                ent_reg.async_remove(entity_id)
+
+    _sync()
+    entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_CONFIG_UPDATED, _sync))
