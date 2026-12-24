@@ -14,6 +14,7 @@ used.
 On the General device: "Good moment to use power" ("Goed moment voor
 stroom", solar_use.py): on while the sun gives more than the house uses,
 the price is negative or it is one of the cheapest quarters of the day.
+Also there: "Car is charging" ("Autoladen", energy.py): on while the car charges.
 """
 from __future__ import annotations
 
@@ -110,7 +111,7 @@ async def async_setup_entry(
 
     _sync()
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_CONFIG_UPDATED, _sync))
-    async_add_entities([GoodMomentSensor()])
+    async_add_entities([GoodMomentSensor(), CarChargingSensor()])
 
 
 class CoversOpenSensor(RoomEntity, BinarySensorEntity):
@@ -257,3 +258,27 @@ class GoodMomentSensor(GeneralEntity, BinarySensorEntity):
             }
         if self.hass is not None and self.entity_id:
             self.async_write_ha_state()
+
+
+class CarChargingSensor(GeneralEntity, BinarySensorEntity):
+    """On while the car is charging, off while it is not (energy.py)."""
+
+    # No device class: the state then reads On / Off.
+    _attr_translation_key = "car_charging"
+    _rc_id_name = "Autoladen"  # for the entity ID (entity_ids.py)
+    _attr_unique_id = f"{DOMAIN}_car_charging"
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_ENERGY, self._refresh))
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CONFIG_UPDATED, self._refresh))
+        self._refresh()
+
+    @callback
+    def _refresh(self, *_: Any) -> None:
+        from .const import energy_enabled  # noqa: PLC0415
+
+        energy = rc_data(self.hass).get("energy") if energy_enabled(self.hass) else None
+        car = energy.status().get("car") if energy is not None else None
+        self._attr_available = bool(car)
+        self._attr_is_on = bool(car["charging"]) if car else None
+        self.async_write_ha_state()

@@ -412,6 +412,9 @@
       }
     },
     "binary_sensor": {
+      "car_charging": {
+        "name": "Autoladen"
+      },
       "good_moment": {
         "name": "Goed moment voor stroom",
         "state_attributes": {

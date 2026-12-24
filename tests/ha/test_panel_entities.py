@@ -15,7 +15,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
 from custom_components.roomcontrol import _async_save
-from custom_components.roomcontrol.const import DOMAIN
+from custom_components.roomcontrol.const import DOMAIN, SIGNAL_CONFIG_UPDATED
 from custom_components.roomcontrol.data import rc_data
 from custom_components.roomcontrol.energy_meter import SIGNAL_METER
 
@@ -239,3 +239,23 @@ async def test_names_in_dutch(hass: HomeAssistant, entry, area) -> None:
     ):
         assert _id(hass, domain, uid) == entity_id
         assert hass.states.get(entity_id).name == name
+
+
+async def test_car_is_charging(hass: HomeAssistant, entry, area) -> None:
+    uid = "roomcontrol_car_charging"
+    hass.states.async_set("sensor.car", "charging")
+    energy = {"charger_room": area.id, "charging_sensor": "sensor.car"}
+    await setup_rc(hass, entry, settings={"energy_enabled": True, "energy": energy})
+    assert _id(hass, "binary_sensor", uid) == "binary_sensor.roomcontrol_generiek_autoladen"
+    assert _state(hass, "binary_sensor", uid).state == "on"
+
+    hass.states.async_set("sensor.car", "idle")
+    rc_data(hass)["energy"]._tick()  # noqa: SLF001
+    await hass.async_block_till_done()
+    assert _state(hass, "binary_sensor", uid).state == "off"
+
+    for settings in ({"energy_enabled": True, "energy": {}}, {"energy_enabled": False, "energy": energy}):
+        rc_data(hass)["settings"] = settings
+        async_dispatcher_send(hass, SIGNAL_CONFIG_UPDATED)
+        await hass.async_block_till_done()
+        assert _state(hass, "binary_sensor", uid).state == "unavailable"

@@ -412,6 +412,9 @@
       }
     },
     "binary_sensor": {
+      "car_charging": {
+        "name": "Car is charging"
+      },
       "good_moment": {
         "name": "Good moment to use power",
         "state_attributes": {

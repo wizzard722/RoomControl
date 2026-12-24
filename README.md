@@ -315,6 +315,7 @@ On the **General** device:
 | `switch` | **Home later** *person* | Keeps the chosen lamps on until that person is home |
 | `notify` | **Announce** | Speaks a message on the house's speakers |
 | `sensor` | **Car charging** | The car's charging power, with its charging details as attributes |
+| `binary_sensor` | **Car is charging** | On while the car is charging, off while it is not; unavailable without energy management or a car set up |
 | `sensor` | **Departure check** | How many things are still on or open; attribute `items` (`kind`, `entity_id`, `name`, `state`). It looks at what you chose under **Departure check** |
 | `sensor` | **Energy now** | What the house uses now (W), with `grid_w` (negative: feeding in), `solar_w`, `price`, `cheapest_start` / `cheapest_end` (the cheapest 2 hours in a row of the coming 24 hours), `today_kwh` and `today_cost`; only with energy management and phase sensors |
 | `button` | **Departure check all off** | Switches off what the departure check may switch off (climates, switches, media; not the lamps) |
