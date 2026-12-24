@@ -63,6 +63,8 @@ async def test_notify_action(hass: HomeAssistant, entry, area) -> None:
         vol.Required("title"): str, vol.Required("message"): str, vol.Required("timeout_s"): int,
         vol.Required("level"): str, vol.Required("notify_id"): str, vol.Required("beep"): bool,
         vol.Required("priority"): int, vol.Required("action"): str}))
+    add("custom_notify_clear")
+    add("older_notify_clear")
     add("older_notify", vol.Schema({vol.Required("title"): str}))
     await setup_rc(hass, entry, rooms=[{"area_id": area.id, "lights": []}],
                    settings={"nspanel": {"on": True, "seconds": 0.5}})
@@ -96,6 +98,9 @@ async def test_notify_action(hass: HomeAssistant, entry, area) -> None:
     await hass.async_block_till_done()
     assert sorted(name for name, _ in calls) == ["easy_notification_clear", "older_notification_clear"]
     calls.clear()
+    await N.async_clear(hass, ["custom", "easy"])
+    assert [name for name, _ in calls] == ["custom_notification_clear", "custom_notify_clear", "easy_notification_clear"]
+    calls.clear()
     assert await N.async_show(hass, "T", "Hoi", seconds=0, panels=["custom"]) == ["custom"]
     assert calls[0][1]["timeout_s"] == 0
 
@@ -112,4 +117,4 @@ async def test_alarm_state_reaches_the_panel(hass: HomeAssistant, entry, area) -
             await auto._run_state("triggered")
     auto._notify("Paul komt thuis.")
     await hass.async_block_till_done()
-    assert [c["level"] for c in calls] == ["alarm", "alarm", "info"]
+    assert sorted(c["level"] for c in calls) == ["alarm", "alarm", "info"]  # separate tasks: any order
