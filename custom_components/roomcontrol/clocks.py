@@ -44,11 +44,23 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 import logging
-from typing import Any
+from typing import Any, cast
+import uuid
+
+import voluptuous as vol
 
 from homeassistant.components.media_player.const import MediaPlayerEntityFeature
 from homeassistant.const import ATTR_ENTITY_ID
-from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.core import (
+    CALLBACK_TYPE,
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+    callback,
+)
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import config_validation as cv, entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.helpers.event import (
     async_call_later,
@@ -61,7 +73,8 @@ from .data import rc_data
 from .smoke import smoke_active
 from .const import CONF_COVERS, CONF_GROUPS, CONF_MEDIA_PLAYERS, DOMAIN, SIGNAL_CONFIG_UPDATED
 from .control import rc_call
-from .rooms import room_persons
+from .heating import _area_of
+from .rooms import room_persons, stored_room
 from .slots import chosen_modes, mode_now
 
 _LOGGER = logging.getLogger(__name__)
@@ -614,17 +627,150 @@ class ClockManager:
         await self._save_clock(area_id, clock_id, {"enabled": False})
 
     async def _save_clock(self, area_id: str, clock_id: str, patch: dict[str, Any]) -> None:
-        from . import _async_save  # here: avoids an import cycle
+        clocks = (stored_room(self.hass, area_id) or {}).get(CONF_ALARM_CLOCKS) or []
+        await _store_clocks(self.hass, area_id, [{**c, **patch} if c.get("id") == clock_id else c for c in clocks])
 
-        rooms = []
-        for room in rc_data(self.hass).get("rooms", []):
-            if room.get("area_id") == area_id:
-                room = {
-                    **room,
-                    CONF_ALARM_CLOCKS: [
-                        {**c, **patch} if c.get("id") == clock_id else c
-                        for c in room.get(CONF_ALARM_CLOCKS, []) or []
-                    ],
-                }
-            rooms.append(room)
-        await _async_save(self.hass, rooms=rooms)
+
+async def _store_clocks(hass: HomeAssistant, area_id: str, clocks: list[dict[str, Any]]) -> None:
+    """Save a room's list of alarm clocks."""
+    from . import _async_save  # here: avoids an import cycle
+
+    await _async_save(hass, rooms=[
+        {**room, CONF_ALARM_CLOCKS: clocks} if room.get("area_id") == area_id else room
+        for room in rc_data(hass).get("rooms", [])
+    ])
+
+
+# ── actions: read and save alarm clocks (e.g. from an NSPanel) ──────────────
+
+MUSIC_ASSISTANT = ("music_assistant", "mass")
+
+GET_CLOCKS_SCHEMA = vol.Schema({vol.Required("area_id"): cv.string})
+# The limits are the ones of the panel's own fields.
+SAVE_CLOCK_SCHEMA = vol.Schema({
+    vol.Required("area_id"): cv.string,
+    vol.Optional("clock_id"): cv.string,
+    vol.Optional("name"): cv.string,
+    vol.Optional("time"): vol.All(cv.string, vol.Match(r"^([01]\d|2[0-3]):[0-5]\d\Z", msg="expected HH:MM")),
+    vol.Optional("days"): vol.All(
+        cv.ensure_list, [vol.All(vol.Coerce(int), vol.Range(min=0, max=6))], vol.Unique(), sorted),
+    vol.Optional("once"): cv.boolean,
+    vol.Optional("enabled"): cv.boolean,
+    vol.Optional("bundles"): vol.All(cv.ensure_list, [cv.string]),
+    vol.Optional("snooze"): cv.boolean,
+    vol.Optional("snoozes"): vol.All(vol.Coerce(int), vol.Range(min=0, max=10)),
+    vol.Optional("snooze_minutes"): vol.All(vol.Coerce(int), vol.Range(min=1, max=60)),
+    vol.Optional("music"): cv.boolean,
+    vol.Optional("media_player"): cv.entity_domain("media_player"),
+    vol.Optional("media"): vol.Schema({
+        vol.Required("media_content_id"): vol.All(cv.string, vol.Length(min=1)),
+        vol.Optional("media_content_type", default="music"): cv.string,
+    }, extra=vol.REMOVE_EXTRA),
+    vol.Optional("volume_start"): vol.All(vol.Coerce(int), vol.Range(min=0, max=100)),
+    vol.Optional("volume_end"): vol.All(vol.Coerce(int), vol.Range(min=0, max=100)),
+    vol.Optional("covers_open"): cv.boolean,
+})
+
+
+def _clock_players(hass: HomeAssistant, area_id: str) -> list[str]:
+    """The players a clock offers in a room without its own media players: those
+    in the area, then Music Assistant's without an area (panel: `_clockPlayers`)."""
+    registry = er.async_get(hass)
+    here: list[str] = []
+    loose: list[str] = []
+    for entity_id in sorted(hass.states.async_entity_ids("media_player")):
+        entity = registry.async_get(entity_id)
+        platform = entity.platform if entity else ""
+        area = _area_of(hass, entity_id)
+        if area == area_id and platform != DOMAIN:
+            here.append(entity_id)
+        elif area is None and platform in MUSIC_ASSISTANT:
+            loose.append(entity_id)
+    return here + loose
+
+
+def _new_clock(hass: HomeAssistant, room: dict[str, Any]) -> dict[str, Any]:
+    """A new clock without id: the same values as the panel's `_addClock`."""
+    clock: dict[str, Any] = {
+        "name": "", "time": "07:00", "days": [0, 1, 2, 3, 4], "enabled": True,
+        "bundles": [g["id"] for g in room.get(CONF_GROUPS) or [] if g.get("id")],
+        "snooze": False, "snoozes": 3, "snooze_minutes": 5,
+        "music": False, "volume_start": 10, "volume_end": 35,
+        "stop_music": True, "stop_light": False,
+    }
+    if not room.get(CONF_MEDIA_PLAYERS) and len(players := _clock_players(hass, room["area_id"])) == 1:
+        clock["media_player"] = players[0]
+    return clock
+
+
+def _clock_room(hass: HomeAssistant, area_id: str) -> dict[str, Any]:
+    if (room := stored_room(hass, area_id)) is None:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="unknown_area", translation_placeholders={"areas": area_id})
+    return room
+
+
+def _used_media(hass: HomeAssistant) -> list[dict[str, str]]:
+    """The different music that the clocks of all rooms play."""
+    out: dict[str, dict[str, str]] = {}
+    for _, clock in room_clocks(hass):
+        media = clock.get("media") or {}
+        if content_id := media.get("media_content_id"):
+            out.setdefault(content_id, {
+                "media_content_id": content_id,
+                "media_content_type": media.get("media_content_type") or "music",
+                "title": content_id.rsplit("/", 1)[-1] or content_id,  # as the panel shows it
+            })
+    return list(out.values())
+
+
+async def _get_clocks_service(call: ServiceCall) -> ServiceResponse:
+    hass = call.hass
+    room = _clock_room(hass, call.data["area_id"])
+    players = [p for p in room.get(CONF_MEDIA_PLAYERS) or [] if p] or _clock_players(hass, room["area_id"])
+    return cast(ServiceResponse, {
+        "clocks": room.get(CONF_ALARM_CLOCKS) or [],
+        "defaults": _new_clock(hass, room),
+        "bundles": [
+            {"id": g["id"], "name": (g.get("name") or "").strip() or f"Lichtbundel {i + 1}"}
+            for i, g in enumerate(room.get(CONF_GROUPS) or []) if g.get("id")
+        ],
+        "covers": any(room.get(CONF_COVERS) or []),
+        "players": [
+            {"entity_id": p, "name": st.name if (st := hass.states.get(p)) else p} for p in players
+        ],
+        "media": _used_media(hass),
+    })
+
+
+async def _save_clock_service(call: ServiceCall) -> ServiceResponse:
+    hass = call.hass
+    patch = dict(call.data)
+    room = _clock_room(hass, patch.pop("area_id"))
+    clock_id: str | None = patch.pop("clock_id", None)
+    clocks: list[dict[str, Any]] = room.get(CONF_ALARM_CLOCKS) or []
+    if clock_id is not None and not any(c.get("id") == clock_id for c in clocks):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="unknown_clock", translation_placeholders={"clock": clock_id})
+    known = {g.get("id") for g in room.get(CONF_GROUPS) or []}
+    if unknown := [b for b in patch.get("bundles", []) if b not in known]:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="unknown_bundle",
+            translation_placeholders={"bundles": ", ".join(unknown)})
+    if clock_id is None:
+        clock_id = f"w{uuid.uuid4().hex[:11]}"
+        clocks = [*clocks, {"id": clock_id, **_new_clock(hass, room), **patch}]
+    else:
+        clocks = [{**c, **patch} if c.get("id") == clock_id else c for c in clocks]
+    await _store_clocks(hass, room["area_id"], clocks)
+    return {"clock_id": clock_id}
+
+
+@callback
+def register_clock_services(hass: HomeAssistant) -> None:
+    hass.services.async_register(
+        DOMAIN, "get_alarm_clocks", _get_clocks_service,
+        schema=GET_CLOCKS_SCHEMA, supports_response=SupportsResponse.ONLY)
+    hass.services.async_register(
+        DOMAIN, "save_alarm_clock", _save_clock_service,
+        schema=SAVE_CLOCK_SCHEMA, supports_response=SupportsResponse.OPTIONAL)

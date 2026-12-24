@@ -47,6 +47,90 @@
           "description": "Naam van een panelengroep uit RoomControl (leeg: alle panelen)."
         }
       }
+    },
+    "get_alarm_clocks": {
+      "name": "Wekkers ophalen",
+      "description": "Geef de wekkers van een ruimte terug, en wat een wekker daar kan gebruiken: lichtbundels, gordijnen, mediaspelers en muziek.",
+      "fields": {
+        "area_id": {
+          "name": "Ruimte",
+          "description": "De ruimte."
+        }
+      }
+    },
+    "save_alarm_clock": {
+      "name": "Wekker opslaan",
+      "description": "Wijzig een wekker van een ruimte, of voeg er een toe. Velden die je weglaat, blijven zoals ze zijn.",
+      "fields": {
+        "area_id": {
+          "name": "Ruimte",
+          "description": "De ruimte."
+        },
+        "clock_id": {
+          "name": "Wekker",
+          "description": "Id van de wekker die je wijzigt (leeg: een nieuwe wekker)."
+        },
+        "name": {
+          "name": "Naam",
+          "description": "Naam van de wekker."
+        },
+        "time": {
+          "name": "Tijd",
+          "description": "Wanneer de wekker afgaat (UU:MM)."
+        },
+        "days": {
+          "name": "Dagen",
+          "description": "Dagen waarop de wekker afgaat: 0 (maandag) tot en met 6 (zondag)."
+        },
+        "once": {
+          "name": "Eenmalig",
+          "description": "Gaat één keer af en zet zichzelf daarna uit."
+        },
+        "enabled": {
+          "name": "Aan",
+          "description": "De wekker staat aan."
+        },
+        "bundles": {
+          "name": "Lichtbundels",
+          "description": "Ids van de lichtbundels die aangaan."
+        },
+        "snooze": {
+          "name": "Stap voor stap",
+          "description": "In stappen feller en harder."
+        },
+        "snoozes": {
+          "name": "Extra stappen",
+          "description": "Hoeveel stappen na de eerste."
+        },
+        "snooze_minutes": {
+          "name": "Minuten per stap",
+          "description": "Tijd tussen twee stappen."
+        },
+        "music": {
+          "name": "Muziek",
+          "description": "Speel muziek."
+        },
+        "media_player": {
+          "name": "Mediaspeler",
+          "description": "Waar de muziek speelt."
+        },
+        "media": {
+          "name": "Muziekkeuze",
+          "description": "Wat er speelt: media_content_id en media_content_type."
+        },
+        "volume_start": {
+          "name": "Volume bij de eerste stap",
+          "description": "In procenten."
+        },
+        "volume_end": {
+          "name": "Volume bij de laatste stap",
+          "description": "In procenten."
+        },
+        "covers_open": {
+          "name": "Gordijnen openen",
+          "description": "Open de gordijnen van de ruimte."
+        }
+      }
     }
   },
   "entity": {
@@ -327,6 +411,12 @@
     },
     "leave_during_vacation": {
       "message": "Vakantie staat aan; Verlof kan pas als de vakantie voorbij is."
+    },
+    "unknown_clock": {
+      "message": "Onbekende wekker: {clock}."
+    },
+    "unknown_bundle": {
+      "message": "Onbekende lichtbundel: {bundles}."
     }
   },
   "device": {

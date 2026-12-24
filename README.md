@@ -523,7 +523,7 @@ Used with: WLED, LG ThinQ air conditioners, RoomMind (heating schedules), NSPane
 
 ## Service actions
 
-RoomControl adds two actions you can use in automations and scripts. Both can return a response (`response_variable`).
+RoomControl adds four actions you can use in automations and scripts. All can return a response (`response_variable`).
 
 ### `roomcontrol.announce`
 
@@ -561,6 +561,45 @@ action: roomcontrol.nspanel_message
 data:
   message: "Washing machine is done"
   seconds: 120
+```
+
+### `roomcontrol.get_alarm_clocks`
+
+Return the alarm clocks of a room and what a clock can use there, for example to show them on a wall panel. Only returns a response.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `area_id` | yes | The room's area id. |
+
+Response: `clocks` (as stored, with their `id`), `defaults` (the values of a new clock), `bundles` (`id`, `name`), `covers` (the room has curtains), `players` (`entity_id`, `name`) and `media` (the music used by any clock: `media_content_id`, `media_content_type`, `title`).
+
+### `roomcontrol.save_alarm_clock`
+
+Change an alarm clock, or add one. Fields you leave out stay as they are; a new clock starts from `defaults`.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `area_id` | yes | The room's area id. |
+| `clock_id` | no | The clock to change. Empty: a new clock. |
+| `name` | no | Name of the clock. |
+| `time` | no | `"HH:MM"` (in quotes). |
+| `days` | no | List of 0 (Monday) to 6 (Sunday). |
+| `once`, `enabled` | no | Goes off one time; the clock is on. |
+| `bundles` | no | List of light bundle ids of this room. |
+| `snooze`, `snoozes`, `snooze_minutes` | no | In steps; extra steps (0–10); minutes per step (1–60). |
+| `music`, `media_player`, `media` | no | Play music; where; what (`media_content_id`, `media_content_type`). |
+| `volume_start`, `volume_end` | no | Volume at the first and last step (0–100). |
+| `covers_open` | no | Open the room's curtains. |
+
+Response: `clock_id`. The action fails with a clear message for an unknown room, clock or light bundle.
+
+```yaml
+action: roomcontrol.save_alarm_clock
+data:
+  area_id: slaapkamer
+  time: "07:15"
+  days: [0, 1, 2, 3, 4]
+  covers_open: true
 ```
 
 ---

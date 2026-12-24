@@ -47,6 +47,90 @@
           "description": "Name of a panel group set in RoomControl (empty: every panel)."
         }
       }
+    },
+    "get_alarm_clocks": {
+      "name": "Get alarm clocks",
+      "description": "Return a room's alarm clocks and what a clock can use there: light bundles, curtains, media players and music.",
+      "fields": {
+        "area_id": {
+          "name": "Area",
+          "description": "The room."
+        }
+      }
+    },
+    "save_alarm_clock": {
+      "name": "Save alarm clock",
+      "description": "Change an alarm clock of a room, or add one. Fields left out stay as they are.",
+      "fields": {
+        "area_id": {
+          "name": "Area",
+          "description": "The room."
+        },
+        "clock_id": {
+          "name": "Alarm clock",
+          "description": "Id of the clock to change (empty: a new clock)."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Name of the clock."
+        },
+        "time": {
+          "name": "Time",
+          "description": "When it goes off (HH:MM)."
+        },
+        "days": {
+          "name": "Days",
+          "description": "Days it goes off: 0 (Monday) to 6 (Sunday)."
+        },
+        "once": {
+          "name": "Once",
+          "description": "Goes off one time and then switches itself off."
+        },
+        "enabled": {
+          "name": "On",
+          "description": "The clock is on."
+        },
+        "bundles": {
+          "name": "Light bundles",
+          "description": "Ids of the light bundles that go on."
+        },
+        "snooze": {
+          "name": "Step by step",
+          "description": "Brighter and louder in steps."
+        },
+        "snoozes": {
+          "name": "Extra steps",
+          "description": "How many steps after the first."
+        },
+        "snooze_minutes": {
+          "name": "Minutes per step",
+          "description": "Time between two steps."
+        },
+        "music": {
+          "name": "Music",
+          "description": "Play music."
+        },
+        "media_player": {
+          "name": "Media player",
+          "description": "Where the music plays."
+        },
+        "media": {
+          "name": "Music choice",
+          "description": "What plays: media_content_id and media_content_type."
+        },
+        "volume_start": {
+          "name": "Volume at the first step",
+          "description": "In percent."
+        },
+        "volume_end": {
+          "name": "Volume at the last step",
+          "description": "In percent."
+        },
+        "covers_open": {
+          "name": "Open curtains",
+          "description": "Open the room's curtains."
+        }
+      }
     }
   },
   "entity": {
@@ -327,6 +411,12 @@
     },
     "leave_during_vacation": {
       "message": "Vacation is on; Leave can only be turned on after the vacation."
+    },
+    "unknown_clock": {
+      "message": "Unknown alarm clock: {clock}."
+    },
+    "unknown_bundle": {
+      "message": "Unknown light bundle: {bundles}."
     }
   },
   "device": {

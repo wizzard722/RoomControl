@@ -200,6 +200,11 @@ follows these rules; when a rule's state changes, update the tier ADR and
   device, `_phM`), styles `.fz-*`, texts `fz.*`. Devices count on their
   room's phase; "ac" parts on the outdoor unit's phase, the car on the
   charger's phase.
+- **Rooms saved by the panel are merged** (`merge.py`, Dec 2026): `Ie(hass,
+  {rooms}, base)` sends the rooms as the page knew them; `set_config` keeps
+  what changed elsewhere (per field, alarm clocks per clock). Never save
+  rooms without `base`. `roomcontrol/subscribe_config` makes an open page
+  reload its rooms.
 - **Working agreement:** for a new request or problem, first give an
   analysis (what happens, where in the code) and a proposal (with options
   and a recommendation); build only after the user says so ("bouw").

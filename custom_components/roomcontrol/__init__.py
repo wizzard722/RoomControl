@@ -23,7 +23,7 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
 
 from .data import RoomControlConfigEntry, RoomControlData, rc_data
-from .clocks import ClockManager
+from .clocks import ClockManager, register_clock_services
 from .locks import LockManager
 from .learn import LearnStore
 from .smoke import SmokeManager
@@ -35,6 +35,7 @@ from .vacuums import VacuumManager
 from .control import FullControl, rc_call
 from .covers_known import CoverMemory
 from .memory import Memory
+from .merge import merge_items
 from .lamp_sync import LampSync
 from .room_switches import RoomSwitches, never_off
 from .energy import Energy
@@ -168,6 +169,8 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
 
     websocket_api.async_register_command(hass, ws_get_config)
     websocket_api.async_register_command(hass, ws_set_config)
+    websocket_api.async_register_command(hass, ws_subscribe_config)
+    register_clock_services(hass)
     websocket_api.async_register_command(hass, ws_set_dim)
     websocket_api.async_register_command(hass, ws_set_manual)
     websocket_api.async_register_command(hass, ws_alarm_status)
@@ -680,6 +683,8 @@ def ws_get_config(
             {vol.Optional("rooms"): [dict], vol.Optional("settings"): dict},
             extra=vol.ALLOW_EXTRA,
         ),
+        # The rooms as the page knew them before its changes (see merge.py).
+        vol.Optional("base"): [dict],
     }
 )
 @async_response
@@ -694,9 +699,30 @@ async def ws_set_config(
     if rooms is not None and any(not r.get("area_id") for r in rooms):
         connection.send_error(msg["id"], "invalid_format", "Every room needs an area_id")
         return
+    base = msg.get("base")
+    if rooms is not None and base is not None:
+        rooms = merge_items(base, rooms, _data(hass)["rooms"], "area_id")
     await _async_save(hass, rooms=rooms, settings=settings)
     _LOGGER.debug("RoomControl config saved")
-    connection.send_result(msg["id"], {"success": True})
+    connection.send_result(msg["id"], {"success": True, **({} if base is None else {"rooms": rooms})})
+
+
+@websocket_command({vol.Required("type"): f"{DOMAIN}/subscribe_config"})
+@callback
+def ws_subscribe_config(
+    hass: HomeAssistant,
+    connection: ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Tell an open page that the config changed (also right after (re)connecting)."""
+
+    @callback
+    def _changed() -> None:
+        connection.send_message(websocket_api.messages.event_message(msg["id"], None))
+
+    connection.subscriptions[msg["id"]] = async_dispatcher_connect(hass, SIGNAL_CONFIG_UPDATED, _changed)
+    connection.send_result(msg["id"])
+    _changed()
 
 
 @websocket_command(

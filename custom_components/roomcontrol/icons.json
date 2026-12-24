@@ -46,6 +46,8 @@
   },
   "services": {
     "announce": { "service": "mdi:bullhorn" },
-    "nspanel_message": { "service": "mdi:message-text" }
+    "nspanel_message": { "service": "mdi:message-text" },
+    "get_alarm_clocks": { "service": "mdi:alarm-multiple" },
+    "save_alarm_clock": { "service": "mdi:alarm-check" }
   }
 }

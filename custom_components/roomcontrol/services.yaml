@@ -36,3 +36,95 @@ nspanel_message:
       example: "Beneden"
       selector:
         text:
+
+get_alarm_clocks:
+  fields:
+    area_id:
+      required: true
+      selector:
+        area:
+
+save_alarm_clock:
+  fields:
+    area_id:
+      required: true
+      selector:
+        area:
+    clock_id:
+      required: false
+      selector:
+        text:
+    name:
+      required: false
+      selector:
+        text:
+    time:
+      required: false
+      example: "07:00"
+      selector:
+        text:
+    days:
+      required: false
+      example: [0, 1, 2, 3, 4]
+      selector:
+        object:
+    once:
+      required: false
+      selector:
+        boolean:
+    enabled:
+      required: false
+      selector:
+        boolean:
+    bundles:
+      required: false
+      selector:
+        object:
+    snooze:
+      required: false
+      selector:
+        boolean:
+    snoozes:
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 10
+    snooze_minutes:
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 60
+          unit_of_measurement: "min"
+    music:
+      required: false
+      selector:
+        boolean:
+    media_player:
+      required: false
+      selector:
+        entity:
+          domain: media_player
+    media:
+      required: false
+      selector:
+        object:
+    volume_start:
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 100
+          unit_of_measurement: "%"
+    volume_end:
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 100
+          unit_of_measurement: "%"
+    covers_open:
+      required: false
+      selector:
+        boolean:
