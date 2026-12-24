@@ -115,6 +115,13 @@ def _timers(hass: HomeAssistant) -> dict[str, CALLBACK_TYPE]:
     return rc_data(hass).setdefault("nspanel_timers", {})
 
 
+def _all_safe(hass: HomeAssistant) -> tuple[str, str]:
+    """Title (also the button on the smoke message) and text of "All safe"."""
+    if (hass.config.language or "").lower().startswith("nl"):
+        return "Alles veilig", "De rookmelding is voorbij."
+    return "All safe", "The smoke alert is over."
+
+
 async def async_show(hass: HomeAssistant, label: str, message: str,
                      seconds: float | None = None, panels: list[str] | None = None,
                      source: str = "message", state: str | None = None) -> list[str]:
@@ -134,6 +141,10 @@ async def async_show(hass: HomeAssistant, label: str, message: str,
         "notify_id": f"roomcontrol_{source}" + ("_state" if state and source == "alarm" else ""),
         "timeout_s": max(0, math.ceil(seconds)), "action": "",
     }
+    if source == "smoke" and state is None:
+        # Stays while there is smoke: until closed, or "All safe" replaces it. NSPanel
+        # Control handles the button (it presses RoomControl's "All safe").
+        notify |= {"timeout_s": 0, "action": _all_safe(hass)[0]}
     timers = _timers(hass)
     shown: list[str] = []
     for panel in targets:
@@ -201,8 +212,7 @@ def nspanel_message(hass: HomeAssistant, source: str, message: str, title: str |
 @callback
 def nspanel_smoke_clear(hass: HomeAssistant) -> None:
     """"All safe": a short message takes the place of the smoke message."""
-    nl = (hass.config.language or "").lower().startswith("nl")
-    title, message = ("Alles veilig", "De rookmelding is voorbij.") if nl else ("All safe", "The smoke alert is over.")
+    title, message = _all_safe(hass)
     nspanel_message(hass, "smoke", message, title=title, state="clear", seconds=CLEAR_SECONDS)
 
 

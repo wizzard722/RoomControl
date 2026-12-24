@@ -78,8 +78,9 @@ async def test_notify_action(hass: HomeAssistant, entry, area) -> None:
 
     got = await sent("smoke")
     assert got == {
-        "custom_notify": {"title": "T", "message": "Hoi", "timeout_s": 1, "level": "alarm",
-                          "notify_id": "roomcontrol_smoke", "beep": True, "priority": 90, "action": ""},
+        # smoke stays until it is closed or "All safe", whose button is on it
+        "custom_notify": {"title": "T", "message": "Hoi", "timeout_s": 0, "level": "alarm",
+                          "notify_id": "roomcontrol_smoke", "beep": True, "priority": 90, "action": "All safe"},
         "easy_notification_show": {"label": "T", "message": "Hoi"},
         "older_notification_show": {"label": "T", "message": "Hoi"},
     }
@@ -93,6 +94,7 @@ async def test_notify_action(hass: HomeAssistant, entry, area) -> None:
     ):
         data = (await sent(source, state))["custom_notify"]
         assert (data["level"], data["priority"], data["beep"], data["notify_id"]) == want
+        assert (data["timeout_s"], data["action"]) == (1, "")
 
     calls.clear()
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=10))
@@ -137,6 +139,8 @@ async def test_all_safe_replaces_the_smoke_message(hass: HomeAssistant, entry, a
     await hass.async_block_till_done()
     assert {name: data.get("notify_id") for name, data in calls} == {
         "custom_notify": "roomcontrol_smoke", "easy_notification_show": None}
+
+    assert (dict(calls)["custom_notify"]["action"], dict(calls)["custom_notify"]["timeout_s"]) == ("Alles veilig", 0)
 
     calls.clear()
     smoke.clear()

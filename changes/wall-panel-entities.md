@@ -5,3 +5,4 @@
 - The room's light has the attributes `climate_entity` (thermostat) and `climate_entities` (thermostat and air conditioners).
 - Fixed: a room's **Dim** switch could stay unavailable after a restart until something was saved in the panel.
 - **All safe** replaces the smoke message on the NSPanels with a short "All safe".
+- On NSPanels with the notify action the smoke message stays until it is closed or **All safe**, and has an **All safe** button (handled by NSPanel Control).
