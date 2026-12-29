@@ -3,7 +3,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.const import STATE_ON
+from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.util import dt as dt_util
 
 from .data import rc_data
@@ -227,6 +228,12 @@ def fan_group(hass: HomeAssistant, area_id: str) -> list[str]:
 
 
 @callback
+def fan_is_on(state: State, off_min: Any) -> bool:
+    """The fan runs; with the room option "fan_off_min" (off = 1%) 1% is off."""
+    pct = state.attributes.get("percentage")
+    return state.state == STATE_ON and not (off_min and isinstance(pct, (int, float)) and pct <= 1)
+
+
 def room_fans(hass: HomeAssistant, area_id: str) -> list[str]:
     """The room's own fans plus those of the rooms it shares fans with."""
     fans: list[str] = []

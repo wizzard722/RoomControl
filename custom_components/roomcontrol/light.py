@@ -166,6 +166,7 @@ from .rooms import (
     group_motion_sensors,
     anyone_home,
     fan_group,
+    fan_is_on,
     household_persons,
     room_fan_steps,
     room_neighbours,
@@ -3479,7 +3480,8 @@ class RoomControlLight(RoomControlEntity, LightEntity):
         resume_off_at: datetime | None = None
         if act is None and key in restored:
             info = restored.pop(key) or {}
-            on = [st for f in key if (st := self.hass.states.get(f)) is not None and st.state == STATE_ON]
+            on = [st for f in key if (st := self.hass.states.get(f)) is not None
+                  and fan_is_on(st, self._room.get("fan_off_min"))]
             if on:
                 # RoomControl had these fans on before Home Assistant restarted:
                 # carry on with that activity (its start, the step reached and

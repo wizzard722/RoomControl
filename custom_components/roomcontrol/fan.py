@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.fan import FanEntity, FanEntityFeature
-from homeassistant.const import ATTR_ENTITY_ID, STATE_ON
+from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
@@ -15,7 +15,7 @@ from .data import RoomControlConfigEntry, rc_data
 from .entity import RoomEntity, any_available
 from .entity_ids import with_roomcontrol_ids
 from .const import CONF_FANS_NAME, DEFAULT_FANS_NAME, DOMAIN, SIGNAL_CONFIG_UPDATED
-from .rooms import managed_areas, room_fans, stored_room
+from .rooms import fan_is_on, managed_areas, room_fans, stored_room
 
 
 def _unique_id(area_id: str) -> str:
@@ -25,6 +25,8 @@ def _unique_id(area_id: str) -> str:
 # No polling; every action goes through another integration, which limits
 # its own calls. 0 = no limit on parallel updates for this platform.
 PARALLEL_UPDATES = 0
+
+FAN_LOW = 33  # the panel's speed "Low"
 
 
 async def async_setup_entry(
@@ -95,7 +97,8 @@ class RoomFan(RoomEntity, FanEntity):
             self._members = members
             self._unsub = async_track_state_change_event(self.hass, members, self._refresh) if members else None
         states = [s for f in self._members if (s := self.hass.states.get(f)) is not None]
-        on = [s for s in states if s.state == STATE_ON]
+        off_min = self._off_min()
+        on = [s for s in states if fan_is_on(s, off_min)]
         speeds = [p for s in on if isinstance(p := s.attributes.get("percentage"), (int, float))]
         self._attr_available = any_available(states)
         self._attr_is_on = bool(on)
@@ -117,6 +120,10 @@ class RoomFan(RoomEntity, FanEntity):
             self._unsub()
             self._unsub = None
 
+    def _off_min(self) -> bool:
+        """Room option "fan_off_min": off means 1%."""
+        return bool((stored_room(self.hass, self.area_id) or {}).get("fan_off_min"))
+
     async def _call(self, service: str, **data: Any) -> None:
         if self._members:
             await self.hass.services.async_call(
@@ -126,12 +133,15 @@ class RoomFan(RoomEntity, FanEntity):
     async def async_turn_on(self, percentage: int | None = None, preset_mode: str | None = None, **kwargs: Any) -> None:
         if percentage is not None:
             await self._call("set_percentage", percentage=percentage)
+        elif self._off_min():
+            # At 1% the fan is already on for Home Assistant: turn_on may do nothing.
+            await self._call("set_percentage", percentage=FAN_LOW)
         else:
             await self._call("turn_on")
 
     async def _off(self) -> None:
         """Off; with the room option "fan_off_min" (off = 1%) to 1% instead."""
-        if (stored_room(self.hass, self.area_id) or {}).get("fan_off_min"):
+        if self._off_min():
             await self._call("set_percentage", percentage=1)
         else:
             await self._call("turn_off")
