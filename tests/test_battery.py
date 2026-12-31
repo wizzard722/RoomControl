@@ -94,6 +94,7 @@ async def main():
     check("test discharge 500 → −500", calls, [("number", -500)])
     # measure: discharging 1 kW for 6 min while importing at 0.30 → about +0.03 €
     hass.states.async_set("sensor.bat_w", "-1000", {"unit_of_measurement": "W"})
+    hb.months.clear()  # the ticks above may fall in the next month
     hb._last = dt_util.utcnow() - timedelta(minutes=6); hb._measure(dt_util.utcnow())
     m = list(hb.months.values())[0]
     check("measured value ≈ 0.1 kWh × 0.30 − wear", round(m, 3), round(0.1 * 0.30 - 0.1 * 0.03, 3))
