@@ -31,9 +31,10 @@ async def run(hass, restored_on, restored_inside, last_alarm, alarm_now, inside,
 
 async def main():
     hass = HomeAssistant(tempfile.mkdtemp()); hass.data[DOMAIN] = {}
-    # follows the alarm: its state at startup decides
+    # follows the alarm: only a state that changed while down decides
     check("start armed home, was off: on", (await run(hass, False, False, "disarmed", "armed_home", False))[0], True)
-    check("start disarmed, was on in slot: off", (await run(hass, True, True, "disarmed", "disarmed", True))[0], False)
+    check("disarmed while down: off", (await run(hass, True, True, "armed_home", "disarmed", True))[0], False)
+    check("still disarmed, was on: stays on", (await run(hass, True, True, "disarmed", "disarmed", True))[0], True)
     check("start armed away: restored on stays", (await run(hass, True, False, "armed_home", "armed_away", False))[0], True)
     check("start armed away: restored off stays", (await run(hass, False, False, "armed_home", "armed_away", False))[0], False)
     # not following the alarm: as before the restart / time slots
@@ -57,7 +58,10 @@ async def main():
     check("alarm unknown at startup: restored off", on, False)
     calls.clear(); sw._set = fake_set
     sw._on_alarm(ev("armed_home", "unavailable")); await hass.async_block_till_done()
-    check("then armed home appears (same as before restart): still applied", calls, [True])
+    check("then armed home appears (same as before restart): nothing changes", calls, [])
+    sw._last_alarm = "disarmed"
+    sw._on_alarm(ev("armed_home", "unavailable")); await hass.async_block_till_done()
+    check("armed home appears (disarmed before the restart): applied", calls, [True])
     # Vacation
     hass.data[DOMAIN]["settings"] = {"alarm_entity": "alarm_control_panel.h", "vacation_follows_alarm": True}
     # Since 2.2.0: Vakantie = "away" and follows Armed Vacation; Verlof ("home") is never touched by the alarm.

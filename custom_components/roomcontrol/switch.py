@@ -346,8 +346,8 @@ class AllDimSwitch(GeneralEntity, RestoreEntity, SwitchEntity):
 
     With a time window (general settings) it switches on by itself when the
     window starts and off when it ends; in between it can still be switched
-    by hand. "Follows the alarm": Armed Home → all dim, Disarmed → all back
-    (also at startup: the alarm's state then decides)."""
+    by hand. "Follows the alarm": Armed Home → all dim, Disarmed → all back.
+    A restart changes nothing, unless a slot or the alarm changed meanwhile."""
 
     _last_alarm: str | None = None
 
@@ -427,13 +427,12 @@ class AllDimSwitch(GeneralEntity, RestoreEntity, SwitchEntity):
         new = event.data.get("new_state")
         if new is None or new.state in ALARM_TRANSITIONAL:
             return
+        if not getattr(self, "_started", True):
+            return  # before the start _startup decides (it compares with the state from before the restart)
         previous, self._last_alarm = self._last_alarm, new.state
         self._refresh()
-        if not getattr(self, "_started", True):
-            return  # before the start _startup decides
-        if new.state == previous and getattr(self, "_alarm_applied", True):
-            return  # same state: nothing new
-        self._alarm_applied = True  # (an alarm that was unknown at startup: apply it now)
+        if new.state == previous:
+            return  # same state (also from before the restart): nothing new
         self._follow_alarm(new.state)
 
     @callback
@@ -452,27 +451,29 @@ class AllDimSwitch(GeneralEntity, RestoreEntity, SwitchEntity):
 
     @callback
     def _startup(self, _hass: Any = None) -> None:
-        """Home Assistant has started: put All dim back as it was before the
-        restart (rooms don't keep their Dim), then apply what changed while
-        RoomControl was down: a time slot that started or ended, and (follows
-        the alarm) an alarm that was disarmed in the meantime."""
+        """Home Assistant has started. Every room keeps its own Dim (memory.py),
+        so only act on what changed while RoomControl was down: a time slot
+        that started or ended, and (follows the alarm) another alarm state.
+        All dim that was on is put back, also in rooms without a memory."""
         inside = all_dim_active(self.hass)
-        want = self._restored_on if self._restored_on is not None else inside
+        want: bool | None = True if self._restored_on or (self._restored_on is None and inside) else None
         if self._restored_inside is not None and self._restored_inside != inside:
             want = inside
         settings = rc_data(self.hass).get("settings", {})
         alarm = self._alarm_now()
-        follows = all_dim_mode(settings) == "alarm"
-        self._alarm_applied = not follows or alarm is not None
-        if follows and alarm in (ALARM_ARMED_HOME, ALARM_DISARMED):
-            want = alarm == ALARM_ARMED_HOME  # follows the alarm: its state now decides
+        if (
+            all_dim_mode(settings) == "alarm"
+            and alarm in (ALARM_ARMED_HOME, ALARM_DISARMED)
+            and alarm != self._last_alarm
+        ):
+            want = alarm == ALARM_ARMED_HOME
         if alarm is not None:
             self._last_alarm = alarm
         self._in_window = inside
         lights = self._room_lights()
         if want and not all(e.dimmed for e in lights):
             self.hass.async_create_task(self._set(True))
-        elif not want and any(e.dimmed for e in lights):
+        elif want is False and any(e.dimmed for e in lights):
             self.hass.async_create_task(self._set(False))
         else:
             self._refresh()
