@@ -7,7 +7,7 @@ from typing import Any
 from homeassistant.components.switch import SwitchDeviceClass, SwitchEntity
 from homeassistant.const import EntityCategory
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
@@ -32,11 +32,13 @@ from .const import (
     SETTING_ALARM_ENTITY,
     SETTING_LATE_HOME_PERSONS,
     SIGNAL_CONFIG_UPDATED,
+    SIGNAL_HOLIDAY_SCHEDULE,
     SIGNAL_LATE_HOME,
     SIGNAL_ROOM_LIGHT,
     SIGNAL_VACATION,
 )
 from .rooms import all_dim_rooms, managed_areas, room_lights, stored_room
+from .nspanel import PANEL_PLATFORM, holiday_panels
 from .slots import hm_minutes, mode_slots, slot_part
 from .announce import CONF_ANNOUNCE_OFF, announce_rooms
 from .const import CONF_MEDIA_PLAYERS
@@ -155,6 +157,9 @@ async def async_setup_entry(
 
     # One "Vakantie" switch for the whole house, on the General device.
     async_add_entities([VacationSwitch(), LeaveSwitch()])
+
+    # One "Feestdagschema" switch for the whole house, on the General device.
+    async_add_entities([HolidayScheduleSwitch()])
 
     # One "Alles dim" switch for the whole house, on the General device.
     async_add_entities([AllDimSwitch()])
@@ -819,6 +824,51 @@ def set_vacation_mode(hass: HomeAssistant, mode: str | None) -> None:
         return
     data["vacation"] = value
     async_dispatcher_send(hass, SIGNAL_VACATION)
+
+
+class HolidayScheduleSwitch(GeneralEntity, RestoreEntity, SwitchEntity):
+    """Feestdagschema: off = the heating skips the rule "holiday" (heating.py),
+    for the house and for rooms with their own schedule. On by default.
+    Attribute "nspanels": the panels (device ids) for the holiday messages."""
+
+    _attr_device_class = SwitchDeviceClass.SWITCH
+
+    _attr_translation_key = "holiday_schedule"
+    _rc_id_name = "Feestdagschema"
+    _attr_unique_id = f"{DOMAIN}_holiday_schedule"
+
+    @property
+    def is_on(self) -> bool:
+        return rc_data(self.hass).get("holiday_schedule", True)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"nspanels": holiday_panels(self.hass)}
+
+    async def async_added_to_hass(self) -> None:
+        last = await self.async_get_last_state()
+        self._set(last is None or last.state != "off")
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CONFIG_UPDATED, self.async_write_ha_state))
+        self.async_on_remove(self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._on_registry))
+
+    @callback
+    def _on_registry(self, event: Event[er.EventEntityRegistryUpdatedData]) -> None:
+        """A panel came or went."""
+        entry = er.async_get(self.hass).async_get(event.data["entity_id"])
+        if entry is None or entry.platform == PANEL_PLATFORM:  # None: removed
+            self.async_write_ha_state()
+
+    @callback
+    def _set(self, on: bool) -> None:
+        rc_data(self.hass)["holiday_schedule"] = on
+        self.async_write_ha_state()
+        async_dispatcher_send(self.hass, SIGNAL_HOLIDAY_SCHEDULE)
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        self._set(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self._set(False)
 
 
 # ── "Later thuis" (home later) per person, on the General device ─────────────

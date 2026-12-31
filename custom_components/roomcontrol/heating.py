@@ -64,7 +64,8 @@ id says "sleep") are set on the device itself.
 Rules follow the alarm only: per alarm state (armed away, armed vacation,
 armed home, armed night, disarmed) a value; there is one state at a time,
 so no order. The selector is set to the value of the alarm's state. Disarmed
-on a holiday (holiday calendar or own days) uses "holiday" when it is set.
+on a holiday (holiday calendar or own days) uses "holiday" when it is set
+and the switch "Holiday schedule" (Feestdagschema, General device) is on.
 The value it had is kept and put back when no rule applies any more, unless
 someone changed the selector in between.
 
@@ -85,7 +86,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .data import rc_data
-from .const import DOMAIN, SETTING_ALARM_ENTITY, SIGNAL_CONFIG_UPDATED, SIGNAL_VACATION
+from .const import DOMAIN, SETTING_ALARM_ENTITY, SIGNAL_CONFIG_UPDATED, SIGNAL_HOLIDAY_SCHEDULE, SIGNAL_VACATION
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -495,6 +496,7 @@ class Heating:
     def start(self) -> None:
         self._unsubs.append(async_track_time_interval(self.hass, self._tick, timedelta(seconds=60)))
         self._unsubs.append(async_dispatcher_connect(self.hass, SIGNAL_VACATION, self._tick))
+        self._unsubs.append(async_dispatcher_connect(self.hass, SIGNAL_HOLIDAY_SCHEDULE, self._tick))
         self._unsubs.append(async_dispatcher_connect(self.hass, SIGNAL_CONFIG_UPDATED, self._rewatch))
         self._rewatch()
 
@@ -606,6 +608,8 @@ class Heating:
     @callback
     def _tick(self, *_: Any) -> None:
         sit = self.situations()
+        if not rc_data(self.hass).get("holiday_schedule", True):
+            sit["holiday"] = False  # the switch is off: an ordinary day, for the house and every room
         night = sit["armed_home"] or sit["armed_night"]  # the devices' night settings
         if night and self._was_home_armed is False:
             self._night_devices()

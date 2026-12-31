@@ -14,7 +14,8 @@ General setting "nspanel": {
   "on": bool,
   "seconds": 60,                   # how long a message stays (0: until the next)
   "groups": [{"id": str, "name": str, "panels": [panel names]}],
-  "sources": {"alarm" | "ev" | "smoke" | "doorbell" | "announce": target}}
+  "sources": {"alarm" | "ev" | "smoke" | "doorbell" | "announce": target},
+  "holiday_off": [device ids]}     # panels without the holiday messages of NSPanel Control
 
 A target is "all" (every panel found, the default), "none", or a group's
 id. The alarm (per state: "nspanel") and the car messages ("notify" →
@@ -30,6 +31,7 @@ from typing import Any
 import voluptuous as vol
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later
 
 from .data import rc_data
@@ -37,6 +39,7 @@ from .data import rc_data
 _LOGGER = logging.getLogger(__name__)
 
 SETTING_NSPANEL = "nspanel"
+PANEL_PLATFORM = "nspanel_easy"  # a device with an entity of this integration is an NSPanel
 SOURCES = ("alarm", "ev", "smoke", "doorbell", "announce", "devices")
 _SHOW, _CLEAR = "_notification_show", "_notification_clear"
 _NOTIFY, _NOTIFY_CLEAR = "_notify", "_notify_clear"
@@ -104,6 +107,14 @@ def target_panels(hass: HomeAssistant, target: str | None) -> list[str]:
         if target in (group["id"], group.get("name")):
             return [p for p in group.get("panels") or [] if p in found]
     return []  # a group that no longer exists
+
+
+@callback
+def holiday_panels(hass: HomeAssistant) -> list[str]:
+    """Device ids of the panels for the holiday messages: all, except those switched off."""
+    off = nspanel_cfg(hass).get("holiday_off") or []
+    return sorted({e.device_id for e in er.async_get(hass).entities.values()
+                   if e.platform == PANEL_PLATFORM and e.device_id and not e.disabled_by and e.device_id not in off})
 
 
 @callback

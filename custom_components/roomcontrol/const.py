@@ -82,6 +82,9 @@ SIGNAL_LATE_HOME = "roomcontrol_late_home"
 # Fired when the "Vakantie" switch (General device) goes on or off. Time slots
 # of bundles can be for vacation only, or not during vacation.
 SIGNAL_VACATION = "roomcontrol_vacation"
+
+# Sent when the "Holiday schedule" switch goes on or off (see heating.py).
+SIGNAL_HOLIDAY_SCHEDULE = "roomcontrol_holiday_schedule"
 # The room with the last motion in the house changed.
 SIGNAL_LAST_MOTION = "roomcontrol_last_motion"
 # Setting: the vacation mode follows the alarm panel (general settings): on

@@ -345,6 +345,14 @@
       "leave": {
         "name": "Leave"
       },
+      "holiday_schedule": {
+        "name": "Holiday schedule",
+        "state_attributes": {
+          "nspanels": {
+            "name": "NSPanels"
+          }
+        }
+      },
       "late_home": {
         "name": "Home later {person}"
       },

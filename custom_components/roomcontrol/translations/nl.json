@@ -345,6 +345,14 @@
       "leave": {
         "name": "Verlof"
       },
+      "holiday_schedule": {
+        "name": "Feestdagschema",
+        "state_attributes": {
+          "nspanels": {
+            "name": "NSPanels"
+          }
+        }
+      },
       "late_home": {
         "name": "Later thuis {person}"
       },

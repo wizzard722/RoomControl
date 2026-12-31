@@ -101,6 +101,7 @@ class RoomControlData(TypedDict, total=False):
     battery: HomeBattery
     # Shared state between modules.
     vacation: bool | str  # False, "home" (Verlof) or "away" (Vakantie)
+    holiday_schedule: bool  # the switch Feestdagschema: off = the heating skips the rule "holiday"
     vacuum_alarm_hold: str
     nordpool_cache: dict[str, dict[str, Any]]
     wanted: dict[str, dict[str, Any]]

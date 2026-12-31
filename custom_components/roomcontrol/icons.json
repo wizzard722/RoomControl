@@ -33,6 +33,7 @@
       "announce": { "default": "mdi:bullhorn-outline" },
       "vacation": { "default": "mdi:palm-tree" },
       "leave": { "default": "mdi:calendar-star" },
+      "holiday_schedule": { "default": "mdi:home-thermometer-outline" },
       "late_home": { "default": "mdi:home-clock-outline" },
       "lock_away_lock": { "default": "mdi:home-lock" },
       "lock_slots_enabled": { "default": "mdi:lock-clock" }

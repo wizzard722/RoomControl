@@ -201,6 +201,7 @@ Each smart option can be switched on per room:
 These sit on the **General** device in Home Assistant:
 
 - **Vacation** (away) and **Leave** (days off at home). Time slots, alarm clocks, lock times, cleaning moments and switches can each be set for normal days, leave or vacation.
+- **Holiday schedule** (on by default): off = the heating treats a holiday as an ordinary day, for the house and for rooms with their own schedule.
 - **All dim**, **Home later** per person, and **Announce**.
 
 ### Layout (floor plan)
