@@ -78,3 +78,12 @@ async def test_heating_registry_and_status(hass: HomeAssistant, entry, area) -> 
     await H.async_set_selector(hass, "input_boolean.sel", 2)
     await H.async_set_selector(hass, "input_number.sel2", 3)
     assert rc_data(hass)
+
+
+async def test_schedule_choice_appears(hass: HomeAssistant, entry, area) -> None:
+    """The select Schedule choice (Schemakeuze) is added: Home Assistant reads its options before it is set up."""
+    hass.states.async_set("input_number.h", "2", {"min": 1, "max": 3})
+    await setup_rc(hass, entry, settings={"heating": {"selector": "input_number.h", "names": {"2": "Nacht"}}})
+    state = hass.states.get("select.roomcontrol_generiek_schemakeuze")
+    assert state is not None and state.state == "2 · Nacht"
+    assert state.attributes["options"] == ["1", "2 · Nacht", "3"]

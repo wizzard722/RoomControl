@@ -97,6 +97,7 @@ class ScheduleSelect(RoomControlEntity, SelectEntity):
         self._unsub: CALLBACK_TYPE | None = None
         self._watching: tuple[str, ...] = ()
         self._options: list[tuple[int, str]] = []
+        self._attr_options = []  # Home Assistant reads it before async_added_to_hass
 
     @property
     def _area(self) -> str | None:

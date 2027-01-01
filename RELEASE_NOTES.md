@@ -10,6 +10,10 @@
 - The question also shows as a notification in Home Assistant. Answers are kept when Home Assistant restarts.
 - Under Settings → NSPanels → Which messages you choose where **Holiday question** goes: all panels, one of your groups or none, like the other messages. This replaces the switch per panel of 5.16.0. With *None*, or without a holiday schedule, nothing is asked and the holiday schedule works as on any holiday. Needs NSPanel Control 0.28.0 or newer and its own firmware for the Yes button.
 
+### Heating: Schedule choice is back
+
+- The select **Schedule choice** (Dutch: *Schemakeuze*), which shows and sets the heating schedule of the house or a room, did not appear in Home Assistant. It does again.
+
 ## 5.16.0 – Holiday schedule
 
 ### Heating: switch Holiday schedule
