@@ -202,6 +202,7 @@ These sit on the **General** device in Home Assistant:
 
 - **Vacation** (away) and **Leave** (days off at home). Time slots, alarm clocks, lock times, cleaning moments and switches can each be set for normal days, leave or vacation.
 - **Holiday schedule** (on by default): off = the heating treats a holiday as an ordinary day, for the house and for rooms with their own schedule.
+- **Holiday question.** On 24, 25, 26 and 31 December the NSPanels you choose (NSPanel Control) ask every hour from 9:00 to 20:00 whether you want the holiday schedule, until someone answers. Yes turns the switch on, OK leaves it off; afterwards the switch goes back to what it was.
 - **All dim**, **Home later** per person, and **Announce**.
 
 ### Layout (floor plan)

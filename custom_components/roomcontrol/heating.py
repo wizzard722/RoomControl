@@ -64,7 +64,7 @@ id says "sleep") are set on the device itself.
 Rules follow the alarm only: per alarm state (armed away, armed vacation,
 armed home, armed night, disarmed) a value; there is one state at a time,
 so no order. The selector is set to the value of the alarm's state. Disarmed
-on a holiday (holiday calendar or own days) uses "holiday" when it is set
+on a holiday (holiday calendar, own days or Yes to the holiday question) uses "holiday" when it is set
 and the switch "Holiday schedule" (Feestdagschema, General device) is on.
 The value it had is kept and put back when no rule applies any more, unless
 someone changed the selector in between.
@@ -233,6 +233,12 @@ def holiday_calendar(hass: HomeAssistant) -> str | None:
 
 
 DEFAULT_OUTDOOR_KW = 2.5
+
+
+def has_holiday_schedule(hass: HomeAssistant) -> bool:
+    """The house or a room has a schedule for holidays."""
+    cfgs = [general_cfg(hass), *(heating_cfg(r) for r in rc_data(hass).get("rooms", []))]
+    return any(c.get("holiday_on") and isinstance((c.get("rules") or {}).get("holiday"), (int, float)) for c in cfgs)
 
 
 def outdoor_units(hass: HomeAssistant) -> list[dict[str, Any]]:
@@ -579,7 +585,8 @@ class Heating:
         today = dt_util.as_local(now or dt_util.utcnow()).strftime("%m-%d")
         dates = {str(d) for d in general_cfg(self.hass).get("holiday_dates") or []}
         return {**{rule: state == rule for rule in RULE_ORDER},
-                "holiday": (cal is not None and cal.state == "on") or today in dates}
+                "holiday": (cal is not None and cal.state == "on") or today in dates
+                or ((question := rc_data(self.hass).get("holiday_question")) is not None and question.said_yes)}
 
     @staticmethod
     def wanted(cfg: dict[str, Any], sit: dict[str, Any]) -> tuple[str | None, int | None]:

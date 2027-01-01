@@ -475,6 +475,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomControlConfigEntry) 
     heating = Heating(hass)
     _data(hass)["heating_ctl"] = heating
     await heating.async_load()
+    from .holiday_question import HolidayQuestion  # noqa: PLC0415
+
+    holiday_question = HolidayQuestion(hass)
+    _data(hass)["holiday_question"] = holiday_question
+    await holiday_question.async_load()
+    holiday_question.start()  # before the heating: it needs the answer
     heating.start()
     tags = Tags(hass)
     _data(hass)["tags"] = tags
@@ -628,6 +634,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: RoomControlConfigEntry)
         if (meter := _data(hass).pop("meter", None)) is not None:
             meter.shutdown()
         nspanel_stop(hass)
+        if (holiday_question := _data(hass).pop("holiday_question", None)) is not None:
+            holiday_question.stop()
         if (heating := _data(hass).pop("heating_ctl", None)) is not None:
             heating.shutdown()
         if (tags := _data(hass).pop("tags", None)) is not None:

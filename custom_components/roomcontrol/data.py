@@ -37,6 +37,7 @@ if TYPE_CHECKING:
     from .energy_meter import EnergyMeter
     from .energy_rules import EnergyRules
     from .heating import Heating
+    from .holiday_question import HolidayQuestion
     from .house_debug import HouseWatch
     from .lamp_sync import LampSync
     from .learn import LearnStore
@@ -91,6 +92,7 @@ class RoomControlData(TypedDict, total=False):
     meter: EnergyMeter
     predict: Predictor
     heating_ctl: Heating
+    holiday_question: HolidayQuestion
     tags: Tags
     house_watch: HouseWatch
     departure: Departure

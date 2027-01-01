@@ -1,5 +1,15 @@
 # Release notes
 
+## 5.17.0 – Holiday question on the NSPanels
+
+### Heating: the NSPanels ask for the holiday schedule
+
+- On 24, 25, 26 and 31 December RoomControl asks on your NSPanels whether you want the holiday schedule for the heating: every hour from 9:00 to 20:00, until someone answers. No automation needed. **Yes** turns the switch **Holiday schedule** on, **OK** leaves it off. One answer counts for all of Christmas; 31 December is a new question.
+- Until there is a Yes, the switch is off on those days. Afterwards it goes back to what it was. Turning the switch on or off by hand counts as the answer too.
+- Yes makes the day a holiday for the heating, also when it is not in your holiday calendar.
+- The question also shows as a notification in Home Assistant. Answers are kept when Home Assistant restarts.
+- Under Settings → NSPanels → Which messages you choose where **Holiday question** goes: all panels, one of your groups or none, like the other messages. This replaces the switch per panel of 5.16.0. With *None*, or without a holiday schedule, nothing is asked and the holiday schedule works as on any holiday. Needs NSPanel Control 0.28.0 or newer and its own firmware for the Yes button.
+
 ## 5.16.0 – Holiday schedule
 
 ### Heating: switch Holiday schedule

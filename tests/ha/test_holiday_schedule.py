@@ -1,6 +1,8 @@
 """The "Holiday schedule" switch (Feestdagschema): off = a holiday is an ordinary day for the heating."""
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service, mock_restore_cache
 
@@ -66,43 +68,47 @@ async def test_kept_after_a_restart(hass: HomeAssistant, entry, area, before: st
 
 
 async def test_nspanels_attribute(hass: HomeAssistant, entry, area) -> None:
-    """The panels for the holiday messages: every nspanel_easy device, but not the ones switched off in Settings."""
-    other = MockConfigEntry(domain="test")
-    other.add_to_hass(hass)
+    """The panels for the holiday question: all nspanel_easy devices, or those of the chosen group."""
     entities = er.async_get(hass)
 
     def panel(name: str, platform: str = "nspanel_easy") -> str:
-        device = dr.async_get(hass).async_get_or_create(config_entry_id=other.entry_id, identifiers={("test", name)})
+        esphome = MockConfigEntry(domain="esphome", data={"device_name": name})
+        esphome.add_to_hass(hass)
+        device = dr.async_get(hass).async_get_or_create(config_entry_id=esphome.entry_id, identifiers={("test", name)})
         for key in ("a", "b"):  # more entities: the device counts once
             entities.async_get_or_create("sensor", platform, f"{name}_{key}", device_id=device.id)
         return device.id
 
-    hall, bed = panel("hall"), panel("bed")
+    hall, bed = panel("nspanel-hall"), panel("nspanelbed")
     panel("lamp", "esphome")
     entities.async_get_or_create("sensor", "nspanel_easy", "no_device")
-    await setup_rc(hass, entry, settings={"nspanel": {"holiday_off": [bed]}})
+    other = MockConfigEntry(domain="test")
+    other.add_to_hass(hass)
+    loose = dr.async_get(hass).async_get_or_create(config_entry_id=other.entry_id, identifiers={("test", "loose")})
+    entities.async_get_or_create("sensor", "nspanel_easy", "loose", device_id=loose.id)  # not an ESPHome device: in no group
 
     def shown() -> set[str]:
         value = hass.states.get(SWITCH).attributes["nspanels"]
         assert isinstance(value, list) and len(value) == len(set(value))
         return set(value)
 
-    assert shown() == {hall}
+    async def choose(**nspanel: Any) -> set[str]:
+        rc_data(hass)["settings"] = {"nspanel": {"groups": [{"id": "g1", "panels": ["nspanel_hall", "nspanel_gone"]}], **nspanel}}
+        async_dispatcher_send(hass, SIGNAL_CONFIG_UPDATED)
+        await hass.async_block_till_done()
+        return shown()
 
-    kitchen = panel("kitchen")  # a panel added later is on
+    await setup_rc(hass, entry, settings={"nspanel": {"on": True}})
+    assert shown() == {hall, bed, loose.id}  # all panels is the default
+
+    kitchen = panel("kitchen")  # a panel added later too
     await hass.async_block_till_done()
-    assert shown() == {hall, kitchen}
-
+    assert shown() == {hall, bed, loose.id, kitchen}
     dr.async_get(hass).async_remove_device(kitchen)
     await hass.async_block_till_done()
-    assert shown() == {hall}
+    assert shown() == {hall, bed, loose.id}
 
-    rc_data(hass)["settings"] = {"nspanel": {"holiday_off": [hall, bed]}}
-    async_dispatcher_send(hass, SIGNAL_CONFIG_UPDATED)
-    await hass.async_block_till_done()
-    assert shown() == set()  # empty: no panel
-
-    rc_data(hass)["settings"] = {}
-    async_dispatcher_send(hass, SIGNAL_CONFIG_UPDATED)
-    await hass.async_block_till_done()
-    assert shown() == {hall, bed}
+    assert await choose(on=True, sources={"holiday": "g1"}) == {hall}
+    assert await choose(on=True, sources={"holiday": "none"}) == set()  # empty: no panel
+    assert await choose(on=True, sources={"holiday": "removed"}) == set()
+    assert await choose(on=False) == set()  # no messages on the panels at all

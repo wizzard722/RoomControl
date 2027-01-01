@@ -14,11 +14,10 @@ General setting "nspanel": {
   "on": bool,
   "seconds": 60,                   # how long a message stays (0: until the next)
   "groups": [{"id": str, "name": str, "panels": [panel names]}],
-  "sources": {"alarm" | "ev" | "smoke" | "doorbell" | "announce": target},
-  "holiday_off": [device ids]}     # panels without the holiday messages of NSPanel Control
+  "sources": {"alarm" | "ev" | "smoke" | "doorbell" | "announce" | "holiday": target}}
 
 A target is "all" (every panel found, the default), "none", or a group's
-id. The alarm (per state: "nspanel") and the car messages ("notify" →
+id. "holiday" is the question of holiday_question.py. The alarm (per state: "nspanel") and the car messages ("notify" →
 "nspanel") can choose their own target over the source's.
 (Older: a source true/false = "all"/"none"; "panels" is no longer used.)
 """
@@ -31,7 +30,7 @@ from typing import Any
 import voluptuous as vol
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.event import async_call_later
 
 from .data import rc_data
@@ -110,11 +109,26 @@ def target_panels(hass: HomeAssistant, target: str | None) -> list[str]:
 
 
 @callback
-def holiday_panels(hass: HomeAssistant) -> list[str]:
-    """Device ids of the panels for the holiday messages: all, except those switched off."""
-    off = nspanel_cfg(hass).get("holiday_off") or []
-    return sorted({e.device_id for e in er.async_get(hass).entities.values()
-                   if e.platform == PANEL_PLATFORM and e.device_id and not e.disabled_by and e.device_id not in off})
+def holiday_entries(hass: HomeAssistant) -> dict[str, str | None]:
+    """The panels for the holiday question, also those offline now.
+    Device id → the panel's config entry, which nspanel_easy.notify takes."""
+    target = source_target(hass, "holiday")
+    if not nspanel_cfg(hass).get("on") or target == "none":
+        return {}
+    group = next((g for g in groups(hass) if target in (g["id"], g.get("name"))), {})
+    return {e.device_id: e.config_entry_id for e in er.async_get(hass).entities.values()
+            if e.platform == PANEL_PLATFORM and e.device_id and not e.disabled_by
+            and (target == "all" or _panel_name(hass, e.device_id) in (group.get("panels") or []))}
+
+
+def _panel_name(hass: HomeAssistant, device_id: str) -> str | None:
+    """A panel's name in the groups: as in its actions, so the ESPHome name."""
+    device = dr.async_get(hass).async_get(device_id)
+    for entry_id in device.config_entries if device else ():
+        entry = hass.config_entries.async_get_entry(entry_id)
+        if entry is not None and entry.domain == "esphome":
+            return str(entry.data.get("device_name", "")).replace("-", "_")
+    return None
 
 
 @callback

@@ -38,7 +38,8 @@ from .const import (
     SIGNAL_VACATION,
 )
 from .rooms import all_dim_rooms, managed_areas, room_lights, stored_room
-from .nspanel import PANEL_PLATFORM, holiday_panels
+from .holiday_question import set_holiday_schedule
+from .nspanel import PANEL_PLATFORM, holiday_entries
 from .slots import hm_minutes, mode_slots, slot_part
 from .announce import CONF_ANNOUNCE_OFF, announce_rooms
 from .const import CONF_MEDIA_PLAYERS
@@ -829,7 +830,7 @@ def set_vacation_mode(hass: HomeAssistant, mode: str | None) -> None:
 class HolidayScheduleSwitch(GeneralEntity, RestoreEntity, SwitchEntity):
     """Feestdagschema: off = the heating skips the rule "holiday" (heating.py),
     for the house and for rooms with their own schedule. On by default.
-    Attribute "nspanels": the panels (device ids) for the holiday messages."""
+    Attribute "nspanels": the panels (device ids) for the holiday question."""
 
     _attr_device_class = SwitchDeviceClass.SWITCH
 
@@ -843,11 +844,12 @@ class HolidayScheduleSwitch(GeneralEntity, RestoreEntity, SwitchEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        return {"nspanels": holiday_panels(self.hass)}
+        return {"nspanels": sorted(holiday_entries(self.hass))}
 
     async def async_added_to_hass(self) -> None:
         last = await self.async_get_last_state()
-        self._set(last is None or last.state != "off")
+        set_holiday_schedule(self.hass, last is None or last.state != "off")
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_HOLIDAY_SCHEDULE, self.async_write_ha_state))
         self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_CONFIG_UPDATED, self.async_write_ha_state))
         self.async_on_remove(self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._on_registry))
 
@@ -858,17 +860,11 @@ class HolidayScheduleSwitch(GeneralEntity, RestoreEntity, SwitchEntity):
         if entry is None or entry.platform == PANEL_PLATFORM:  # None: removed
             self.async_write_ha_state()
 
-    @callback
-    def _set(self, on: bool) -> None:
-        rc_data(self.hass)["holiday_schedule"] = on
-        self.async_write_ha_state()
-        async_dispatcher_send(self.hass, SIGNAL_HOLIDAY_SCHEDULE)
-
     async def async_turn_on(self, **kwargs: Any) -> None:
-        self._set(True)
+        rc_data(self.hass)["holiday_question"].answer(True)  # also the answer on the days it is asked
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        self._set(False)
+        rc_data(self.hass)["holiday_question"].answer(False)
 
 
 # ── "Later thuis" (home later) per person, on the General device ─────────────
